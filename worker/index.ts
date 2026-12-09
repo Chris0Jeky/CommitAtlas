@@ -1,5 +1,5 @@
 /** Cloudflare Worker entry point for CommitAtlas. */
-import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
+import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES, IMAGE_CACHE_CONTROL } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 import { InputError } from "@/lib/github/validation";
 import { apiErrorResponse } from "@/lib/http";
@@ -84,7 +84,7 @@ const worker = {
       // security/cache headers instead of throwing inside the transform.
       const images = env.IMAGES;
       try {
-        return await handleImageOptimization(request, {
+        const response = await handleImageOptimization(request, {
           fetchAsset: (path) => env.ASSETS.fetch(new Request(new URL(path, request.url))),
           ...(images ? {
             transformImage: async (body, { width, format, quality }) => {
@@ -93,6 +93,11 @@ const worker = {
             },
           } : {}),
         }, allowedWidths);
+        // Vinext 1.4 follows Next.js and revalidates a public source served as-is after
+        // `images.minimumCacheTTL` (4 hours). CommitAtlas keeps one policy for every successful
+        // optimizer response, transformed or passed through: the long-lived immutable one.
+        if (response.status === 200) response.headers.set("Cache-Control", IMAGE_CACHE_CONTROL);
+        return response;
       } catch {
         // Binding errors can contain internal details; keep logs and the response bounded.
         return apiErrorResponse(new Error("Image optimization failed"));
