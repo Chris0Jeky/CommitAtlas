@@ -132,8 +132,11 @@ for (const failure of ["synchronous fetch", "rejected fetch", "fallback refetch"
             fetch() {
               fetches++;
               if (failure === "fallback refetch" && fetches === 1) {
+                // JPEG, not PNG: Vinext 1.4 buffers an animatable source (PNG, GIF, WebP) to
+                // detect animation and replays that buffer after a failed transform, so only a
+                // streamed source still reaches the refetch this test bounds.
                 return Promise.resolve(new Response("synthetic image bytes", {
-                  headers: { "Content-Type": "image/png" },
+                  headers: { "Content-Type": "image/jpeg" },
                 }));
               }
               if (failure === "rejected fetch") return Promise.reject(bindingDetail);
