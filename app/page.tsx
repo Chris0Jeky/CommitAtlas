@@ -19,6 +19,10 @@ import { PAGE_ROBOTS, SOURCE_REPOSITORY } from "@/lib/site";
 // the root layout, which already describes this page.
 export const metadata: Metadata = { robots: PAGE_ROBOTS };
 
+// The demo's date window comes from the current UTC day (lib/portfolio.ts), so render per request:
+// a framework route cache would keep yesterday's window after a day rollover.
+export const dynamic = "force-dynamic";
+
 /**
  * The landing page is the product measuring itself.
  *

@@ -111,6 +111,18 @@ test("HTML hardening leaves App Router navigation payloads unchanged", async () 
   }
 });
 
+test("date-windowed demo pages render per request, never from the framework's route cache", async () => {
+  for (const path of ["/", "/gallery"]) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      assert.notEqual(response.headers.get("x-vinext-cache"), "HIT", `${path} attempt ${attempt}`);
+      assert.equal(response.headers.get("cache-control"), "no-store, must-revalidate");
+      await response.text();
+    }
+  }
+});
+
 test("server-renders the CommitAtlas product surface", async () => {
   const response = await render();
   assert.equal(response.status, 200);
