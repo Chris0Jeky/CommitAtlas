@@ -108,7 +108,7 @@ The [live public Atlas](https://commit-atlas.commit-atlas.workers.dev/api/v1/car
 
 ## Run locally
 
-Requirements: Node.js 22.13 or newer and npm.
+Requirements: Node.js 22.19 or newer and npm.
 
 ```bash
 git clone https://github.com/Chris0Jeky/CommitAtlas.git
