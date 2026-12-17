@@ -218,10 +218,10 @@ introducing a built-in numeric reference.
 
 ## Optional synthetic Lens projection
 
-The source registry contains seven scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
-`lifecycle-map`, `identity-beacon`, `nebula`, and `signature`. All require `scenePack: "survey"`.
+The source registry contains eight scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
+`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, and `signature`. All require `scenePack: "survey"`.
 The first four accept `none | subtle | ambient`; Identity Beacon accepts `none | ambient | cinematic`
-and requires `identity`; Nebula and Signature accept `none | ambient`.
+and requires `identity`; Nebula and Signature accept `none | ambient`; Contribution city accepts all four profiles.
 
 Add `"lens": { "path": ".commitatlas/lens-profile.v1.json", "maxAgeDays": 45 }` to a v1 config
 to validate a Developer Lens `PublicLensProjection.v1` export before any output write. The path

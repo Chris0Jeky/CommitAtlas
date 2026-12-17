@@ -12,10 +12,10 @@ const PARAMETER_KEYS: Record<MotionPrimitive, readonly string[]> = {
   enter: ["x", "y"], stagger: ["x", "y", "index", "staggerMs"], breathe: ["cx", "cy", "scale"],
   scan: ["x", "y", "steps"], sweep: ["x", "y"], rotate: ["cx", "cy"], orbit: ["cx", "cy"],
   plot: ["length"], flow: ["points"], twinkle: ["minOpacity"], pulse: ["minOpacity", "state"],
-  acquisitionFailure: ["cx", "cy"],
+  acquisitionFailure: ["cx", "cy"], parallax: ["x", "y"],
 };
 const ONE_SHOT = new Set<MotionPrimitive>(["enter", "stagger", "acquisitionFailure"]);
-const DECORATIVE_ONLY = new Set<MotionPrimitive>(["breathe", "twinkle", "pulse", "rotate", "orbit", "flow", "acquisitionFailure"]);
+const DECORATIVE_ONLY = new Set<MotionPrimitive>(["breathe", "twinkle", "pulse", "rotate", "orbit", "flow", "acquisitionFailure", "parallax"]);
 
 function fields(value: unknown, keys: readonly string[], label: string): Record<string, unknown> {
   if (value === null || typeof value !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
@@ -82,6 +82,7 @@ export class MotionPlan {
     if (typeof app.decorative !== "boolean") throw new Error("decorative must be boolean");
     if (DECORATIVE_ONLY.has(primitive) && !app.decorative) throw new Error(`${primitive} requires a decorative target`);
     if (primitive === "twinkle" && this.options.family !== "scene") throw new Error("twinkle requires scene-family decoration");
+    if (primitive === "parallax" && this.options.family !== "scene") throw new Error("parallax requires scene-family decoration");
     if (this.options.profile === "subtle" && primitive !== "enter" && primitive !== "stagger") throw new Error("subtle only permits entrance primitives");
     const params = fields(app.params ?? {}, ["durationMs", "delayMs", ...PARAMETER_KEYS[primitive]], primitive);
     if (primitive === "pulse" && params.state !== "pending") throw new Error("pulse requires pending state");

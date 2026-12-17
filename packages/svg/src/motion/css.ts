@@ -44,6 +44,10 @@ export function encodeCssMotion(app: CompiledMotionApplication, options: MotionP
       frames = "0%,100%{transform:rotate(0deg)}25%{transform:rotate(45deg)}50%{transform:rotate(20deg)}75%{transform:rotate(60deg)}";
       origin = `${n(v.cx)}px ${n(v.cy)}px`;
       break;
+    case "parallax":
+      frames = `0%,100%{transform:translate(0px,0px)}50%{transform:translate(${n(v.x)}px,${n(v.y)}px)}`;
+      easing = "cubic-bezier(.42,0,.58,1)";
+      break;
     case "flow": throw new Error("CSS flow is unsupported");
   }
   const active = activeLoopMs(app, options);

@@ -90,6 +90,12 @@ test("motion none emits no stylesheet, and lifecycle is declared rather than a s
   assert.ok(nebula);
   if (nebula.state === "ready") assert.equal(nebula.rung, "derived");
   assert.notEqual(nebula.rung, "observed");
+  const city = first.tiles.find((tile) => tile.id === "contribution-city");
+  assert.ok(city);
+  assert.equal(city.state, "ready");
+  assert.equal(city.rung, "derived");
+  assert.equal(city.studioHref, "/studio");
+  assert.match(city.svg, /Contribution city/);
   const chronograph = first.tiles.find((tile) => tile.id === "chronograph");
   assert.ok(chronograph);
   assert.equal(chronograph.studioHref, "/studio?scene=chronograph");

@@ -3,7 +3,7 @@
 **Status: partially implemented; source status reconciled 2026-10-26 after Signature/appearance
 PR #449 (`d4c9075`) and the earlier appearance PR #448 (`c72c3b2`).** Originally
 written 2026-08-29 from an owner brief and verified against the code at `2969032`.
-The compiler, scene engine, seven built-in scenes, static/Action source delivery, four pack
+The compiler, scene engine, eight built-in scenes, static/Action source delivery, four pack
 geometries and synthetic gallery now exist. The C0 Lens reader and first Signature consumer are
 implemented; [Signature's scoped C0 browser/bundle qualification](./SIGNATURE_EVIDENCE.md) is complete.
 The full README motion matrix, finding projection reader and remaining catalogue are still open. Shipped state stays in
@@ -186,6 +186,7 @@ qualifies those sampled intervals, not the 45-second termination boundary.
 | `pulse` | the signal-lamp idiom | M5 — `pending` lamps only; nothing else may pulse (chassis rule) | `animate attributeName="opacity"` |
 | `twinkle` | slow opacity loop on pure decoration | `scene`-family decoration only (particles, stars); never on a lamp, socket, reading, or label; floor 0.35 so nothing vanishes at any frame | `animate attributeName="opacity"` |
 | `acquisitionFailure` | needle hunts and falls back | M7 | `animateTransform` values list |
+| `parallax` | decorative depth layers drift and return | M11: 0 → (x, y) → 0 over 16s, `cubic-bezier(.42,0,.58,1)` | `animateTransform type="translate"` with matching spline |
 
 Rules the compiler enforces rather than documents:
 
@@ -305,9 +306,9 @@ Contract tests every scene must pass, written once in a shared harness and run p
 7. No `Date.now`, `Math.random`, or `crypto.randomUUID` in `packages/svg/src` — an ESLint
    restriction, not a review convention.
 
-The #128 implementation introduced the additive engine and shared contract harness. Seven built-ins
+The #128 implementation introduced the additive engine and shared contract harness. Eight built-ins
 are now registered: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`,
-`identity-beacon`, `nebula`, and `signature`. Renderers compile one scoped motion plan with an explicit backend/target; final
+`identity-beacon`, `nebula`, `contribution-city`, and `signature`. Renderers compile one scoped motion plan with an explicit backend/target; final
 SVG bytes and trusted emitted targets/groups enforce the provisional classes. The Signature scene requires the complete C0 Lens context, validated against the pinned producer contract, canonical hash and snapshot-clock freshness; legacy common context is insufficient for its six readings. C1 publication remains disabled. The finding
 schema adapter remains reserved; #132 adds the bounded static identity adapter. See `packages/svg/README.md` for the public API and strict SVG subset.
 
@@ -315,7 +316,7 @@ schema adapter remains reserved; #132 adds the bounded static identity adapter. 
 
 Each row is one seeded issue. Data basis names the *only* inputs the scene may read.
 The motion column records design intent, not completed acceptance. Source status in Notes comes
-from the registry and scene tests: all seven built-ins currently support only `survey`. "Open under
+from the registry and scene tests: all eight built-ins currently support only `survey`. "Open under
 #111" identifies remaining programme work without implying that its issue has been closed or
 its browser behavior verified.
 
@@ -353,8 +354,8 @@ remains disabled under #170 / Q-9 No.
 
 ### Phase 3 — findings, aesthetic scenes, packs
 
-Only Nebula is registered from this scene list (#157), with static `none | ambient` output.
-Every other row remains open under #111, including the gated data decisions named below.
+Nebula (#157, static `none | ambient`) and Contribution city (#162, static
+`none | subtle | ambient | cinematic`) are registered from this scene list. Every other row remains open under #111, including the gated data decisions named below.
 The gallery's finding tile is the existing WB-C1 method-trial summary, not `research-instrument`.
 
 | Scene id | Family | Data basis | Focal motion / ambient texture | Notes |
@@ -365,7 +366,7 @@ The gallery's finding tile is the existing WB-C1 method-trial summary, not `rese
 | `system-weather` | scene | derived from snapshot trends (and `lens` if present) | atmosphere drift | Trends seed a metaphor only; every line is stamped `hypothesis`, never presented as a signature or measurement |
 | `pipeline-telemetry` | map | named-workflow CI plus its latest run's jobs (new fetch, Q-8) | packets through the observed job sequence; a failed job gets M7 | **Parked** until Q-8 — the snapshot records one overall workflow state, so stages cannot be drawn from it; the fallback composition is the single observed state, never invented stages |
 | `branch-river` | scene | needs branch/merge evidence CommitAtlas does not fetch today | flow particles | Blocked on a data decision (§14 Q-5) |
-| `contribution-city` | scene | projects, contribution days, releases, CI | windows light on active days; a beacon per release | Flagship spectacle; parallax only in `cinematic` |
+| `contribution-city` | scene | projects, contribution days, releases, CI | windows light on active days; a beacon per release | Implemented #162, static-only, survey pack (`none \| subtle \| ambient \| cinematic`). Projects become districts, repositories their seeded buildings, each contribution day one lit-or-dark facade window (binary, never a count), a published release a halo ring, and CI a beacon shape plus printed state word. Subtle staggers buildings; ambient twinkles lit window bays (M12) and pulses only pending beacons; failing beacons use M7; cinematic adds M11 parallax on far/near depth layers. Over-budget fields fail closed; unavailable input renders an explicit empty plot |
 | `reactor` | scene | projects, languages, releases, CI | particles converge; a controlled flare per release | Spectacle with data-controlled composition |
 | `quiet-craft` | signature | `lens.themes` (tests, docs, refactor, chore) | maintenance-bay idiom | A second composition of craft-ring data; decide after craft-ring ships |
 
