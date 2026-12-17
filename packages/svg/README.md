@@ -3,8 +3,11 @@
 Small, dependency-free SVG renderers for GitHub portfolio cards. Renderers return a
 complete SVG string and are safe to put in a README or a static site: user text is XML
 escaped, links are restricted to `http`/`https`, and no scripts, images, or remote assets are
-emitted. Subtle motion uses a bounded inline presentation style; Atlas and Activity also support
-compiler-backed ambient motion with a static twin.
+emitted. Subtle motion uses a bounded inline presentation style; Atlas and Activity support
+compiler-backed ambient density motion, and the eight non-activity standalone instrument cards
+(Profile, Streak, Breakdown, Rhythm, Languages, Projects, Cadence, Releases) compile one bounded
+ambient texture each with a static twin. The Delivery evidence card retains the compatibility
+entrance.
 
 The package includes eleven renderers: a rich developer Atlas, profile, streak, contribution breakdown,
 personal rhythm, activity, language, project signal-board (up to six projects), weekly cadence, and
@@ -24,19 +27,33 @@ header separator every seven seconds. Readings and contribution cells stay still
 three decorative groups stop at 45 seconds and return to the finished static base. Stale,
 unavailable, empty, and entirely unobserved calendars never animate; an all-zero calendar is still.
 
-Atlas/Activity accept `motionBackend: "smil" | "css"` for ambient output, defaulting to SMIL for
-README delivery. SMIL needs a separate `motion: "none"` twin selected by the embedding page's
-reduced-motion `<picture>` source; CSS emits its own `prefers-reduced-motion: reduce` override.
-Removing the compiler's style/animation nodes produces the exact `none` twin. An optional
-`instanceNamespace` distinguishes identical cards inlined into one document; the default namespace
-is a deterministic hash of kind, theme, width, and displayed observations. It does not use a clock
-or randomness. Other cards retain the compatibility entrance for every non-`none` profile;
-Atlas/Activity also retain that entrance for package callers selecting `cinematic`.
+The eight standalone instrument cards also differentiate `ambient` from `subtle`: Profile sweeps a
+56px gradient beam, Streak sweeps a stepped marker along a 16-tick ruler, Breakdown moves a
+vertical scan head over its bars, Rhythm breathes a dashed outer ring inside a 24-tick halo,
+Languages sweeps a 44px gradient glint over the share bar, Projects pulse opacity halos only around
+`pending` CI lamps (all sharing one looping group; zero animations when none are pending), Cadence
+steps a pointer above the weekday bars, and Releases breathes a diamond marker on the newest row.
+Each uses one looping decorative group at most, stays inside the instrument budget, and stops at
+45 seconds. Stale, unavailable, empty, and inactive views remain still. Atlas and Activity
+ambient use density scan/beam/ornament motion; stale, unavailable, empty, and entirely unobserved
+calendars never animate; an all-zero calendar is still.
+
+Every named card renderer accepts `motionBackend: "smil" | "css"` for ambient output, defaulting to
+SMIL for README delivery. SMIL needs a separate `motion: "none"` twin selected by the embedding
+page's reduced-motion `<picture>` source; CSS emits its own `prefers-reduced-motion: reduce`
+override. Removing the compiler's style/animation nodes produces the exact `none` twin. An
+optional `instanceNamespace` distinguishes identical cards inlined into one document; the default
+namespace is a deterministic hash of kind, geometry, theme, and displayed observations. It does
+not use a clock or randomness. The Delivery evidence card retains the compatibility entrance for
+every non-`none` profile; other cards retain it for `subtle` and package `cinematic`.
 
 Hosted routes expose `none | subtle | ambient`. `motionRenderMetadata(motion, renderedSvg)` reports
 inline styles from actual SVG nodes; the one-argument form remains compatible with legacy callers.
-`measureCardMotion()` verifies the exact compiler/compatibility grammar and reports actual targets,
-looping groups, and UTF-8 bytes. Browser playback and GitHub/Camo transport need separate evidence.
+`measureCardMotion()` verifies the exact density/standalone ambient compiler grammar and the
+legacy compatibility grammar, reporting actual targets, looping groups, and UTF-8 bytes; it fails
+closed on tampered stylesheets, animation targets, pending lists, or placement. Card response
+receipts accept up to 3 looping groups for Atlas, 2 for Activity, and 1 for each standalone card.
+Browser playback and GitHub/Camo transport need separate evidence.
 
 ```ts
 import { renderProfileCard } from "@commit-atlas/svg";

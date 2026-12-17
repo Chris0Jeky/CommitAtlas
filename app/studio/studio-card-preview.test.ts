@@ -13,6 +13,11 @@ test("density card receipts accept bounded decorative loops and reject impossibl
   }
   const atlas = { version: 1, card: "atlas", bytes: 100, animatedElements: 3, loopingGroups: 3, state: "ready" };
   assert.equal(parseCardResponseMetadata(JSON.stringify(atlas), "atlas", 100).loopingGroups, 3);
+  for (const card of ["profile", "streak", "breakdown", "rhythm", "languages", "projects"] as const) {
+    const receipt = { version: 1, card, bytes: 100, animatedElements: 1, loopingGroups: 1, state: "ready" };
+    assert.equal(parseCardResponseMetadata(JSON.stringify(receipt), card, 100).loopingGroups, 1);
+    assert.throws(() => parseCardResponseMetadata(JSON.stringify({ ...receipt, loopingGroups: 2, animatedElements: 2 }), card, 100));
+  }
 });
 
 const body = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 200"><text>é card</text></svg>';
@@ -22,7 +27,7 @@ const response = (patch = {}, text = body, headers = {}) => new Response(text, {
   "content-type": "image/svg+xml", "x-commitatlas-card-metadata": JSON.stringify({ ...metadata, ...patch }), ...headers,
 } });
 for (const [name, patch] of Object.entries({ scene: { card: "lifecycle-map" }, otherCard: { card: "atlas" },
-  bytes: { bytes: 1 }, loops: { loopingGroups: 1 }, negative: { animatedElements: -1 }, fraction: { animatedElements: 0.5 },
+  bytes: { bytes: 1 }, loops: { loopingGroups: 2 }, negative: { animatedElements: -1 }, fraction: { animatedElements: 0.5 },
   version: { version: 2 }, extra: { extra: true }, state: { state: "healthy" } })) {
   test(`card receipt refuses ${name}`, () => assert.throws(() => parseCardResponseMetadata(JSON.stringify({ ...metadata, ...patch }), "profile", metadata.bytes)));
 }

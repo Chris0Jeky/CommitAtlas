@@ -167,12 +167,17 @@ The card renderer now shares the four-profile vocabulary `none | subtle | ambien
 Hosted URLs and the Studio expose `none | subtle | ambient`; static/package callers may also select
 `cinematic`. Atlas and Activity now differentiate `ambient`: a scan follows the calendar gaps,
 a compass ornament turns, and the Atlas adds a seven-second beam on the header separator.
-Their stale, unavailable, empty and all-zero views remain still. Other cards retain the compatible
-transform-only entrance; `none` remains a complete still view everywhere.
+The eight standalone instrument cards also compile one bounded ambient texture each: a gradient
+beam (Profile), a 16-tick ruler and stepped scan marker (Streak), a vertical scan head (Breakdown),
+a 24-tick dial halo with breathing dashed ring (Rhythm), a gradient glint on the share bar
+(Languages), opacity pulse halos on `pending` CI lamps only (Projects), a stepped scan pointer
+(Cadence), and a breathing diamond on the newest release row (Releases). Their stale, unavailable,
+empty, and inactive (`projects` with no pending lamp) views remain still; the Delivery evidence
+card retains its compatible entrance. `none` remains a complete still view everywhere.
 
-The `MotionPlan` compiler encodes M1/M3–M7 in CSS and SMIL and now supplies Atlas/Activity ambient
-output. M3 stagger is 400 ms/14 ms; M4/M5/M6 remain 4.5/2.4/7 s. Decorative-only scale,
-opacity, rotation, and path motion preserve underlying readings. README loops are bounded to
+The `MotionPlan` compiler encodes M1/M3–M7 in CSS and SMIL and supplies Atlas/Activity density
+ambient plus the eight standalone card textures. M3 stagger is 400 ms/14 ms; M4/M5/M6 remain
+4.5/2.4/7 s. Decorative-only scale, opacity, rotation, and path motion preserve underlying readings. README loops are bounded to
 45 seconds with fill none/remove; CSS supplies a reduced-motion override and SMIL requires a static
 twin. Per-target backend defaults remain provisional until #113 completes the matrix.
 The [density guide](./CONTRIBUTION_DENSITY.md) distinguishes direct-image browser evidence from

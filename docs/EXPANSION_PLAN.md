@@ -141,11 +141,15 @@ Adapters stay where they are: `lib/svg-adapters.ts` for the hosted app and
 ## 5. Motion system
 
 **Source status:** #125's `MotionPlan` compiler is exported with CSS and SMIL backends and
-structural tests. Atlas and Activity now compile real `ambient` decoration with bounded README
-playback and still companions. Other existing cards retain their Subtle compatibility output,
-while registered scenes declare their own supported profiles and textures. The broader #126/#127
-acceptance and transport evidence remain tracked individually. Backend defaults
-and budgets are explicitly provisional pending #113/#114, not proof of browser playback.
+structural tests. Atlas and Activity compile real `ambient` density decoration with bounded README
+playback and still companions, and the eight standalone instrument cards (Profile, Streak,
+Breakdown, Rhythm, Languages, Projects, Cadence, Releases) now compile one bounded decorative
+ambient texture each, leaving stale, unavailable, empty, and inactive views still. Projects pulses
+only `pending` CI lamps in one shared looping group. The remaining cards retain their Subtle
+compatibility output, while registered scenes declare their own supported profiles and textures.
+The broader #126/#127 acceptance, browser/Studio behavior, and transport evidence remain tracked
+individually. Backend defaults and budgets are explicitly provisional pending #113/#114, not proof
+of browser playback.
 
 ### 5.1 Profiles
 
@@ -314,7 +318,7 @@ its browser behavior verified.
 | Scene id | Family | Data basis | Focal motion / ambient texture | Notes |
 | --- | --- | --- | --- | --- |
 | *(atlas, ambient)* | instrument | existing `AtlasCardData` | M3 density scan / M6 survey beam and rotating compass ornament | Bounded README implementation added on 2026-10-29; #126 remains open for Studio target behavior, narrow-grid scan acceptance and transport qualification |
-| *(standalone cards, ambient)* | instrument | existing card data | one texture each: plotter head (activity), needle settle (rhythm), pending pulse (projects), beam (profile) | Open under #111; each card keeps its exact geometry |
+| *(standalone cards, ambient)* | instrument | existing card data | one texture each: beam (profile), ruler + scan marker (streak), scan head (breakdown), dial halo + breathing ring (rhythm), bar glint (languages), pending-only pulse halos (projects), scan pointer (cadence), breathing release diamond (releases) | Source implementation added 2026-12-17 for all eight non-activity standalone cards with one looping group, SMIL/CSS frame-zero tests, and 30,000-byte enforcement; stale, unavailable, empty and inactive views stay still. #127 remains open for hosted/Studio browser acceptance and transport evidence; each card keeps its exact geometry |
 | `identity-beacon` | scene | `identity` config + configured projects + freshness | survey beam crossing the field / matched project bodies breathing | Qualified #134, static-only; bounded identity and up to three matched bodies; `none`, `ambient`, `cinematic`. [Receipt](./IDENTITY_BEACON_EVIDENCE.md): 864 measured layouts and 20 CSS/SMIL playback/control rows; one-shot cinematic introduction with a delayed 12-second beam cycle; #113 transport remains separate |
 | `evidence-coverage` | instrument | contribution source and basis, per-project CI state, `releaseState`, freshness mode | scan illuminates available rows and leaves unavailable rows dark | Implemented #133, hosted + static; observed coverage and neutral unavailable rows |
 | `activity-terrain` | map | contribution days, releases, streaks | survey line traverses the contours | Implemented #135, hosted + static; weekly activity → elevation, latest-release markers; no complete release-history claim |
