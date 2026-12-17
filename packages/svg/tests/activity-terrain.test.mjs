@@ -105,6 +105,18 @@ test("a zero calendar is a labelled flat basin, and release signals stay distinc
   assert.match(marked.svg, /RELEASE SIGNAL BLOCKED 1/);
 });
 
+test("observed elevation draws four density-shaded strata while the zero basin stays unfilled", () => {
+  for (const theme of Object.keys(svg.themes)) {
+    const result = render(inputs(), { theme });
+    const bands = [...result.svg.matchAll(/fill="(#[0-9a-f]{6})" fill-opacity="0\.08"/giu)].map(match => match[1].toLowerCase());
+    assert.deepEqual([...new Set(bands)].sort(), svg.themes[theme].density.map(color => color.toLowerCase()).sort());
+    assert.match(result.svg, /stroke-dasharray="1 5"/);
+  }
+  const zero = render(inputs({ days: calendar(true), snapshot: { projects: { projects: [] } } }));
+  assert.equal((zero.svg.match(/fill-opacity="0\.08"/gu) ?? []).length, 0);
+  assert.match(zero.svg, /stroke-dasharray="1 5"/);
+});
+
 test("wide and compact layouts keep the theme density ramp on every ground", () => {
   for (const theme of Object.keys(svg.themes)) {
     for (const layout of ["wide", "compact"]) {

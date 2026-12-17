@@ -21,6 +21,8 @@ The total, peak weekly sum, longest quiet run in weekly columns, and current str
 
 The ridge is stationary. Its length is `current streak / declared window days`, with no arbitrary 30-day cap. A zero streak has no lit ridge segment. The exact day count is still printed; an open left boundary carries `+` and an explicit at-least explanation.
 
+Decorative elevation strata, dashed scale guides and sparse week guides sit beneath the four contour traces. The shaded bands reuse the same smoothed weekly series and theme density ramp at low opacity, are marked decorative and are omitted on a zero basin so no density ink implies observed activity.
+
 A calendar is accepted only when its inclusive bounds, declared day count, observed-day count, boolean completeness flag and raw dates agree. Every date must be valid, unique and inside the window; counts must be bounded nonnegative safe integers. Supported complete windows include 365, 366, 730 and 731 days. Missing dates never become invented zero-activity days, and repeated dates never inflate sums.
 
 Unknown or contradictory provenance, stale/unavailable data and a partial contribution calendar produce a themed, non-animated unavailable plate. Stale timestamps and the stale/current distinction remain visible without clipping in either layout. Synthetic sources print `SYNTHETIC PREVIEW`; accepted public snapshots print their source, exact UTC bounds and observation timestamp. A partial overall snapshot may retain an independently complete current calendar while release evidence remains blocked.

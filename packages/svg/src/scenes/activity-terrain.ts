@@ -1,9 +1,11 @@
 import type { PortfolioSnapshot } from '@commit-atlas/github';
 import { escapeXml, themes, truncateText } from '../index.js';
+import type { SvgTheme } from '../index.js';
 import { compileSceneMotion, sceneClassName, sceneElementId, sceneUnavailable } from '../scene.js';
 import type { MotionApplication } from '../motion/types.js';
 import type { RenderContext, SceneDefinition, SceneInputs, SceneUnavailable } from '../scene.js';
 import { badge, frame } from '../primitives/index.js';
+import { coordinate } from '../primitives/common.js';
 import { terrain } from '../primitives/geometric.js';
 
 interface Peak { readonly index: number; readonly label: string }
@@ -154,11 +156,45 @@ function accessibility(model: TerrainModel): { title: string; description: strin
       `UTC window ${model.from} to ${model.to}. Source ${model.source}; captured ${model.generatedAt}. ` +
       `${model.zero ? 'NO OBSERVED ACTIVITY IN WINDOW. ' : ''}${model.releaseScope}. RELEASE SIGNAL BLOCKED ${model.blocked}. ` +
       `${model.peaks.map(peak => `Release ${peak.label}, week column ${peak.index + 1}.`).join(' ')} ` +
-      'Weekly elevation follows Sunday-column sums. Boundary weeks may be partial. The stationary streak ridge spans current streak divided by declared window days; printed days remain exact. Release peaks are independent published-release markers, retained on a flat basin. Only the latest release per configured project is observed; this is not complete release history. The survey line is decorative.',
+      'Weekly elevation follows Sunday-column sums. Boundary weeks may be partial. The stationary streak ridge spans current streak divided by declared window days; printed days remain exact. Release peaks are independent published-release markers, retained on a flat basin. Only the latest release per configured project is observed; this is not complete release history. Shaded elevation bands, grid guides and the survey line are decorative.',
   };
 }
 function text(x: number, y: number, value: string, ink: string, size = 12): string {
   return `<text x="${x}" y="${y}" fill="${ink}" font-family="${MONO}" font-size="${size}">${escapeXml(value)}</text>`;
+}
+/**
+ * Decorative topo strata under the four contour traces. The same smoothed
+ * weekly series drives every band; the zero basin stays unfilled so density
+ * ink appears only when activity was observed.
+ */
+function terrainElevation(model: TerrainModel, theme: SvgTheme, plotWidth: number, plotHeight: number): string {
+  const baseline = plotHeight - 40;
+  const span = plotHeight - 56;
+  const maximum = Math.max(...model.weeks, 1);
+  const count = model.weeks.length;
+  const xAt = (index: number) => count === 1 ? plotWidth / 2 : 8 + index / (count - 1) * (plotWidth - 16);
+  const trace = (scale: number) => model.weeks.map((raw, index) => {
+    const smoothed = raw > 0 ? ((model.weeks[index - 1] ?? raw) + raw + (model.weeks[index + 1] ?? raw)) / 3 : raw;
+    return [xAt(index), baseline - smoothed / maximum * span * scale] as const;
+  });
+  let shapes = '';
+  if (!model.zero) {
+    for (const [scale, ink] of [[1, 3], [0.75, 2], [0.5, 1], [0.25, 0]] as const) {
+      const points = trace(scale);
+      const first = points[0]!, last = points[points.length - 1]!;
+      const outline = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${coordinate(x)} ${coordinate(y)}`).join(' ');
+      shapes += `<path d="${outline} L${coordinate(last[0])} ${coordinate(baseline)} L${coordinate(first[0])} ${coordinate(baseline)} Z" fill="${theme.density[ink]}" fill-opacity="0.08"/>`;
+    }
+  }
+  for (const level of [0, 0.25, 0.5, 0.75, 1]) {
+    const y = baseline - span * level;
+    shapes += `<line x1="0" y1="${coordinate(y)}" x2="${coordinate(plotWidth)}" y2="${coordinate(y)}" stroke="${theme.border}" stroke-width="1" stroke-dasharray="1 5"/>`;
+  }
+  for (let index = 0; index < count; index += 13) {
+    const x = xAt(index);
+    shapes += `<line x1="${coordinate(x)}" y1="${coordinate(baseline - span)}" x2="${coordinate(x)}" y2="${coordinate(baseline)}" stroke="${theme.border}" stroke-width="1" stroke-dasharray="1 5"/>`;
+  }
+  return shapes;
 }
 function renderTerrain(model: TerrainModel, context: RenderContext, a: { title: string; description: string }): string {
   const theme = themes[context.theme];
@@ -176,7 +212,8 @@ function renderTerrain(model: TerrainModel, context: RenderContext, a: { title: 
   output += badge(context, { label: model.synthetic ? 'SYNTHETIC PREVIEW' : 'PUBLIC SNAPSHOT', x: 24, y: 88 });
   output += text(24, 140, `UTC ${model.from} TO ${model.to}`, theme.text);
   output += text(24, 158, `CAPTURED ${model.generatedAt}`, theme.muted, 11);
-  output += `<g transform="translate(24 ${plotY})">${terrain(context, { width: plotWidth, height: plotHeight, series: model.weeks, label: 'Activity terrain' })}</g>`;
+  const decoration = terrainElevation(model, theme, plotWidth, plotHeight);
+  output += `<g transform="translate(24 ${plotY})"><g aria-hidden="true">${decoration}</g>${terrain(context, { width: plotWidth, height: plotHeight, series: model.weeks, label: 'Activity terrain' })}</g>`;
   // Release markers carry evidence, never motion or terrain elevation. Same-week releases keep separate rows.
   const slots = new Map<number, number>();
   model.peaks.forEach((peak, index) => {
