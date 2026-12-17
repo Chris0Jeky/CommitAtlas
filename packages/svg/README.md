@@ -239,13 +239,14 @@ otherwise. Partial bytes/percentage mixtures are rejected because their basis is
 
 ## Scene contract and registry
 
-The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains eight
+The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains nine
 scenes: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`, `identity-beacon`,
-`nebula`, `contribution-city`, and `signature`; the `example` composition lives only in tests. Every built-in currently
-supports `survey`. The first four accept `none | subtle | ambient`, Identity Beacon accepts
-`none | ambient | cinematic`, Nebula and Signature accept `none | ambient`, and Contribution City
-accepts all four (`none | subtle | ambient | cinematic`). The hosted catalogue
-still exposes only the first four; the other four are static source compositions.
+`nebula`, `contribution-city`, `reactor`, and `signature`; the `example` composition lives only in tests. Every built-in
+supports `survey`, and Reactor also supports `orbital`, `spectral`, and `terminal`. The first four
+accept `none | subtle | ambient`, Identity Beacon accepts `none | ambient | cinematic`, Nebula and
+Signature accept `none | ambient`, Contribution City accepts all four
+(`none | subtle | ambient | cinematic`), and Reactor accepts `none | subtle | ambient`. The hosted catalogue
+still exposes only the first four; the other five are static source compositions.
 
 Signature is the first registered scene in the `signature` family. It requires a complete validated
 C0 Lens context, prints exact six-axis readings and the supplied archetype, and retains complete

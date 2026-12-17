@@ -96,6 +96,12 @@ test("motion none emits no stylesheet, and lifecycle is declared rather than a s
   assert.equal(city.rung, "derived");
   assert.equal(city.studioHref, "/studio");
   assert.match(city.svg, /Contribution city/);
+  const reactor = first.tiles.find((tile) => tile.id === "reactor");
+  assert.ok(reactor);
+  assert.equal(reactor.state, "ready");
+  assert.equal(reactor.rung, "derived");
+  assert.equal(reactor.studioHref, "/studio");
+  assert.match(reactor.svg, /Reactor/);
   const chronograph = first.tiles.find((tile) => tile.id === "chronograph");
   assert.ok(chronograph);
   assert.equal(chronograph.studioHref, "/studio?scene=chronograph");
