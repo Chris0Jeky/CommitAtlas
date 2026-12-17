@@ -13,7 +13,9 @@
   "name": "commit-atlas",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-08-15",
-  "compatibility_flags": ["nodejs_compat"],
+  // Public-profile fetches use redirect: "error". Cloudflare Workers rejects that
+  // option before fetching unless this flag is present (or the date is >= 2026-12-22).
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "observability": { "enabled": true },
   // Public-only last-known-good responses survive transient anonymous GitHub
   // quota and deadline failures for up to seven days. Forks must create and

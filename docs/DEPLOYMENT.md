@@ -18,6 +18,11 @@ An offline `npm run build` emits `dist/server/wrangler.json` with
 `assets: { "directory": "../client" }` and no `assets.run_worker_first` key (the default is false),
 so matching static assets are served directly without invoking the Worker; routing is unchanged.
 
+`wrangler.jsonc` opts into Cloudflare's `fetch_redirect_error` compatibility flag. Anonymous
+public-profile contribution collection uses `redirect: "error"`; on compatibility dates before
+`2026-12-22`, Workers rejects that option locally before sending the request, so removing the flag
+would make every anonymous calendar route fail as `github_unavailable`.
+
 ## One-time Cloudflare setup
 
 ```bash
