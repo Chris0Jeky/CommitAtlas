@@ -218,11 +218,11 @@ introducing a built-in numeric reference.
 
 ## Optional synthetic Lens projection
 
-The source registry contains twelve scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
-`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
+The source registry contains thirteen scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
+`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, `delivery-loop`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
 The first four accept `none | subtle | ambient`; Identity Beacon accepts `none | ambient | cinematic`
-and requires `identity`; Nebula, Signature, Constellation, and Craft ring accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
-Signature, Constellation, and Craft ring require a complete validated C0 projection through a tracked `lens.path`;
+and requires `identity`; Nebula, Signature, Constellation, Craft ring, and Delivery loop accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
+Signature, Constellation, Craft ring, and Delivery loop require a complete validated C0 projection through a tracked `lens.path`;
 missing or expired input yields an explicit unavailable composition. C1 input remains rejected under Q-9 No.
 
 Add `"lens": { "path": ".commitatlas/lens-profile.v1.json", "maxAgeDays": 45 }` to a v1 config
@@ -256,8 +256,15 @@ exact supplied share and `EMPTY` for missing roles in the legend, and repeats th
 `DERIVED SIGNATURE · share of classified commits · coverage NN% · <privacyNote>` plus the common
 coverage, warnings and age context. Ambient animates only the decorative glint and calibration
 iris; stale projections stay still, and expired or absent input renders `CRAFT RING UNAVAILABLE`.
+Selecting `"scenes": ["delivery-loop"]` emits `scene-delivery-loop.svg` in the same paired themes:
+it renders the five-station delivery loop from `lens.delivery` and `lens.summary`, lights only the
+merge socket, prints the exact merged sample, open-at-range-end and median merge hours readings,
+states the censoring rule, and labels proposal, review, revision, and release as `UNOBSERVED`
+sockets with `No per-stage or release evidence is inferred.` Ambient animates only the decorative
+flow particles; stale projections stay still, and expired or absent input renders
+`DELIVERY LOOP UNAVAILABLE`.
 The shared static/Action source implements that delivery and the Gallery shows derived evidence
-with a separate stale state. Signature, Constellation, and Craft ring have no hosted endpoint or
+with a separate stale state. Signature, Constellation, Craft ring, and Delivery loop have no hosted endpoint or
 selectable Studio scene.
 Executed-bundle tests verify fresh ambient, stale, expired and dry-run outputs in both themes,
 including actual file bytes and SHA-256 manifests. The

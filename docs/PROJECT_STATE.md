@@ -5,6 +5,26 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Delivery loop scene — 2026-12-17
+
+Issue #149 adds the static-only `delivery-loop` signature scene (`survey`, `none | ambient`, map
+budgets). It renders the validated Lens `delivery` block as a five-station racetrack in
+proposal → review → revision → merge → release order. Only the merge socket is lit, from
+`lens.delivery.mergedSamples`, which must equal `lens.summary.mergedPullRequests`; proposal, review,
+revision, and release stay hollow dashed sockets labelled `UNOBSERVED`, and the panel prints
+`No per-stage or release evidence is inferred.` Observed readings print exactly: merged sample, open
+at range end, and median merge hours (an explicit null stays `NOT MEASURED`, never `0 h`). Censoring
+text is `open work excluded` when `openAtRangeEnd > 0` and `no open work at range end` otherwise, and
+the model rejects a censoring flag that disagrees. The frame stamp prints
+`DERIVED SIGNATURE · delivery loop · coverage NN% · <privacyNote>`, and the footer carries
+`sceneLensDescription` (coverage counts, warnings, privacy and projection age). Ambient runs three
+decorative text-free flow particles around the track (SMIL `animateMotion`, 9s, staggered 2.8s,
+`fill="remove"`, README loops bounded at or below 45s) inside one `delivery-flow` group (M18);
+station sockets, readings and labels stay fixed. Stale projections keep the engine strip and stay
+still; expired or absent input renders the explicit unlit `DELIVERY LOOP UNAVAILABLE` composition.
+Static paired artifacts, scene still companions, Gallery derived state and the rebuilt Action bundle
+carry the registry entry.
+
 ## Craft ring scene — 2026-12-17
 
 Issue #148 adds the static-only `craft-ring` signature scene (`survey`, `none | ambient`, map
@@ -417,11 +437,11 @@ boundary.
   seconds; Delivery retains compatibility motion. Remaining Atlas adoption (#126), the complete
   compatibility matrix (#113, with #180's WebKit diagnostic), and measured budgets (#114) remain
   open.
-- **Twelve built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
+- **Thirteen built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
   `activity-terrain` (#135), `chronograph` (#136), `lifecycle-map` (#137), `identity-beacon` (#134),
   `nebula` (#157), `contribution-city` (#162), `reactor` (#163), `signature` (#147),
-  `constellation` (#146), `craft-ring` (#148), and `system-weather` (#159). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
-  first four. Identity Beacon, Nebula, Contribution City, Reactor, Signature, Constellation, Craft Ring and System Weather are static scenes with no hosted SVG endpoints. All twelve
+  `constellation` (#146), `craft-ring` (#148), `delivery-loop` (#149), and `system-weather` (#159). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
+  first four. Identity Beacon, Nebula, Contribution City, Reactor, Signature, Constellation, Craft Ring, Delivery Loop and System Weather are static scenes with no hosted SVG endpoints. All thirteen
   support `survey`, while Reactor supports `orbital`, `spectral`, and `terminal` as well; `packs.ts`
   implements the four frame geometries (#156), with pack grids dimmed behind readings.
 - **Static/Action source delivery is implemented.** The CLI calls `generateStatic`; the static renderer
@@ -430,9 +450,9 @@ boundary.
   Identity Beacon requires validated static identity and accepts `none | ambient | cinematic`;
   Nebula and Signature accept `none | ambient`; Contribution City accepts all four profiles and
   keeps its frame zero identical across them; Reactor accepts `none | subtle | ambient` across all
-  four packs; System Weather accepts `none | subtle | ambient` on `survey`; Constellation and
-  Craft Ring accept `none | ambient`. Signature, Constellation, and Craft Ring require a complete
-  validated C0 Lens projection; the hosted four accept `none | subtle | ambient`.
+  four packs; System Weather accepts `none | subtle | ambient` on `survey`; Constellation,
+  Craft Ring, and Delivery Loop accept `none | ambient`. Signature, Constellation, Craft Ring, and
+  Delivery Loop require a complete validated C0 Lens projection; the hosted four accept `none | subtle | ambient`.
   Static paired-output tests, scene still companions and executed-bundle tests verify fresh, stale, expired and dry-run delivery.
   SVG scene tests, static scene/identity tests, and `action/action.test.mjs` cover the existing seams.
 - **Chronograph layout and local-browser playback are qualified.** Its decorative rings encode
