@@ -1,11 +1,11 @@
 # CommitAtlas project state
 
-Release/profile receipt last verified: 2026-10-29 (producer #454 deployed; profile #23 and its automatic scene refresh passed; scoped browser acceptance is in progress)
+Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; nightly refresh `49931669628` passed; pinned Chromium and Firefox profile evidence passed on reviewed source `db627c9`)
 
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
-## Profile scene adoption and browser acceptance — 2026-10-29
+## Profile scene adoption and browser acceptance — 2026-12-17
 
 [Profile #23](https://github.com/Chris0Jeky/Chris0Jeky/pull/23) merged as
 `7eb8a0251e7ca5cc21961b284f3755a0de264a84` after all 166 consumer tests, complete paired preview
@@ -16,34 +16,37 @@ reduced motion, and every owned SVG URL includes its manifest-derived fingerprin
 47-file preview was committed before merge, so a failed first refresh could not leave missing
 image sources.
 
-The automatic [Refresh 40814155674](https://github.com/Chris0Jeky/Chris0Jeky/actions/runs/40814155674)
-passed generation, complete 22-artifact-per-theme validation, catalog rendering, fingerprinting
-and publication. Its direct child commit `76b50e74b03a271813b1223eb454e133acd22f58` contains the
-paired `2026-10-29T03:48:06.689Z` snapshot, covering 730 observed days through 29 October.
-The Atlas grid stays at 365 cells and its current/longest streak is 596 days at this observation.
-[Main Tests 40814155663](https://github.com/Chris0Jeky/Chris0Jeky/actions/runs/40814155663) also passed.
-The existing fail-before-commit refresh ordering and last-good-snapshot preservation remain in
-place and have consumer regression coverage.
+The current published profile main is `0e62a1b786b91096b75b00c5e8a553344a6a02a8`. Its automatic
+[Refresh 49931669628](https://github.com/Chris0Jeky/Chris0Jeky/actions/runs/49931669628) passed from
+`2026-12-16T23:27:26Z` to `2026-12-16T23:27:53Z`, containing the paired
+`2026-12-16T23:27:31.951Z` snapshot for the `2025-03-13` to `2026-12-16` window (644 observed days).
+The Atlas grid remains the latest 365 cells while observed history stays longer; the current streak
+is open at 644+ days, and Activity Terrain prints its open-window boundary footer. The manifest
+lists all 22 artifacts per theme. The existing fail-before-commit refresh ordering and
+last-good-snapshot preservation remain in place and have consumer regression coverage.
 
-The first real preview exposed the existing Beacon's broad rejection of a partial project board.
-[Producer #454](https://github.com/Chris0Jeky/CommitAtlas/pull/454), merged as `2177748`, now retains
-validated public issue/PR counts while visibly disclosing a partial snapshot; no matched counts
+[Producer #454](https://github.com/Chris0Jeky/CommitAtlas/pull/454), merged as `2177748`, retains
+validated public issue/PR counts while visibly disclosing a partial project board; no matched counts
 are distinguished explicitly. CI/release health is not inferred from those counts. All source,
-timestamp, age/skew and count guards remain. The complete 2,140-test gate passes locally and in
-[exact-head CI 40812894109](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/40812894109), with
-96 complete live/synthetic SVG controls independently unchanged. Density and Signature browser
-regressions also pass. [Main CI 40813346455](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/40813346455)
-and [Deploy 40813633746](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/40813633746) pass;
-the deployment passes all 21 checks against expected build `2177748`.
+timestamp, age/skew and count guards remain.
 
-The new read-only `profile-adoption-browser-evidence.yml` workflow qualifies the actual logged-out
+The read-only `profile-adoption-browser-evidence.yml` workflow qualifies the actual logged-out
 profile in pinned Chromium 143.0.7499.4 and Firefox 144.0.2. Its checked-in target binds the exact
-published profile commit and successful refresh, and it checks selected URL/body hashes, semantic
-readings, responsive geometry, stable DOM identity, measured ambient movement and exact still
-frames. The independent source review resolves responsive-width, wrong-card acceptance, refresh
-provenance and failed-response diagnostic gaps. Live capture acceptance remains pending at this
-source checkpoint; #144 stays open until the resulting receipts are recorded. This scope is dark
-desktop profile adoption, not the complete #113/#180 transport matrix or Lens/C1 publication.
+published profile commit `0e62a1b786b91096b75b00c5e8a553344a6a02a8` and successful refresh
+`49931669628`, and checks selected URL/body hashes, semantic readings, responsive geometry, stable
+DOM identity, measured ambient movement and exact still frames. On reviewed source
+`db627c9393f8854d79002de9da3814e761d99972`, [Profile evidence 49961367124](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124)
+passed both browsers with 16 accepted rows, 48 timed frames and 32 adjacent-frame comparisons; every
+ambient row moves, every reduced-motion row is pixel-identical, and maximum screenshot lateness was
+106.9 ms (Chromium) and 157 ms (Firefox), under the unchanged 1,000 ms bound. Every selected final
+SVG body matches the pinned manifest, through GitHub raw redirect to `raw.githubusercontent.com`.
+Artifacts: [Chromium 17074756658](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074756658),
+[Firefox 17074780428](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074780428).
+The same source passed [Quality gate 49961367146](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367146)
+and 15 focused provenance/guard tests. The read-only workflow token is attached only to the
+`api.github.com` origin; raw and non-GitHub requests stay anonymous. This receipt covers dark
+desktop profile adoption; #113/#180 transport matrix, mobile/light playback, continuous 45-second
+playback and Lens/C1 publication remain outside this scope.
 
 ## Static scene still companions — 2026-10-29
 
