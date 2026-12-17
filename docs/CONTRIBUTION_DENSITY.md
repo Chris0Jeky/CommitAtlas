@@ -41,8 +41,12 @@ calendar remains one image when embedded in a GitHub README.
 
 `motion: "ambient"` gives Atlas three independently bounded decorative groups: a seven-second
 beam across the header separator, a stepped scan in the calendar's column gaps and a rotating
-compass ornament. Activity uses the scan and ornament. Text, dates, contribution cells and status
-readings remain fixed and complete. `subtle` retains the short entrance behavior; `none` is still.
+compass ornament. Activity uses the scan and ornament. A two-column calendar has only one legal
+gap, so its one-cell marker steps down that gutter rail through the rows instead of pretending
+sideways travel; focused tests pin the rail geometry, discrete SMIL/CSS positions and exact
+frame-zero equivalence. This is the card counterpart of the web chassis's #110 reconciliation.
+Text, dates, contribution cells and status readings remain fixed and complete. `subtle` retains
+the short entrance behavior; `none` is still.
 
 Both CSS and SMIL are supported by the renderer's `motionBackend` option. Hosted/profile output
 defaults to SMIL and consequently needs no inline stylesheet permission. Card response metadata

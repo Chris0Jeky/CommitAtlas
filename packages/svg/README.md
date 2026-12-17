@@ -21,8 +21,9 @@ within-window consistency summary, never a GitHub rank.
 
 All renderers accept the shared `MotionProfile` vocabulary: `none`, `subtle`, `ambient`, and
 `cinematic`. `none` emits no animation nodes or styles. Atlas and Activity distinguish `ambient`
-from the brief `subtle` entrance: a 5.6-second marker steps between calendar columns and a
-12-second compass ornament turns beside the grid. Atlas also sweeps a bright 70px beam along its
+from the brief `subtle` entrance: a 5.6-second marker steps between calendar columns (or down the
+single gutter rail of a two-column calendar) and a 12-second compass ornament turns beside the
+grid. Atlas also sweeps a bright 70px beam along its
 header separator every seven seconds. Readings and contribution cells stay still. These two or
 three decorative groups stop at 45 seconds and return to the finished static base. Stale,
 unavailable, empty, and entirely unobserved calendars never animate; an all-zero calendar is still.
