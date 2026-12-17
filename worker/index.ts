@@ -1,5 +1,5 @@
 /** Cloudflare Worker entry point for CommitAtlas. */
-import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
+import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES, markImageBuildAsset } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 import { InputError } from "@/lib/github/validation";
 import { apiErrorResponse } from "@/lib/http";
@@ -60,6 +60,21 @@ function withHtmlSecurityHeaders(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/**
+ * Identify a decoded, unescaped `_next/static` build asset path. Public files
+ * never qualify even when their name resembles a build path.
+ */
+function isNextStaticAssetPath(path: string): boolean {
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(new URL(path, "http://localhost").pathname);
+  } catch {
+    return false;
+  }
+  if (!pathname.startsWith("/_next/static/")) return false;
+  return !pathname.split("/").slice(1).some((segment) => segment === "" || segment === "." || segment === "..");
+}
+
 // Image security config. SVG sources with .svg extension auto-skip the
 // optimization endpoint on the client side (served directly, no proxy).
 // To route SVGs through the optimizer (with security headers), set
@@ -84,8 +99,15 @@ const worker = {
       // security/cache headers instead of throwing inside the transform.
       const images = env.IMAGES;
       try {
-        return await handleImageOptimization(request, {
-          fetchAsset: (path) => env.ASSETS.fetch(new Request(new URL(path, request.url))),
+        const response = await handleImageOptimization(request, {
+          fetchAsset: async (path) => {
+            const asset = await env.ASSETS.fetch(new Request(new URL(path, request.url)));
+            // Vinext's Worker host marks `_next/static` build output itself, but this custom
+            // entry point fetches ASSETS directly. Mark only safe build paths so vinext keeps
+            // transformed and build-asset 200s immutable while public passthroughs and
+            // transform fallbacks revalidate under its Next.js-compatible policy.
+            return isNextStaticAssetPath(path) ? markImageBuildAsset(asset) : asset;
+          },
           ...(images ? {
             transformImage: async (body, { width, format, quality }) => {
               const result = await images.input(body).transform(width > 0 ? { width } : {}).output({ format, quality });
@@ -93,6 +115,7 @@ const worker = {
             },
           } : {}),
         }, allowedWidths);
+        return response;
       } catch {
         // Binding errors can contain internal details; keep logs and the response bounded.
         return apiErrorResponse(new Error("Image optimization failed"));

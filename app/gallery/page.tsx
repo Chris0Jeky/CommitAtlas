@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: socialTitle, description, images: ["/og.png"] },
 };
 
+// The demo's date window comes from the current UTC day (lib/portfolio.ts), so render per request:
+// a framework route cache would keep yesterday's window after a day rollover.
+export const dynamic = "force-dynamic";
+
 /** Lead with the overview, then keep the existing alphabetical catalogue order. */
 function displayOrder(tiles: readonly GalleryTile[]): readonly GalleryTile[] {
   return [...tiles].sort((left, right) => Number(right.id === "atlas") - Number(left.id === "atlas"));

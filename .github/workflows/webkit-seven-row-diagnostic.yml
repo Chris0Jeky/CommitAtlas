@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   seven-rows:
-    runs-on: ubuntu-latest
+    # Pinned with the browser below: Playwright 1.57.0 cannot install WebKit on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out the reviewed capture source
@@ -21,7 +22,7 @@ jobs:
       - name: Set up the existing Node pin
         uses: actions/setup-node@v7
         with:
-          node-version: 22.13.0
+          node-version: 22.19.0
       - name: Install ephemeral pinned browser tooling
         run: |
           npm install --prefix "$RUNNER_TEMP/commitatlas-playwright" --no-audit --no-fund --ignore-scripts playwright@1.57.0

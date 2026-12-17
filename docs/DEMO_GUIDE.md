@@ -11,7 +11,7 @@ at [commit-atlas.commit-atlas.workers.dev/studio](https://commit-atlas.commit-at
 The public [Chris0Jeky profile](https://github.com/Chris0Jeky) shows dependable SVG snapshots and a
 responsive Atlas companion produced from one public GitHub snapshot, with links back to the Studio.
 
-For an exact local production-build comparison, use Node.js 22.13 or newer and npm from a clone of
+For an exact local production-build comparison, use Node.js 22.19 or newer and npm from a clone of
 this repository:
 
 ```powershell

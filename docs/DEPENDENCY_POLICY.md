@@ -2,7 +2,7 @@
 
 ## Node declarations follow the supported runtime floor
 
-The root package declares Node 22.13.0 and newer, the bundled GitHub Action uses `node22`, and the quality gate builds and tests the workspace packages on Node 22.13.0. Keep `@types/node` on major 22 until the minimum runtime is deliberately migrated.
+The root package declares Node 22.19.0 and newer, the bundled GitHub Action uses `node22`, and the quality gate builds and tests the workspace packages on Node 22.19.0. The floor was raised from 22.13.0 with the development-dependency update in #465 because the current `wrangler`, `miniflare`, `@cloudflare/workers-utils` and `undici` toolchain requires Node 22.19.0 or newer. Keep `@types/node` on major 22 until the minimum runtime is deliberately migrated.
 
 Newer Node declaration majors can typecheck APIs unavailable on the minimum supported runtime. A green test run of existing code does not establish that future code compiled against those declarations will run on Node 22.
 
