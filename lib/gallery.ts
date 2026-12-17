@@ -269,6 +269,7 @@ function sceneRung(id: string, family: GalleryFamily, unavailable: boolean): Gal
   if (unavailable) return "unavailable";
   if (family === "signature") return "derived";
   if (id === "lifecycle-map") return "declared";
+  if (id === "system-weather") return "hypothesis";
   if (id === "nebula" || id === "contribution-city" || id === "reactor") return "derived";
   return "observed";
 }

@@ -68,7 +68,7 @@ opt-in `reducedMotion` to every selected registered scene in each theme.
 `motion: "none"`; the dot separates companions from legal IDs ending in `-still`. The Action keeps
 `scenes` unchanged and exposes a separate `scene-stills` aggregate plus four explicit Atlas/Activity
 still outputs. Both enabled and disabled output contracts are exercised against the rebuilt Action,
-including planned paths during dry-run. All nine built-ins match their exact none controls across
+including planned paths during dry-run. All nine built-ins registered at that time matched their exact none controls across
 themes, layouts and supported profiles. Ownership checks preserve foreign or changed companions,
 and a scene without none support fails before publication.
 
@@ -384,10 +384,11 @@ boundary.
   seconds; Delivery retains compatibility motion. Remaining Atlas adoption (#126), the complete
   compatibility matrix (#113, with #180's WebKit diagnostic), and measured budgets (#114) remain
   open.
-- **Nine built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
+- **Ten built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
   `activity-terrain` (#135), `chronograph` (#136), `lifecycle-map` (#137), `identity-beacon` (#134),
-  `nebula` (#157), `contribution-city` (#162), `reactor` (#163), and `signature` (#147). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
-  first four. Identity Beacon, Nebula, Contribution City, Reactor and Signature are static scenes with no hosted SVG endpoints. All nine
+  `nebula` (#157), `contribution-city` (#162), `reactor` (#163), `signature` (#147), and
+  `system-weather` (#159). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
+  first four. Identity Beacon, Nebula, Contribution City, Reactor, Signature and System Weather are static scenes with no hosted SVG endpoints. All ten
   support `survey`, while Reactor supports `orbital`, `spectral`, and `terminal` as well; `packs.ts`
   implements the four frame geometries (#156), with pack grids dimmed behind readings.
 - **Static/Action source delivery is implemented.** The CLI calls `generateStatic`; the static renderer
@@ -396,7 +397,7 @@ boundary.
   Identity Beacon requires validated static identity and accepts `none | ambient | cinematic`;
   Nebula and Signature accept `none | ambient`; Contribution City accepts all four profiles and
   keeps its frame zero identical across them; Reactor accepts `none | subtle | ambient` across all
-  four packs; the hosted four accept `none | subtle | ambient`.
+  four packs; System Weather accepts `none | subtle | ambient` on `survey`; the hosted four accept `none | subtle | ambient`.
   Signature requires a full validated C0 Lens projection; both static paired-output tests and
   executed-bundle tests verify fresh, stale, expired and dry-run delivery.
   SVG scene tests, static scene/identity tests, and `action/action.test.mjs` cover the existing seams.
