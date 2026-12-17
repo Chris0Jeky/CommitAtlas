@@ -1,13 +1,57 @@
 # CommitAtlas project state
 
-Release/profile receipt last verified: 2026-10-29 (renderer #452 deployed; profile #21 refreshed successfully; scene adoption remains in progress)
+Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; nightly refresh `49931669628` passed; pinned Chromium and Firefox profile evidence passed on reviewed source `db627c9`)
 
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Profile scene adoption and browser acceptance — 2026-12-17
+
+[Profile #23](https://github.com/Chris0Jeky/Chris0Jeky/pull/23) merged as
+`7eb8a0251e7ca5cc21961b284f3755a0de264a84` after all 166 consumer tests, complete paired preview
+validation and independent review. It replaces the external header with Identity Beacon, places
+Evidence Coverage under the Atlas, and adds Activity Terrain to the generated-signals details.
+The existing written profile remains. Dark/light pictures select explicit still companions for
+reduced motion, and every owned SVG URL includes its manifest-derived fingerprint. The complete
+47-file preview was committed before merge, so a failed first refresh could not leave missing
+image sources.
+
+The current published profile main is `0e62a1b786b91096b75b00c5e8a553344a6a02a8`. Its automatic
+[Refresh 49931669628](https://github.com/Chris0Jeky/Chris0Jeky/actions/runs/49931669628) passed from
+`2026-12-16T23:27:26Z` to `2026-12-16T23:27:53Z`, containing the paired
+`2026-12-16T23:27:31.951Z` snapshot for the `2025-03-13` to `2026-12-16` window (644 observed days).
+The Atlas grid remains the latest 365 cells while observed history stays longer; the current streak
+is open at 644+ days, and Activity Terrain prints its open-window boundary footer. The manifest
+lists all 22 artifacts per theme. The existing fail-before-commit refresh ordering and
+last-good-snapshot preservation remain in place and have consumer regression coverage.
+
+[Producer #454](https://github.com/Chris0Jeky/CommitAtlas/pull/454), merged as `2177748`, retains
+validated public issue/PR counts while visibly disclosing a partial project board; no matched counts
+are distinguished explicitly. CI/release health is not inferred from those counts. All source,
+timestamp, age/skew and count guards remain.
+
+The read-only `profile-adoption-browser-evidence.yml` workflow qualifies the actual logged-out
+profile in pinned Chromium 143.0.7499.4 and Firefox 144.0.2. Its checked-in target binds the exact
+published profile commit `0e62a1b786b91096b75b00c5e8a553344a6a02a8` and successful refresh
+`49931669628`, and checks selected URL/body hashes, semantic readings, responsive geometry, stable
+DOM identity, measured ambient movement and exact still frames. On reviewed source
+`db627c9393f8854d79002de9da3814e761d99972`, [Profile evidence 49961367124](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124)
+passed both browsers with 16 accepted rows, 48 timed frames and 32 adjacent-frame comparisons; every
+ambient row moves, every reduced-motion row is pixel-identical, and maximum screenshot lateness was
+106.9 ms (Chromium) and 157 ms (Firefox), under the unchanged 1,000 ms bound. Every selected final
+SVG body matches the pinned manifest, through GitHub raw redirect to `raw.githubusercontent.com`.
+Artifacts: [Chromium 17074756658](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074756658),
+[Firefox 17074780428](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074780428).
+The same source passed [Quality gate 49961367146](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367146)
+and 15 focused provenance/guard tests. The read-only workflow token is attached only to the
+`api.github.com` origin; raw and non-GitHub requests stay anonymous. This receipt covers dark
+desktop profile adoption; #113/#180 transport matrix, mobile/light playback, continuous 45-second
+playback and Lens/C1 publication remain outside this scope.
+
 ## Static scene still companions — 2026-10-29
 
-The static source extends opt-in `reducedMotion` to every selected registered scene in each theme.
+[Producer #453](https://github.com/Chris0Jeky/CommitAtlas/pull/453), merged as `1f08d12`, extends
+opt-in `reducedMotion` to every selected registered scene in each theme.
 `scene-<id>.still.svg` shares the ordinary scene's snapshot and validated presentation inputs with
 `motion: "none"`; the dot separates companions from legal IDs ending in `-still`. The Action keeps
 `scenes` unchanged and exposes a separate `scene-stills` aggregate plus four explicit Atlas/Activity
@@ -22,7 +66,10 @@ in four themes; the per-generation inventory bound stays 96. Production remains 
 The [static delivery contract](./STATIC_GENERATOR_PLAN.md#registered-scene-delivery) records the
 filename, Action output and consumer-allowlist changes. This source checkpoint advances the
 producer prerequisite for #144; profile scene adoption and browser qualification remain separate.
-C1 publication stays disabled under Q-9 No.
+C1 publication stays disabled under Q-9 No. The uninterrupted [exact-head gate](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/40811434261)
+passes 2,118 tests and both zero-finding audits; [main CI](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/40811789100)
+and [Deploy 40812215014](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/40812215014) also pass,
+including 21/21 checks against expected build `1f08d12`.
 
 ## Profile calendar, density and refresh work — 2026-10-29
 
@@ -743,22 +790,26 @@ implied by this producer checkpoint.
   shared value genuinely failed.
 
 - Eight selectable SVG card surfaces: Atlas, Profile, Streak, Breakdown, Rhythm, Activity, Languages,
-  and Projects, plus four hosted scenes and two static-only scenes listed in the current source
+  and Projects, plus four hosted scenes and three static-only scenes listed in the current source
   inventory above. The synthetic `/gallery` groups registered outputs by family.
-- Atlas combines an up-to-two-year density heatmap (7–730 days or `auto`, default 365), total and active days, average and peak, current and
-  window-bounded longest streaks, contribution mix, 28-day momentum, public-repository languages,
-  project health, and the transparent Rhythm score.
+- Atlas and Activity display at most the latest 365 civil dates ending at the actual observed date;
+  missing or future dates never become invented zero-count days. Density totals, active days,
+  density, average and peak describe that grid. The Atlas history summary and current/longest
+  streaks retain the full requested history (7–730 days or `auto`, default 365), alongside
+  contribution mix, 28-day momentum, public-repository languages, project health, and the
+  transparent Rhythm score.
 - Breakdown distinguishes exact categorized counts from GitHub public-profile percentages. Public
   percentages are visibly and accessibly labelled as annual profile-view data, not requested-window
   counts. Rhythm is explicitly a personal consistency signal, not a GitHub rank.
-- Wide 860x380 and compact 480x570 Atlas layouts plus responsive focused cards. Ember, Aurora,
+- Wide 860x380 and compact 480x608 Atlas layouts plus responsive focused cards. Ember, Aurora,
   Midnight, and Paper themes support hosted `motion=none|subtle|ambient`; package and static
-  callers additionally accept `cinematic`. This compatibility slice deliberately maps every
-  non-`none` card profile to the same transform-only Subtle motion, with essential content visible
-  at frame zero and a reduced-motion override. Defaults remain Atlas `subtle`, other hosted
-  cards `none`, and static generation `none`. The CSS/SMIL compiler already drives registered
-  scenes; differentiated card textures (#126 and remaining card work under #111) and
-  the GitHub/WebKit evidence gates (#113/#180) remain unfinished.
+  callers additionally accept `cinematic`. Atlas and Activity use compiler-backed ambient density
+  motion with SMIL by default; their `none`, stale, unavailable and zero-activity outputs remain
+  still. Their other profiles and the remaining cards retain compatibility motion, with essential
+  content visible at frame zero and a reduced-motion override. Defaults remain Atlas `subtle`,
+  other hosted cards `none`, and static generation `none`. Registered scenes also use the CSS/SMIL
+  compiler. Remaining motion criteria (#126/#127) and the GitHub/WebKit evidence gates (#113/#180)
+  remain unfinished; these source changes do not complete the broader #143 Phase 1 acceptance.
 - Responsive landing page and interactive Studio with synthetic and supported live-public modes,
   theme/layout/motion controls, bounded six-project configuration, lazy selected-card previews,
   provenance, errors, and copyable README Markdown.
