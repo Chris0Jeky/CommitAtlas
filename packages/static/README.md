@@ -218,11 +218,11 @@ introducing a built-in numeric reference.
 
 ## Optional synthetic Lens projection
 
-The source registry contains eleven scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
-`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
+The source registry contains twelve scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
+`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
 The first four accept `none | subtle | ambient`; Identity Beacon accepts `none | ambient | cinematic`
-and requires `identity`; Nebula, Signature, and Constellation accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
-Signature and Constellation require a complete validated C0 projection through a tracked `lens.path`;
+and requires `identity`; Nebula, Signature, Constellation, and Craft ring accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
+Signature, Constellation, and Craft ring require a complete validated C0 projection through a tracked `lens.path`;
 missing or expired input yields an explicit unavailable composition. C1 input remains rejected under Q-9 No.
 
 Add `"lens": { "path": ".commitatlas/lens-profile.v1.json", "maxAgeDays": 45 }` to a v1 config
@@ -250,8 +250,15 @@ it reads the validated projection's up-to-twelve repositories, defaults the basi
 and prints every bounded label, language and exact value in a ledger beside the orbital field.
 Stale projections keep the strip and stay still; expired or absent input renders an explicit
 unavailable composition without motion.
+Selecting `"scenes": ["craft-ring"]` emits `scene-craft-ring.svg` in the same paired themes: it
+renders the complete project-validated `lens.themes` as a nine-segment hatched iris, prints every
+exact supplied share and `EMPTY` for missing roles in the legend, and repeats the frame stamp's
+`DERIVED SIGNATURE · share of classified commits · coverage NN% · <privacyNote>` plus the common
+coverage, warnings and age context. Ambient animates only the decorative glint and calibration
+iris; stale projections stay still, and expired or absent input renders `CRAFT RING UNAVAILABLE`.
 The shared static/Action source implements that delivery and the Gallery shows derived evidence
-with a separate stale state. Signature has no hosted endpoint or selectable Studio scene.
+with a separate stale state. Signature, Constellation, and Craft ring have no hosted endpoint or
+selectable Studio scene.
 Executed-bundle tests verify fresh ambient, stale, expired and dry-run outputs in both themes,
 including actual file bytes and SHA-256 manifests. The
 [visual references](../../docs/evidence/appearance-2026-10-26/README.md) state the direct-browser scope. See

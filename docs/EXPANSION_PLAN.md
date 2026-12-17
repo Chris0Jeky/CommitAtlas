@@ -3,7 +3,7 @@
 **Status: partially implemented; source status reconciled 2026-10-26 after Signature/appearance
 PR #449 (`d4c9075`) and the earlier appearance PR #448 (`c72c3b2`).** Originally
 written 2026-08-29 from an owner brief and verified against the code at `2969032`.
-The compiler, scene engine, eleven built-in scenes, static/Action source delivery, four pack
+The compiler, scene engine, twelve built-in scenes, static/Action source delivery, four pack
 geometries and synthetic gallery now exist. The C0 Lens reader and first Signature consumer are
 implemented; [Signature's scoped C0 browser/bundle qualification](./SIGNATURE_EVIDENCE.md) is complete.
 The full README motion matrix, finding projection reader and remaining catalogue are still open. Shipped state stays in
@@ -306,9 +306,9 @@ Contract tests every scene must pass, written once in a shared harness and run p
 7. No `Date.now`, `Math.random`, or `crypto.randomUUID` in `packages/svg/src` — an ESLint
    restriction, not a review convention.
 
-The #128 implementation introduced the additive engine and shared contract harness. Eleven built-ins
+The #128 implementation introduced the additive engine and shared contract harness. Twelve built-ins
 are now registered: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`,
-`identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, and `system-weather`. Renderers compile one scoped motion plan with an explicit backend/target; final
+`identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, and `system-weather`. Renderers compile one scoped motion plan with an explicit backend/target; final
 SVG bytes and trusted emitted targets/groups enforce the provisional classes. The Signature scene requires the complete C0 Lens context, validated against the pinned producer contract, canonical hash and snapshot-clock freshness; legacy common context is insufficient for its six readings. C1 publication remains disabled. The finding
 schema adapter remains reserved; #132 adds the bounded static identity adapter. See `packages/svg/README.md` for the public API and strict SVG subset.
 
@@ -316,7 +316,7 @@ schema adapter remains reserved; #132 adds the bounded static identity adapter. 
 
 Each row is one seeded issue. Data basis names the *only* inputs the scene may read.
 The motion column records design intent, not completed acceptance. Source status in Notes comes
-from the registry and scene tests: all eleven built-ins support `survey`, and Reactor also supports
+from the registry and scene tests: all twelve built-ins support `survey`, and Reactor also supports
 `orbital`, `spectral`, and `terminal` (the first pack-complete scene; its frame decorations use
 dimmed pack grids so readings stay legible). "Open under #111" identifies remaining programme work without implying that its issue has been closed or
 its browser behavior verified.
@@ -336,19 +336,19 @@ its browser behavior verified.
 
 ### Phase 2 — Developer Lens projection
 
-The first `signature` scene and the `constellation` lens scene are implemented in the static
-generator and bundled Action with `none | ambient`; the Signature [CI receipt](./SIGNATURE_EVIDENCE.md) covers
-synthetic layout and direct-image playback. Other Signature
+The `signature` scene, the `constellation` lens field, and the `craft-ring` theme iris are
+implemented in the static generator and bundled Action with `none | ambient`; the Signature
+[CI receipt](./SIGNATURE_EVIDENCE.md) covers synthetic layout and direct-image playback. Other Signature
 rows remain open under #111. The C0 reader supplies full producer-validated Lens contexts to static
 and demo-only hosted adapters, and Evidence Coverage displays their derived coverage, warnings and
-age. The Signature and Constellation scenes have no hosted endpoint or Studio selection. Owner C1 publication
+age. None of the Signature bench scenes has a hosted endpoint or Studio selection. Owner C1 publication
 remains disabled under #170 / Q-9 No.
 
 | Scene id | Family | Data basis | Focal motion / ambient texture | Notes |
 | --- | --- | --- | --- | --- |
 | `constellation` | signature | `lens.repositories` (attention, activeWeeks, momentum, disclosure, language) | slow orbital rotation; a survey beam crosses the selected body | Implemented #146, static-only, `survey`, `none \| ambient`, map budgets. One lens per render via optional `SceneInputs.lensBasis` (`attention`, `flow`, `continuity`; default `attention`), up to 12 numbered bodies in attentionShare order. Body size is relative to the largest supplied value and every exact value is printed in the ledger beside its bounded label and primary language; language colours come only from the active theme palette; private-alias or masked-alias bodies use dashed outlines; momentum satellites position by sign. Frame prints `DERIVED SIGNATURE · attention ≠ impact`, coverage, privacy, warnings and projection age (`sceneLensDescription`); stale projections keep the strip and stay still; expired or absent projections render `CONSTELLATION UNAVAILABLE` (expired prints `PROJECTION EXPIRED · N days`). Ambient rotates a decorative text-free orbital ring once per 120s and sweeps a decorative beam across the selected body (M16); body numbers and ledger text stay fixed |
 | `signature` | signature | `lens.dna`, `lens.archetype`, `lens.coverage`, privacy and freshness | decorative radar overdraw / calibration ring; readings and base shape stay still | Implemented #147 in static source; `survey`, `none \| ambient`, two decorative groups, fresh only. Exact readings and top-two dimensions; neutral derived coverage; all warnings/privacy/age remain visible. Gallery evidence stays derived with separate stale state. [Guide and verification scope](./SIGNATURE_SCENE.md) |
-| `craft-ring` | signature | `lens.themes` | segmented iris; segment glint | building / repairing / explaining / proving / refining / maintaining / optimising / reverting, plus an explicit `other` segment so a supplied share is never discarded or redistributed |
+| `craft-ring` | signature | `lens.themes` | segmented iris; travelling glint and breathing iris | Implemented #148, static-only, `survey`, `none \| ambient`, map budgets. Nine fixed registry roles (building/feat, repairing/fix, explaining/docs, proving/test, refining/refactor, maintaining/chore, optimising/perf, reverting/revert, explicit other) in registry order; supplied shares size hatched wedges over the circle after fixed thin empty slots, and every exact supplied share is printed beside its label in a legend. One ink with nine distinct hatch patterns plus labels keeps segments greyscale-readable; no colour literals. Missing theme roles keep a dashed empty slot and render `EMPTY`, never omitted. Frame stamp prints `DERIVED SIGNATURE · share of classified commits · coverage NN% · <privacyNote>`, and the footer carries `sceneLensDescription` (coverage counts, warnings, privacy, projection age). Ambient rotates a decorative text-free glint arc around the outer ring over 14s inside `craft-glint` and breathes the decorative text-free calibration iris (M4, 1 → 1.045, 4.5s) inside `craft-breathe`; wedges, labels and legend stay still. Stale projections keep the engine strip and stay still; expired or absent input renders `CRAFT RING UNAVAILABLE` (M17) |
 | `delivery-loop` | signature | `lens.delivery`, `lens.summary` | particles show the observed merged sample and its open/censored state; proposal, review, revision, and release are unobserved sockets | Censored and open work stay visibly incomplete; no stage or release evidence is inferred |
 | `narrative` | signature | `lens.narratives` | plotter underline; nothing else | Up to three bounded, evidence-bearing statements with their limitation line |
 | *(coverage, lens extension)* | instrument | `lens.coverage` and validated projection freshness | independent GitHub rows keep Phase 1 behavior; Lens rows are still | Implemented #151: visible SYNTHETIC label, derived score, age/state and complete registry warnings. Stale/expired scores are historical and neutral; absent Lens input adds no rows. See [display contract](./EVIDENCE_COVERAGE_SCENE.md) |

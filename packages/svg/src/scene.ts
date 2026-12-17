@@ -6,6 +6,7 @@ import { nebulaScene } from "./scenes/nebula.js";
 import { identityBeaconScene } from "./scenes/identity-beacon.js";
 import { signatureScene } from "./scenes/signature.js";
 import { constellationScene } from "./scenes/constellation.js";
+import { craftRingScene } from "./scenes/craft-ring.js";
 import { contributionCityScene } from "./scenes/contribution-city.js";
 import { reactorScene } from "./scenes/reactor.js";
 import { systemWeatherScene } from "./scenes/system-weather.js";
@@ -201,6 +202,8 @@ function loadBuiltins(): void {
   registry.set(signature.id, signature);
   const constellation = definitionSnapshot(constellationScene) as SceneDefinition<unknown>;
   registry.set(constellation.id, constellation);
+  const craftRing = definitionSnapshot(craftRingScene) as SceneDefinition<unknown>;
+  registry.set(craftRing.id, craftRing);
   const city = definitionSnapshot(contributionCityScene) as SceneDefinition<unknown>;
   registry.set(city.id, city);
   const reactor = definitionSnapshot(reactorScene) as SceneDefinition<unknown>;
