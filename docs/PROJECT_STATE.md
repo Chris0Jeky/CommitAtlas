@@ -5,6 +5,21 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Constellation lens scene — 2026-12-17
+
+Issue #146 adds the static-only `constellation` signature scene (`survey`, `none | ambient`, map
+budgets). It renders up to twelve lens repositories as numbered orbital bodies sized by a selectable
+`SceneInputs.lensBasis` (`attention`, `flow`, or `continuity`; default `attention`), with exact
+values, bounded labels, language colours from the active theme, alias dashes, and momentum
+satellites. Every reading sits in a printed ledger; the frame carries
+`DERIVED SIGNATURE · attention ≠ impact` and the full coverage, privacy, warnings and age context.
+Stale projections keep the engine strip and stay still; expired or absent projections render the
+explicit unlit `CONSTELLATION UNAVAILABLE` composition (expired prints `PROJECTION EXPIRED · N days`).
+Ambient rotates only a decorative text-free orbital ring (120s per turn) and sweeps a decorative beam
+across the selected body (M16); rotate/orbit durations now admit up to 120s while other primitives
+remain capped at 20s. Static paired artifacts, scene still companions and the rebuilt Action bundle
+carry the same registry entry.
+
 ## Studio motion target — 2026-12-17
 
 Hosted card and scene routes accept the closed trailing `target=studio` query. Renderer
@@ -384,11 +399,11 @@ boundary.
   seconds; Delivery retains compatibility motion. Remaining Atlas adoption (#126), the complete
   compatibility matrix (#113, with #180's WebKit diagnostic), and measured budgets (#114) remain
   open.
-- **Ten built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
+- **Eleven built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
   `activity-terrain` (#135), `chronograph` (#136), `lifecycle-map` (#137), `identity-beacon` (#134),
-  `nebula` (#157), `contribution-city` (#162), `reactor` (#163), `signature` (#147), and
-  `system-weather` (#159). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
-  first four. Identity Beacon, Nebula, Contribution City, Reactor, Signature and System Weather are static scenes with no hosted SVG endpoints. All ten
+  `nebula` (#157), `contribution-city` (#162), `reactor` (#163), `signature` (#147),
+  `constellation` (#146), and `system-weather` (#159). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
+  first four. Identity Beacon, Nebula, Contribution City, Reactor, Signature, Constellation and System Weather are static scenes with no hosted SVG endpoints. All eleven
   support `survey`, while Reactor supports `orbital`, `spectral`, and `terminal` as well; `packs.ts`
   implements the four frame geometries (#156), with pack grids dimmed behind readings.
 - **Static/Action source delivery is implemented.** The CLI calls `generateStatic`; the static renderer
@@ -397,9 +412,10 @@ boundary.
   Identity Beacon requires validated static identity and accepts `none | ambient | cinematic`;
   Nebula and Signature accept `none | ambient`; Contribution City accepts all four profiles and
   keeps its frame zero identical across them; Reactor accepts `none | subtle | ambient` across all
-  four packs; System Weather accepts `none | subtle | ambient` on `survey`; the hosted four accept `none | subtle | ambient`.
-  Signature requires a full validated C0 Lens projection; both static paired-output tests and
-  executed-bundle tests verify fresh, stale, expired and dry-run delivery.
+  four packs; System Weather accepts `none | subtle | ambient` on `survey`; Constellation accepts
+  `none | ambient` and requires a complete validated C0 Lens projection; the hosted four accept `none | subtle | ambient`.
+  Signature and Constellation require a full validated C0 Lens projection; static paired-output tests,
+  scene still companions and executed-bundle tests verify fresh, stale, expired and dry-run delivery.
   SVG scene tests, static scene/identity tests, and `action/action.test.mjs` cover the existing seams.
 - **Chronograph layout and local-browser playback are qualified.** Its decorative rings encode
   666/4662/19980 ms periods; coincident releases keep separate numbered markers and bounded legend

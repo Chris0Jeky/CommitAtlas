@@ -106,6 +106,11 @@ test("motion none emits no stylesheet, and lifecycle is declared rather than a s
   assert.ok(weather);
   assert.equal(weather.rung, weather.state === "unavailable" ? "unavailable" : "hypothesis");
   assert.equal(weather.studioHref, "/studio");
+  const constellation = first.tiles.find((tile) => tile.id === "constellation");
+  assert.ok(constellation);
+  assert.equal(constellation.family, "signature");
+  assert.equal(constellation.rung, constellation.state === "unavailable" ? "unavailable" : "derived");
+  assert.equal(constellation.studioHref, "/studio");
   const chronograph = first.tiles.find((tile) => tile.id === "chronograph");
   assert.ok(chronograph);
   assert.equal(chronograph.studioHref, "/studio?scene=chronograph");

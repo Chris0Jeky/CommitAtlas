@@ -57,12 +57,13 @@ test("scene still names have a bounded namespace disjoint from ordinary scene id
   }
 });
 
-for (const id of ["identity-beacon", "evidence-coverage", "activity-terrain", "chronograph", "lifecycle-map", "nebula", "contribution-city", "reactor", "signature", "system-weather"]) {
+for (const id of ["identity-beacon", "evidence-coverage", "activity-terrain", "chronograph", "lifecycle-map", "nebula", "contribution-city", "reactor", "signature", "constellation", "system-weather"]) {
   test(`${id} companions equal none controls across themes, layouts and supported motion`, () => {
     const input = snapshot();
     // The unchanged C0 fixture retains its real timestamp; only the test snapshot clock moves.
-    if (id === "signature") input.freshness.generatedAt = lensFixture.generatedAt;
-    const lens = id === "signature" ? svg.createLensProjectionContext(lensFixture, input) : undefined;
+    const lensScene = id === "signature" || id === "constellation";
+    if (lensScene) input.freshness.generatedAt = lensFixture.generatedAt;
+    const lens = lensScene ? svg.createLensProjectionContext(lensFixture, input) : undefined;
     const before = JSON.stringify(input);
     for (const theme of ["ember", "paper"]) for (const layout of ["wide", "compact"]) {
       for (const motion of svg.getScene(id).supportedMotion) {

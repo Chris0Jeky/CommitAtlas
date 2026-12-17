@@ -5,6 +5,7 @@ import { evidenceCoverageScene } from "./scenes/evidence-coverage.js";
 import { nebulaScene } from "./scenes/nebula.js";
 import { identityBeaconScene } from "./scenes/identity-beacon.js";
 import { signatureScene } from "./scenes/signature.js";
+import { constellationScene } from "./scenes/constellation.js";
 import { contributionCityScene } from "./scenes/contribution-city.js";
 import { reactorScene } from "./scenes/reactor.js";
 import { systemWeatherScene } from "./scenes/system-weather.js";
@@ -42,9 +43,11 @@ export interface SceneLensProjection extends Omit<LensProjectionArtifact, "dataC
 }
 export type PublicLensProjection = PublicDemoLensContext | SceneLensProjection;
 export interface ResearchFindingProjection { readonly [findingBrand]: true }
+export type LensBasis = "attention" | "flow" | "continuity";
 export interface SceneInputs {
   readonly snapshot: PortfolioSnapshot;
   readonly lens?: PublicLensProjection;
+  readonly lensBasis?: LensBasis;
   readonly findings?: readonly ResearchFindingProjection[];
   readonly identity?: IdentityConfig;
 }
@@ -196,6 +199,8 @@ function loadBuiltins(): void {
   registry.set(chronograph.id, chronograph);
   const signature = definitionSnapshot(signatureScene) as SceneDefinition<unknown>;
   registry.set(signature.id, signature);
+  const constellation = definitionSnapshot(constellationScene) as SceneDefinition<unknown>;
+  registry.set(constellation.id, constellation);
   const city = definitionSnapshot(contributionCityScene) as SceneDefinition<unknown>;
   registry.set(city.id, city);
   const reactor = definitionSnapshot(reactorScene) as SceneDefinition<unknown>;
@@ -255,8 +260,9 @@ export function renderScene(id: string, inputs: SceneInputs, context: RenderCont
 export function renderSceneDefinition<Model>(source: SceneDefinition<Model>, inputs: SceneInputs, inputContext: RenderContext): SceneRenderResult {
   const definition = definitionSnapshot(source) as unknown as SceneDefinition<unknown>;
   const validatedContext = validateContext(inputContext, definition);
-  const data = record(inputs, ["snapshot", "lens", "findings", "identity"], "scene inputs");
+  const data = record(inputs, ["snapshot", "lens", "lensBasis", "findings", "identity"], "scene inputs");
   if (!data.snapshot || typeof data.snapshot !== "object") throw new Error("scene snapshot is required");
+  if (data.lensBasis !== undefined && (typeof data.lensBasis !== "string" || !["attention", "flow", "continuity"].includes(data.lensBasis))) throw new Error("invalid lens basis");
   let unavailableReason: string | undefined;
   if (data.findings !== undefined) unavailableReason = "Finding projection schema adapter is unavailable.";
   if (data.identity !== undefined && !isIdentityConfig(data.identity)) unavailableReason = "Validated static identity is unavailable.";

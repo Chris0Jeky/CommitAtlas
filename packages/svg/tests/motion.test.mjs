@@ -320,6 +320,22 @@ test("encoders retain serialized timings and nonzero rotation centers", () => {
   }
 });
 
+test("only rotate and orbit admit slow durations beyond twenty seconds", () => {
+  for (const backend of ["css", "smil"]) {
+    const compiled = plan({ backend }).add({
+      primitive: "rotate", target: "field", decorative: true, params: { cx: 20, cy: 30, durationMs: 120_000 },
+    }).compile();
+    assert.equal(compiled.applications[0].durationMs, 120_000);
+    assert.ok(render(compiled).includes(backend === "css" ? "animation-duration:120000ms" : 'dur="120s"'));
+    assert.throws(() => plan({ backend }).add({
+      primitive: "breathe", target: "field", decorative: true, params: { durationMs: 20_001 },
+    }), /duration/u);
+    assert.throws(() => plan({ backend }).add({
+      primitive: "rotate", target: "field", decorative: true, params: { durationMs: 120_001 },
+    }), /duration/u);
+  }
+});
+
 for (const backend of ["css", "smil"]) {
   test(`${backend} scan holds discrete positions while sweep stays continuous`, () => {
     const scan = params => plan({ backend }).add({ primitive: "scan", target: "marker", decorative: true, params }).compile();
