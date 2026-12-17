@@ -55,6 +55,11 @@ preview-only; the public Studio emits its real HTTPS origin.
 - Switch Motion to `subtle`, preview, and confirm the SVG contains load keyframes plus a
   `prefers-reduced-motion` override. Switch to `none`, preview again, and confirm no animation
   keyframes are emitted. A reduced-motion browser preference must not re-enable motion.
+- Switch Motion to `ambient` and preview an ordinary card: the renderer counters should show
+  bounded animated elements and looping groups (Atlas up to 3, Activity up to 2, standalone cards
+  1, Projects 0 when no CI lamp is pending), the preview footer should describe the ambient
+  looping groups rather than denial of them, and the SVG should use the default SMIL backend
+  without inline `<style>`. Stale, unavailable, empty, and inactive cards stay still.
 
 ### 4. Project dashboard
 
