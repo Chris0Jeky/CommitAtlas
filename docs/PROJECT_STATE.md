@@ -804,12 +804,17 @@ implied by this producer checkpoint.
 - Wide 860x380 and compact 480x608 Atlas layouts plus responsive focused cards. Ember, Aurora,
   Midnight, and Paper themes support hosted `motion=none|subtle|ambient`; package and static
   callers additionally accept `cinematic`. Atlas and Activity use compiler-backed ambient density
-  motion with SMIL by default; their `none`, stale, unavailable and zero-activity outputs remain
-  still. Their other profiles and the remaining cards retain compatibility motion, with essential
-  content visible at frame zero and a reduced-motion override. Defaults remain Atlas `subtle`,
-  other hosted cards `none`, and static generation `none`. Registered scenes also use the CSS/SMIL
-  compiler. Remaining motion criteria (#126/#127) and the GitHub/WebKit evidence gates (#113/#180)
-  remain unfinished; these source changes do not complete the broader #143 Phase 1 acceptance.
+  motion with SMIL by default, and the eight non-activity standalone cards (Profile, Streak,
+  Breakdown, Rhythm, Languages, Projects, Cadence, Releases) compile one bounded decorative
+  ambient texture each with SMIL by default. Only pending project lamps carry pulse; stale,
+  unavailable, empty, zero-activity, and inactive views remain still. `none` keeps exact
+  frame-zero geometry and package callers still get the compatibility entrance outside `ambient`.
+  `measureCardMotion()` measures Atlas/Activity density, standalone card ambient, and legacy
+  compatibility output; card receipts allow the bounded loops (Atlas 3, Activity 2, standalone 1).
+  Defaults remain Atlas `subtle`, other hosted cards `none`, and static generation `none`.
+  Registered scenes also use the CSS/SMIL compiler. Remaining motion criteria (#126/#127),
+  browser/Studio acceptance, and the GitHub/WebKit evidence gates (#113/#180) remain unfinished;
+  these source changes do not complete the broader #143 Phase 1 acceptance.
 - Responsive landing page and interactive Studio with synthetic and supported live-public modes,
   theme/layout/motion controls, bounded six-project configuration, lazy selected-card previews,
   provenance, errors, and copyable README Markdown.

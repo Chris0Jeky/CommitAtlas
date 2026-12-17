@@ -24,7 +24,9 @@ export {
   README_MOTION_INTERVAL_MS, ENTRANCE_MIN_DELAY_MS, SUBTLE_MAX_DURATION_MS, MOTION_TIMINGS,
 } from "./motion/profile.js";
 export type { MotionProfile, MotionBackend, MotionTarget, MotionFamily, MotionBudgetClass } from "./motion/profile.js";
+import { cardMotion, measureCardAmbientMotion, type CardMotionKind } from "./card-motion.js";
 import type { MotionProfile, MotionBackend } from "./motion/profile.js";
+import { MOTION_BACKEND_DEFAULTS } from "./motion/profile.js";
 import { parseSceneXml } from "./scene-svg.js";
 import { stableHash } from "./seed.js";
 import { densityMotion, measureDensityMotion } from "./density-motion.js";
@@ -850,6 +852,44 @@ function cardMotionStyle(motion: RenderOptions["motion"]): string {
 </style>`;
 }
 
+function cardAmbientActive(data: SourceLabelledCardData): boolean {
+  return data.dataState !== "stale" && data.dataState !== "unavailable";
+}
+
+function cardCompatibilityStyle(options: RenderOptions | undefined): string {
+  return options?.motion === "ambient" ? "" : cardMotionStyle(options?.motion);
+}
+
+function standaloneCardMotion(
+  kind: CardMotionKind,
+  width: number,
+  height: number,
+  theme: SvgTheme,
+  seed: unknown,
+  options: RenderOptions | undefined,
+  active: boolean,
+  pending?: readonly number[],
+) {
+  const namespace = options?.instanceNamespace ??
+    `card${stableHash(JSON.stringify([kind, width, height, theme.background, seed])).slice(0, 12)}`;
+  return cardMotion({
+    kind,
+    namespace,
+    backend: options?.motionBackend ?? MOTION_BACKEND_DEFAULTS["github-readme"],
+    width,
+    height,
+    ink: theme.chrome,
+    edge: theme.border,
+    ...(kind === "projects" ? { pending: pending ?? [] } : {}),
+  }, options?.motion === "ambient" && active);
+}
+
+function finishCardMotion(output: string, motion: ReturnType<typeof cardMotion> | undefined): string {
+  if (!motion) return output;
+  motion.plan.compile({ baseBytes: new TextEncoder().encode(output).length - motion.compiled.counters.bytesAdded });
+  return output;
+}
+
 export function renderProfileCard(data: ProfileCardData, options?: RenderOptions): string {
   const rawLogin = String(data.login ?? "").replace(/^@/, "").trim();
   const name = truncateText(String(data.name ?? "").trim() || rawLogin || "GitHub user", 30);
@@ -863,9 +903,13 @@ export function renderProfileCard(data: ProfileCardData, options?: RenderOptions
   const bioY = compact && data.location ? 94 : 103;
   const locationY = compact ? 110 : 127;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
+  const ambient = standaloneCardMotion("profile", width, o.height, t,
+    [login, name, data.bio ?? null, data.location ?? null, data.website ?? null, data.repositories, data.followers, data.following, data.contributions ?? null, data.stars ?? null],
+    options, cardAmbientActive(data));
   let out = svgStart(width, o.height, t, metadata.title, metadata.description);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
+  out += ambient.fragment;
   out += sourceMarker(data.source, data.dataState, 34, 31, t, "start");
   out += `<circle cx="64" cy="73" r="31" fill="${t.accent}"/><text x="64" y="82" fill="${t.background}" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="24" font-weight="800" text-anchor="middle">${escapeXml(([...name][0] ?? "?").toUpperCase())}</text>`;
   out += text(112, 54, name, 24, t.text, 750) + text(112, 77, `@${login}`, 13, t.muted);
@@ -886,7 +930,7 @@ export function renderProfileCard(data: ProfileCardData, options?: RenderOptions
     out += text(x, statY - 13, formatNumber(finite(value)), 18, t.text, 750) + text(x, statY + 5, visibleLabel, 11, t.muted);
   });
   if (data.website) out += link("Website ↗", data.website, width - 93, 34, t);
-  return out + `</g>` + svgEnd();
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 export function renderStreakCard(data: StreakCardData, options?: RenderOptions): string {
@@ -922,8 +966,12 @@ export function renderStreakCard(data: StreakCardData, options?: RenderOptions):
     ? `${metadata.description} ${currentClause}. ${longestClause}. History before this window is not observed.${data.lastActive ? ` Last active ${truncateText(data.lastActive, 22)}.` : ""}`
     : metadata.description;
   let out = svgStart(width, o.height, t, metadata.title, metadata.description, accessibleDescription);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  const ambient = standaloneCardMotion("streak", width, o.height, t,
+    [data.current, data.longest, data.total ?? null, data.activeDays ?? null, data.lastActive ?? null, windowDays, currentThrough, asOf, data.boundary ?? null],
+    options, cardAmbientActive(data));
+  out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
+  out += ambient.fragment;
   out += sourceMarker(data.source, data.dataState, width - 34, 31, t);
   out += numeral(34, 48, 1, "CONTRIBUTION STREAK", t);
   const currentLabel = !currentKnown
@@ -942,7 +990,7 @@ export function renderStreakCard(data: StreakCardData, options?: RenderOptions):
     ? "Earlier history not observed"
     : `${data.lastActive ? `Last active ${truncateText(data.lastActive, 10)} · ` : ""}earlier history not observed`;
   out += text(width / 2 + 28, lastActiveY, historyLabel, 10, t.muted);
-  return out + `</g>` + svgEnd();
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 export function renderActivityCard(data: ActivityCardData, options?: RenderOptions): string {
@@ -1035,8 +1083,11 @@ export function renderContributionBreakdownCard(
     ? `GitHub public-profile percentages from calendar-year profile views; these are not exact counts and are not scoped to the requested ${windowDaysKnown ? `${formatNumber(data.window.days, false)}-day` : "unavailable"} contribution-calendar window`
     : `exact categorized counts for ${windowFrom} to ${windowTo}, ${windowDaysText}`;
   const accessibleDescription = `${metadata.description} Basis: ${basisDescription}. ${breakdownLabels.map(([label], index) => `${label}: ${breakdownValue(values[index], data.basis)}`).join(", ")}.`;
+  const active = cardAmbientActive(data) && values.some((value) => Number.isFinite(value) && value > 0);
+  const ambient = standaloneCardMotion("breakdown", width, o.height, t,
+    [data.basis, data.window.from, data.window.to, data.window.days, values], options, active);
   let out = svgStart(width, o.height, t, metadata.title, metadata.description, accessibleDescription);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
   out += numeral(34, 48, 1, "CONTRIBUTION BREAKDOWN", t);
   out += `<rect x="${width - 150}" y="31" width="116" height="22" fill="${t.background}" stroke="${t.border}"/>`;
@@ -1066,12 +1117,13 @@ export function renderContributionBreakdownCard(
     if (fillWidth > 0) out += `<rect x="${barX}" y="${y + 1}" width="${fillWidth.toFixed(2)}" height="8" fill="${t.mixInk}"/>`;
     out += mono(width - 34, y + 9, breakdownValue(value, data.basis), 10, t.text, 600, "end", 0.04);
   });
+  out += ambient.fragment;
   out += `<line x1="34" y1="190" x2="${width - 34}" y2="190" stroke="${t.border}"/>`;
   const footer = publicProfileMix
     ? width < 600 ? "Annual profile % · not window-scoped" : "Annual profile-view percentages · exact window counts unavailable"
     : width < 520 ? "Exact categorized counts · normalized bars" : "Categorized exact counts · bars normalized to categorized total";
   out += mono(34, 208, footer, 9.5, t.muted, 500, "start", 0.06);
-  return out + `</g>` + svgEnd();
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 function rhythmTrendLabel(trend: RhythmCardData["trend"]): string {
@@ -1135,9 +1187,13 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
     : "window unavailable";
   const streakClause = streakKnown ? `Current streak: ${streakText}` : "current streak unavailable";
   const accessibleDescription = `${metadata.description} ${scoreClause}${levelClause}; this is not a GitHub rank. ${basis}. ${densityClause} across ${activeDaysClause} in a ${windowClause}. ${streakClause}${currentThrough ? ` through ${currentThrough}` : ""}; it is ${streakBoundedText}. ${rhythmTrendLabel(data.trend)}.`;
+  const ambient = standaloneCardMotion("rhythm", width, o.height, t,
+    [scoreKnown, score, level, basis, data.currentStreak, data.density, data.activeDays, data.window, data.trend.buckets.slice(-12)],
+    options, cardAmbientActive(data) && scoreKnown);
   let out = svgStart(width, o.height, t, metadata.title, metadata.description, accessibleDescription);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
+  out += ambient.fragment;
   out += numeral(34, 48, 1, "PERSONAL CONSISTENCY", t);
   out += sourceMarker(data.source, data.dataState, width - 34, 48, t);
   const radius = compact ? 42 : 43;
@@ -1173,7 +1229,7 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
     out += `<rect x="${x.toFixed(2)}" y="${(baseline - height).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${height.toFixed(2)}" rx="3" fill="${value > 0 ? t.accent : t.background}"/>`;
   });
   out += mono(34, o.height - 11, "COMMITATLAS CONSISTENCY · NOT A GITHUB RANK", 9.5, t.muted, 500, "start", 0.06);
-  return out + `</g>` + svgEnd();
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOptions): string {
@@ -1197,8 +1253,12 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     return finite(item.bytes) / Math.max(1, byteTotal) * 100;
   };
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
+  const active = cardAmbientActive(data) && languages.some((item) => (percentageFor(item) ?? 0) > 0);
+  const ambient = standaloneCardMotion("languages", width, o.height, t,
+    [data.totalBytes ?? null, languages.map((item) => [item.name ?? item.language ?? null, item.bytes ?? null, item.percentage ?? null, item.color ?? null])],
+    options, active);
   let out = svgStart(width, o.height, t, metadata.title, metadata.description);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t) + numeral(34, 48, 1, "LANGUAGES", t);
   out += sourceMarker(data.source, data.dataState, width - 34, 48, t);
   const barX = 34; const barY = 68; const barW = width - 68; const barH = 12; let cursor = barX;
@@ -1208,6 +1268,7 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     const segment = barW * Math.max(0, Math.min(100, raw)) / 100;
     if (segment > 0) { out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${segment.toFixed(2)}" height="${barH}" fill="${safeColor(item.color, t.languagePalette[index % t.languagePalette.length])}"/>`; cursor += segment; }
   });
+  out += ambient.fragment;
   languages.forEach((item, index) => {
     const raw = percentageFor(item);
     const x = 34 + (index % 2) * (barW / 2); const y = 111 + Math.floor(index / 2) * 25;
@@ -1218,7 +1279,7 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     // system, and a square survives at the sizes a README actually renders at.
     out += `<rect x="${x + 1}" y="${y - 8}" width="8" height="8" fill="${color}"/>` + text(x + 16, y, truncateText(label, 19), 11.5, t.text, 600) + mono(x + barW / 2 - 10, y, share, 10, t.muted, 500, "end", 0.04);
   });
-  return out + `</g>` + svgEnd();
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 export function renderProjectBoard(data: ProjectBoardData, options?: RenderOptions): string {
@@ -1228,14 +1289,20 @@ export function renderProjectBoard(data: ProjectBoardData, options?: RenderOptio
   const o = optionsFor(options, 68 + rows * 90, "Project signals", "Project lifecycle and CI signals for selected GitHub repositories.", 68 + rows * 90, 700); const t = o.theme; const width = o.width;
   const height = o.height; const cardWidth = (width - 48 - (columns - 1) * 12) / columns;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
+  const pending = projects.flatMap((project, index) => project.ci === "pending" ? [index] : []);
+  const ambient = standaloneCardMotion("projects", width, height, t,
+    [projects.map((project) => [project.name, project.lifecycle, project.ci, project.version ?? null, project.stars ?? null])],
+    options, cardAmbientActive(data), pending);
   let out = svgStart(width, height, t, metadata.title, metadata.description);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += sourceMarker(data.source, data.dataState, width - 24, 18, t);
   out += numeral(24, 34, 1, "PROJECT SIGNALS", t);
   if (projects.length < totalProjects) out += text(width - 24, 34, `${projects.length} of ${totalProjects} shown`, 11, t.muted, 500, "end");
   projects.forEach((project, index) => {
     const col = index % columns; const row = Math.floor(index / columns); const x = 24 + col * (cardWidth + 12); const y = 50 + row * 90;
     const ciColor = statusColor(project.ci, t); const projectName = truncateText(project.name, 25);
+    const ciState = ["passing", "failing", "pending", "stale", "unavailable", "unconfigured"].includes(project.ci) ? project.ci : "unknown";
+    out += `<g data-ci-state="${ciState}">`;
     out += panel(x, y, cardWidth, 78, t);
     out += text(x + 14, y + 23, projectName, 15, t.text, 700);
     out += text(x + 14, y + 43, `${lifecycleLabel(project.lifecycle)} · CI ${statusLabel(project.ci)}`, 11, t.muted, 550);
@@ -1243,8 +1310,10 @@ export function renderProjectBoard(data: ProjectBoardData, options?: RenderOptio
     if (project.version) out += text(x + 14, y + 64, truncateText(project.version, 15), 11, t.muted);
     // A zero-star chip is noise, not signal — the corner stays empty until there is a count worth showing.
     if (Number.isFinite(project.stars) && (project.stars as number) > 0) out += text(x + cardWidth - 14, y + 64, `★ ${formatNumber(finite(project.stars))}`, 11, t.muted, 500, "end");
+    out += `</g>`;
   });
-  return out + `</g>` + svgEnd();
+  out += ambient.fragment;
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 function atlasMotionStyle(motion: RenderOptions["motion"]): string {
@@ -1331,14 +1400,17 @@ export function renderCadenceCard(data: CadenceCardData, options?: RenderOptions
   const accessibleDescription = normalizedTotal > 0
     ? `${metadata.description}${normalizationDescription} ${WEEKDAY_NAMES.map((name, index) => `${name} ${shares[index]!.toFixed(1)}%`).join(", ")}.${busiestDescription}`
     : `${metadata.description} No contributions observed in this window.`;
+  const ambient = normalizedTotal === 0 ? undefined : standaloneCardMotion("cadence", width, o.height, t,
+    [days.map((day) => [day.date, day.count]), busiestDays], options, cardAmbientActive(data));
   let out = svgStart(width, o.height, t, metadata.title, metadata.description, accessibleDescription);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  out += cardCompatibilityStyle(options) + (ambient?.compiled.style ?? "") + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
+  if (ambient) out += ambient.fragment;
   out += numeral(34, 48, 1, "WEEKLY CADENCE", t);
   out += sourceMarker(data.source, data.dataState, width - 34, 31, t);
   if (normalizedTotal === 0) {
     out += text(34, o.height / 2 + 6, "No contributions observed in this window", 13, t.muted, 550);
-    return out + `</g>` + svgEnd();
+    return finishCardMotion(out + `</g>` + svgEnd(), ambient);
   }
   const shareLabel = maxShare.toFixed(1).replace(/\.0$/, "");
   const busiestLabel = busiestDays.length > 1
@@ -1363,7 +1435,7 @@ export function renderCadenceCard(data: CadenceCardData, options?: RenderOptions
     ? `SHARE OF ${totalLabel} · UTC · WINDOW-SCOPED`
     : `SHARE OF ${totalLabel} · UTC DAY BOUNDARIES · WINDOW-SCOPED`;
   out += mono(34, o.height - 26, footerLabel, 9.5, t.muted, 550, "start", 0.08);
-  return out + `</g>` + svgEnd();
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 const RELEASE_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
@@ -1423,8 +1495,11 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
   const accessibleDescription = releases.length
     ? `${metadata.description} ${releases.map((release) => `${truncateText(release.project, 25)} ${truncateText(release.tag, 18)} on ${release.publishedAt.slice(0, 10)}`).join("; ")}.${absenceSentence}${unavailableSentence}`
     : `${metadata.description} ${emptySentence}`;
+  const ambient = releases.length === 0 ? undefined : standaloneCardMotion("releases", width, o.height, t,
+    [releases.map((release) => [release.project, release.tag, release.publishedAt]), data.projectsObserved ?? null, data.projectsUnavailable ?? null],
+    options, cardAmbientActive(data));
   let out = svgStart(width, o.height, t, metadata.title, metadata.description, accessibleDescription);
-  out += cardMotionStyle(options?.motion) + `<g class="card-enter">`;
+  out += cardCompatibilityStyle(options) + (ambient?.compiled.style ?? "") + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
   out += numeral(34, 48, 1, "LATEST RELEASES", t);
   out += sourceMarker(data.source, data.dataState, width - 34, 31, t);
@@ -1443,7 +1518,7 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
       unavailableCount > 0 ? `${unavailableCount} OF ${total} RELEASE LOOKUPS UNAVAILABLE` : null,
     ].filter((part): part is string => part !== null).join(" · ");
     if (footer) out += mono(34, o.height - 28, width < 560 ? truncateText(footer, 54) : footer, 9.5, t.muted, 550, "start", 0.08);
-    return out + `</g>` + svgEnd();
+    return finishCardMotion(out + `</g>` + svgEnd(), ambient);
   }
   if (releases.length < valid.length) out += text(width - 34, 50, `${releases.length} of ${valid.length} shown`, 11, t.muted, 500, "end");
   releases.forEach((release, index) => {
@@ -1453,12 +1528,13 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
     out += text(128, y, truncateText(release.project, width < 560 ? 16 : 30), 13.5, t.text, 700);
     out += mono(width - 34, y, truncateText(release.tag, width < 560 ? 12 : 18), 11, t.accent, 600, "end", 0.04);
   });
+  if (ambient) out += ambient.fragment;
   const footer = [
     absentCount > 0 ? `${absentCount} OF ${observed} OBSERVED PROJECTS HAVE NO PUBLISHED RELEASE` : null,
     unavailableCount > 0 ? `${unavailableCount} OF ${total} RELEASE LOOKUPS UNAVAILABLE` : null,
   ].filter((part): part is string => part !== null).join(" · ");
   if (footer) out += mono(34, o.height - 28, width < 560 ? truncateText(footer, 54) : footer, 9.5, t.muted, 550, "start", 0.08);
-  return out + `</g>` + svgEnd();
+  return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 const DELIVERY_WINDOW_ORDER = [7, 30, 90, 365] as const;
@@ -2166,7 +2242,7 @@ export const renderAtlas = renderAtlasCard;
 export function measureCardMotion(output: string, kind: string): {
   readonly bytes: number; readonly animatedElements: number; readonly loopingGroups: number;
 } {
-  if (!["atlas", "profile", "streak", "activity", "breakdown", "rhythm", "languages", "projects"].includes(kind)) {
+  if (!["atlas", "profile", "streak", "activity", "breakdown", "rhythm", "languages", "projects", "cadence", "releases"].includes(kind)) {
     throw new Error("Unknown card motion contract");
   }
   const document = parseSceneXml(output);
@@ -2177,6 +2253,12 @@ export function measureCardMotion(output: string, kind: string): {
     bytes: new TextEncoder().encode(output).length,
     animatedElements: density.counters.animatedElements,
     loopingGroups: density.counters.loopingGroups,
+  };
+  const card = measureCardAmbientMotion(document, kind);
+  if (card && card.counters.animatedElements > 0) return {
+    bytes: new TextEncoder().encode(output).length,
+    animatedElements: card.counters.animatedElements,
+    loopingGroups: card.counters.loopingGroups,
   };
   const styles = document.nodes.filter(node => node.name === "style");
   const expectedStyle = kind === "atlas" ? atlasMotionStyle("subtle") : cardMotionStyle("subtle");

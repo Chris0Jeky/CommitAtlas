@@ -37,6 +37,9 @@ function assertSafeSvg(output, { allowStyle = false, budget = 30_000 } = {}) {
   if (output.includes('data-density-motion="')) {
     assert.equal(new Set(ids).size, ids.length);
     assert.ok(ids.every(id => /^ca-\d+-[A-Za-z][A-Za-z0-9_-]*-\d+-(?:atlas|activity)-density-/u.test(id)));
+  } else if (output.includes('data-card-motion="')) {
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(ids.every(id => /^ca-\d+-[A-Za-z][A-Za-z0-9_-]*-\d+-card-[a-z]+-(?:element-(?:beam|lamp\d+|marker|scanner|halo|glint|pointer|latest)(?:-fill)?|animation-\d+(?:-origin)?)$/u.test(id)), ids.join(","));
   } else assert.equal(ids.length, 0);
   assert.match(output, /viewBox="0 0 \d+ \d+"/);
   assert.match(output, /<\/svg>$/);
@@ -111,15 +114,17 @@ test("every standalone card supports subtle motion with a reduced-motion fallbac
     }, { motion }),
     (motion) => renderRhythmCard(rhythm, { motion }),
     (motion) => renderLanguagesCard({ languages: [{ name: "TypeScript", percentage: 100 }] }, { motion }),
-    (motion) => renderProjectBoard({ projects: [{ name: "Atlas", lifecycle: "active", ci: "passing" }] }, { motion }),
+    (motion) => renderProjectBoard({ projects: [{ name: "Atlas", lifecycle: "active", ci: "pending" }] }, { motion }),
     (motion) => renderCadenceCard({ days: [{ date: "2026-02-25", count: 2 }] }, { motion }),
     (motion) => renderReleasesCard({ releases: [{ project: "Atlas", tag: "v1.0.0", publishedAt: "2026-02-25T12:00:00Z" }] }, { motion }),
     (motion) => renderDeliveryCard(deliveryFixture(), { motion }),
   ];
-  for (const render of renderers) {
+  for (const [index, render] of renderers.entries()) {
     const animated = render("subtle");
-    if (animated.includes('data-density-motion="')) assert.notEqual(render("ambient"), animated);
-    else assert.equal(render("ambient"), animated);
+    const ambient = render("ambient");
+    if (index === renderers.length - 1) assert.equal(ambient, animated);
+    else assert.notEqual(ambient, animated);
+    assertSafeSvg(ambient, { allowStyle: ambient.includes("<style>") });
     assert.equal(render("cinematic"), animated);
     assert.match(animated, /@keyframes card-enter/);
     assert.match(animated, /prefers-reduced-motion:reduce/);
@@ -547,7 +552,9 @@ test("multiple inline cards compose without duplicate accessibility identifiers"
   });
   const composed = `${profile}${streak}`;
   assert.equal((composed.match(/<svg\b/g) ?? []).length, 2);
-  assert.doesNotMatch(composed, /\bid=/);
+  const ids = [...composed.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(ids.length > 0);
+  assert.equal(new Set(ids).size, ids.length);
   assert.match(profile, /aria-label="Ada profile"/);
   assert.match(streak, /aria-label="Ada streak"/);
   assert.match(profile, /<title>Ada profile<\/title><desc>Profile summary<\/desc>/);
@@ -1267,7 +1274,7 @@ test("project board maps CI state to status dot colour", () => {
     { name: "Unavailable project", lifecycle: "active", ci: "unavailable" },
   ] }, { theme: "aurora" });
   assertSafeSvg(output);
-  const fills = [...output.matchAll(/<circle[^>]*fill="([^"]+)"[^>]*\/>/g)].map((match) => match[1]);
+  const fills = [...output.matchAll(/<circle[^>]*fill="([^"]+)"[^>]*\/>/g)].map((match) => match[1]).filter((fill) => fill !== "none");
   assert.equal(fills.length, 6);
   assert.equal(fills[0], themes.aurora.positive);
   assert.equal(fills[0], "#79f2c0");

@@ -29,9 +29,13 @@ for (const kind of Object.keys(routes) as StudioCardKind[]) for (const motion of
       assert.equal(metadata.version, 1); assert.equal(metadata.card, kind);
       assert.equal(metadata.bytes, new TextEncoder().encode(body).length);
       assert.equal(metadata.state, "ready");
-      const densityAmbient = motion === "ambient" && (kind === "atlas" || kind === "activity");
-      assert.equal(metadata.loopingGroups, densityAmbient ? kind === "atlas" ? 3 : 2 : 0);
-      assert.equal(metadata.animatedElements > 0, motion !== "none");
+      const ambient = motion === "ambient";
+      const expectedLoops = !ambient ? 0 : kind === "atlas" ? 3 : kind === "activity" ? 2 : kind === "projects" ? 0 : 1;
+      assert.equal(metadata.loopingGroups, expectedLoops);
+      assert.equal(metadata.animatedElements > 0, motion !== "none" && !(kind === "projects" && ambient));
+      const measured = svg.measureCardMotion(body, kind);
+      assert.equal(measured.animatedElements, metadata.animatedElements);
+      assert.equal(measured.loopingGroups, metadata.loopingGroups);
       assert.match(response.headers.get("access-control-expose-headers") ?? "", /X-CommitAtlas-Card-Metadata/i);
       const conditional = await routes[kind](new Request(url, { headers: { "if-none-match": response.headers.get("etag")! } }));
       assert.equal(conditional.status, 304);
@@ -43,11 +47,14 @@ for (const kind of Object.keys(routes) as StudioCardKind[]) for (const motion of
 test("counter measurement recognizes exact legacy sheets rather than counting text or duplicate selectors", () => {
   assert.equal(typeof svg.measureCardMotion, "function", "card measurement export is missing");
   const body = svg.renderProfileCard({ login: "demo", name: "animate animation: card-enter é", repositories: 1, followers: 2, following: 3 }, { motion: "ambient" });
-  assert.deepEqual(svg.measureCardMotion(body, "profile"), { bytes: new TextEncoder().encode(body).length, animatedElements: 1, loopingGroups: 0 });
-  const still = body.replace(/<style>[\s\S]*?<\/style>/u, "");
+  assert.deepEqual(svg.measureCardMotion(body, "profile"), { bytes: new TextEncoder().encode(body).length, animatedElements: 1, loopingGroups: 1 });
+  const still = svg.renderProfileCard({ login: "demo", name: "animate animation: card-enter é", repositories: 1, followers: 2, following: 3 }, { motion: "none" });
   assert.equal(svg.measureCardMotion(still, "profile").animatedElements, 0);
-  assert.throws(() => svg.measureCardMotion(body.replace(".38s", "3s"), "profile"), /motion.*contract|stylesheet/i);
+  assert.throws(() => svg.measureCardMotion(body.replace('dur="7s"', 'dur="70s"'), "profile"), /motion.*contract/i);
   assert.throws(() => svg.measureCardMotion(body.replace("</svg>", '<animate attributeName="opacity"/></svg>'), "profile"), /motion.*contract|unsupported/i);
+  const subtle = svg.renderProfileCard({ login: "demo", name: "Demo", repositories: 1, followers: 2, following: 3 }, { motion: "subtle" });
+  assert.deepEqual(svg.measureCardMotion(subtle, "profile"), { bytes: new TextEncoder().encode(subtle).length, animatedElements: 1, loopingGroups: 0 });
+  assert.throws(() => svg.measureCardMotion(subtle.replace(".38s", "3s"), "profile"), /motion.*contract|stylesheet/i);
 });
 
 
@@ -57,7 +64,7 @@ test("metadata is additive: still/animated body, cache policy, ETag and CSP are 
   const request = new Request("https://example.test/api/v1/cards/profile.svg");
   for (const motion of ["none", "subtle", "ambient"] as const) for (const theme of Object.keys(svg.themes) as svg.ThemeName[]) {
     const body = svg.renderProfileCard({ login: "test", name: "Test", repositories: 1, followers: 2, following: 3 }, { motion, theme });
-    const options = { edgeSeconds: 900, publicData: false, inlineStyles: motion !== "none" };
+    const options = { edgeSeconds: 900, publicData: false, inlineStyles: /<style(?:\s|>)/u.test(body) };
     const existing = await svgResponse(request, body, options);
     const enriched = await cardSvgResponse(request, body, options, "profile", "live");
     assert.equal(await enriched.text(), await existing.text());

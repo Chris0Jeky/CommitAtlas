@@ -76,15 +76,22 @@ test("every hosted SVG route accepts ambient and rejects cinematic before networ
 
       const ambient = await route.get(new Request(`https://example.test/api/v1/${route.name}?${route.query("ambient")}`));
       assert.equal(ambient.status, 200, `${route.name} ambient status`);
+      // Default GitHub README ambient uses SMIL, so no stylesheet or CSP relaxation is needed.
       assert.match(
         ambient.headers.get("content-security-policy") ?? "",
-        route.name === "atlas" || route.name === "activity" ? /style-src 'none'/ : /style-src 'unsafe-inline'/,
+        /style-src 'none'/,
         `${route.name} ambient CSP`,
       );
       const ambientBody = await ambient.text();
+      assert.doesNotMatch(ambientBody, /<style/u, `${route.name} ambient stylesheet`);
       if (route.name === "atlas" || route.name === "activity") {
         assert.match(ambientBody, /<animateTransform/u);
         assert.match(ambientBody, /repeatDur="45s"/u);
+      } else if (route.name === "projects") {
+        assert.match(ambientBody, /data-card-motion="projects"/u, "projects ambient motion container");
+      } else {
+        assert.match(ambientBody, /data-card-motion="/u, `${route.name} ambient motion container`);
+        assert.match(ambientBody, /<animate(?:Transform|Motion)?\b/u, `${route.name} ambient SMIL`);
       }
 
       const cinematic = await route.get(new Request(`https://example.test/api/v1/${route.name}?${route.query("cinematic")}`));
