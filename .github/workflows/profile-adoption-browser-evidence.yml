@@ -59,6 +59,8 @@ jobs:
           node "$PLAYWRIGHT_PREFIX/node_modules/playwright/cli.js" install --with-deps "$PROFILE_ADOPTION_ENGINE"
 
       - name: Capture the real public profile and exact selected assets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node tests/profile-adoption-browser.mjs
 
       - name: Preserve a setup-failure receipt

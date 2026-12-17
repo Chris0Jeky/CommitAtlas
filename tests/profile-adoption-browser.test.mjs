@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   validateTarget, validateManifestPair, validateAssetUrl, inspectSvg, validateImageState,
   validateFrameTiming, evaluatePlayback, validateRefreshRun, validateSnapshotRefresh, validateProfileHead,
-  validateAdoptionSource, observeSelectedResponse,
+  validateAdoptionSource, observeSelectedResponse, evidenceRequestHeaders,
 } from "./profile-adoption-browser.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
@@ -26,6 +26,18 @@ function manifest(overrides = {}) {
     generatedAt: "2026-10-29T05:23:00.000Z", window: { from: "2025-10-30", to: "2026-10-29", days: 365 },
     artifacts: [{ path: "scene-evidence-coverage.still.svg", bytes: artifact.bytes, sha256: artifact.sha256 }], ...overrides };
 }
+
+test("the read-only workflow token is sent only to the GitHub REST API origin", () => {
+  const api = evidenceRequestHeaders("https://api.github.com/repos/Chris0Jeky/Chris0Jeky/git/ref/heads/main", "fixture-token");
+  assert.equal(api.Authorization, "Bearer fixture-token");
+  assert.equal(api.Accept, "application/vnd.github+json");
+  const raw = evidenceRequestHeaders("https://raw.githubusercontent.com/Chris0Jeky/Chris0Jeky/main/README.md", "fixture-token");
+  assert.equal("Authorization" in raw, false);
+  const other = evidenceRequestHeaders("https://example.com/api.github.com", "fixture-token");
+  assert.equal("Authorization" in other, false);
+  const anonymous = evidenceRequestHeaders("https://api.github.com/repos/Chris0Jeky/Chris0Jeky/git/ref/heads/main", "");
+  assert.equal("Authorization" in anonymous, false);
+});
 
 test("requires a reviewable immutable target rather than silently following main", () => {
   assert.deepEqual(validateTarget(target), target);

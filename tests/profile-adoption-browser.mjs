@@ -252,9 +252,21 @@ export function validateProfileHead(ref, target) {
   assert.equal(ref.object?.sha, target.profileCommit, "live profile main commit drifted from the reviewed target");
 }
 
+/** Attach the workflow's read-only token only to GitHub's REST API origin. */
+export function evidenceRequestHeaders(url, token = process.env.GITHUB_TOKEN) {
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "CommitAtlas-profile-adoption-evidence",
+  };
+  if (typeof token === "string" && token.length > 0 && new URL(url).origin === "https://api.github.com") {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 async function remoteBytes(url, maximum) {
-  const response = await fetch(url, { headers: { Accept: "application/vnd.github+json", "User-Agent": "CommitAtlas-profile-adoption-evidence" }, signal: AbortSignal.timeout(30000) });
-  assert.equal(response.status, 200, `public evidence request failed: ${url}`);
+  const response = await fetch(url, { headers: evidenceRequestHeaders(url), signal: AbortSignal.timeout(30000) });
+  assert.equal(response.status, 200, `public evidence request failed (${response.status}): ${url}`);
   const reader = response.body.getReader(), parts = [];
   let length = 0;
   try {
