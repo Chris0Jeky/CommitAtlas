@@ -245,11 +245,14 @@ composition.
 The package and static config accept `none | subtle | ambient | cinematic`; hosted routes and the
 Studio accept `none | subtle | ambient`. Each scene further restricts those choices through its
 capability declaration. Atlas and Activity use compiler-backed ambient density motion, with SMIL
-as the default backend; their other profiles and the remaining cards retain compatibility motion.
-The [density guide](./CONTRIBUTION_DENSITY.md) records the bounded decorative groups, still controls
-and browser-evidence scope. Remaining motion criteria under #126/#127 and the #113/#180 transport
-matrix stay open. Scene profiles select different motion primitives. Renderer metadata determines
-whether SVG CSP permits inline presentation styles.
+as the default backend; the eight non-activity standalone instrument cards (Profile, Streak,
+Breakdown, Rhythm, Languages, Projects, Cadence, Releases) compile one bounded ambient texture
+each, while stale, unavailable, empty, and inactive views remain still. The Delivery evidence card
+retains compatibility motion. The [density guide](./CONTRIBUTION_DENSITY.md) records the bounded
+decorative groups, still controls and browser-evidence scope. Remaining motion criteria under #126,
+browser/Studio acceptance, and the #113/#180 transport matrix stay open. Scene profiles select
+different motion primitives. Renderer metadata determines whether SVG CSP permits inline
+presentation styles.
 
 The [registry](../packages/svg/src/scene.ts) contains seven built-ins. The
 [hosted catalogue](../lib/hosted-scene-catalog.ts) exposes the first four through

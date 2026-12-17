@@ -812,7 +812,7 @@ implied by this producer checkpoint.
   `measureCardMotion()` measures Atlas/Activity density, standalone card ambient, and legacy
   compatibility output; card receipts allow the bounded loops (Atlas 3, Activity 2, standalone 1).
   Defaults remain Atlas `subtle`, other hosted cards `none`, and static generation `none`.
-  Registered scenes also use the CSS/SMIL compiler. Remaining motion criteria (#126/#127),
+  Registered scenes also use the CSS/SMIL compiler. Remaining motion criteria (#126),
   browser/Studio acceptance, and the GitHub/WebKit evidence gates (#113/#180) remain unfinished;
   these source changes do not complete the broader #143 Phase 1 acceptance.
 - Responsive landing page and interactive Studio with synthetic and supported live-public modes,

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { StudioGalleryCard } from "./studio-presentation";
+import { studioCardMotionSummary } from "./studio-presentation";
 import { readStudioCardPreview } from "./studio-scene-preview";
 import { useStudioSvgPreview, StudioImageTools, type PreviewIdentity } from "./studio-svg-preview";
 
@@ -55,7 +56,7 @@ function CardImage(props: Props) {
         <div><dt>Animated elements</dt><dd>{reading(counters?.animatedElements)}</dd></div>
         <div><dt>Looping groups</dt><dd>{reading(counters?.loopingGroups)}</dd></div>
       </dl>
-      {counters && <p className="scene-preview-status">Cards currently use {counters.animatedElements ? "entrance-only motion" : "no motion"}; ambient does not add a loop.</p>}
+      {counters && <p className="scene-preview-status">{studioCardMotionSummary(counters)}</p>}
     </div>
   </div>;
 }
