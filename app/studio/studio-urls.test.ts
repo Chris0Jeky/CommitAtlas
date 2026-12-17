@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseLifecycleMap, parseRepositoryNames, parseWorkflowMap } from "@/lib/github/validation";
-import { parseSvgSceneQuery } from "@/lib/svg-routes";
+import { parseSvgAtlasQuery, parseSvgActivityQuery, parseSvgProfileQuery, parseSvgProjectsQuery, parseSvgSceneQuery } from "@/lib/svg-routes";
 import { listScenes } from "@/packages/svg/src/index";
 import {
   buildStudioConfigurationKey,
@@ -311,6 +311,51 @@ test("scene preview URLs are the route canonical query", () => {
   assert.throws(() => buildStudioSceneUrl("not-a-scene", {
     owner: "octocat", theme: "ember", demo: true,
   }), /unknown studio scene/);
+});
+
+test("studio preview target URLs are canonical while copied Markdown stays bounded", async () => {
+  const options = { owner: "octocat", theme: "ember", demo: true, days: 365, motion: "ambient" as const,
+    projects: [{ repo: "alpha", lifecycle: "active" }], target: "studio" as const };
+  const parsers: Record<Exclude<StudioCardKind, "projects">, typeof parseSvgProfileQuery> = {
+    atlas: parseSvgAtlasQuery as unknown as typeof parseSvgProfileQuery,
+    profile: parseSvgProfileQuery,
+    streak: parseSvgActivityQuery as unknown as typeof parseSvgProfileQuery,
+    breakdown: parseSvgActivityQuery as unknown as typeof parseSvgProfileQuery,
+    rhythm: parseSvgActivityQuery as unknown as typeof parseSvgProfileQuery,
+    activity: parseSvgActivityQuery as unknown as typeof parseSvgProfileQuery,
+    languages: parseSvgProfileQuery,
+  };
+  for (const kind of Object.keys(parsers) as (keyof typeof parsers)[]) {
+    const url = new URL(`https://example.test${buildStudioRouteUrl(kind, options)}`);
+    assert.equal(url.searchParams.get("target"), "studio", kind);
+    const parsed = parsers[kind](url.searchParams);
+    assert.equal(parsed.canonical, url.search.slice(1), kind);
+    assert.equal((parsed as { readonly motionTarget?: string }).motionTarget, "studio", kind);
+  }
+  const projectsUrl = new URL(`https://example.test${buildStudioRouteUrl("projects", options)}`);
+  assert.equal(projectsUrl.searchParams.get("target"), "studio");
+  const parsedProjects = parseSvgProjectsQuery(projectsUrl.searchParams);
+  assert.equal(parsedProjects.canonical, projectsUrl.search.slice(1));
+  assert.equal(parsedProjects.motionTarget, "studio");
+  const jsonUrl = new URL(`https://example.test${buildStudioRouteUrl("projects", options, "json")}`);
+  assert.equal(jsonUrl.searchParams.has("target"), false);
+  for (const id of STUDIO_SCENE_IDS) {
+    const sceneUrl = new URL(`https://example.test${buildStudioSceneUrl(id, { ...options, motion: "ambient", pack: "survey" })}`);
+    assert.equal(sceneUrl.searchParams.get("target"), "studio", id);
+    const parsedScene = parseSvgSceneQuery(sceneUrl.searchParams);
+    assert.equal(parsedScene.canonical, sceneUrl.search.slice(1), id);
+    assert.equal(parsedScene.motionTarget, "studio", id);
+  }
+  const { buildStudioMarkdown } = await import("./studio-markdown");
+  const markdown = buildStudioMarkdown({
+    baseUrl: "https://studio.example", owner: "octocat", theme: "ember", demo: true,
+    projects: options.projects, selectedCards: new Set(["profile"]), renderedCardIds: new Set(["profile"]),
+    hasCurrentContributions: true, hasCurrentLanguages: true, motion: "ambient",
+    selectedScenes: new Set(["chronograph"]), renderedSceneIds: new Set(["chronograph"]),
+  });
+  assert.ok(markdown.includes("profile.svg"));
+  assert.ok(markdown.includes("chronograph.svg"));
+  assert.doesNotMatch(markdown, /(?:^|[?&])target=/u);
 });
 
 test("gallery query preselects only hosted cards and scenes", () => {

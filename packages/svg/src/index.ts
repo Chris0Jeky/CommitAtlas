@@ -25,7 +25,7 @@ export {
 } from "./motion/profile.js";
 export type { MotionProfile, MotionBackend, MotionTarget, MotionFamily, MotionBudgetClass } from "./motion/profile.js";
 import { cardMotion, measureCardAmbientMotion, type CardMotionKind } from "./card-motion.js";
-import type { MotionProfile, MotionBackend } from "./motion/profile.js";
+import type { MotionProfile, MotionBackend, MotionTarget } from "./motion/profile.js";
 import { MOTION_BACKEND_DEFAULTS } from "./motion/profile.js";
 import { parseSceneXml } from "./scene-svg.js";
 import { stableHash } from "./seed.js";
@@ -144,8 +144,10 @@ export interface RenderOptions {
   readonly title?: string;
   readonly description?: string;
   readonly motion?: MotionProfile;
-  /** Atlas/activity ambient backend; GitHub README output defaults to bounded SMIL. */
+  /** Atlas/activity ambient backend; defaults to the selected motion target's backend. */
   readonly motionBackend?: MotionBackend;
+  /** Motion target policy; defaults to the bounded GitHub README target. */
+  readonly motionTarget?: MotionTarget;
   /** Distinguish identical inline Atlas/activity instances; default is a deterministic model hash. */
   readonly instanceNamespace?: string;
 }
@@ -860,6 +862,11 @@ function cardCompatibilityStyle(options: RenderOptions | undefined): string {
   return options?.motion === "ambient" ? "" : cardMotionStyle(options?.motion);
 }
 
+function motionTargetFor(options: RenderOptions | undefined): { target: MotionTarget; backend: MotionBackend } {
+  const target = options?.motionTarget ?? "github-readme";
+  return { target, backend: options?.motionBackend ?? MOTION_BACKEND_DEFAULTS[target] };
+}
+
 function standaloneCardMotion(
   kind: CardMotionKind,
   width: number,
@@ -872,10 +879,12 @@ function standaloneCardMotion(
 ) {
   const namespace = options?.instanceNamespace ??
     `card${stableHash(JSON.stringify([kind, width, height, theme.background, seed])).slice(0, 12)}`;
+  const { target, backend } = motionTargetFor(options);
   return cardMotion({
     kind,
     namespace,
-    backend: options?.motionBackend ?? MOTION_BACKEND_DEFAULTS["github-readme"],
+    backend,
+    target,
     width,
     height,
     ink: theme.chrome,
@@ -1010,7 +1019,8 @@ export function renderActivityCard(data: ActivityCardData, options?: RenderOptio
   const actualWidth = columns * cell + Math.max(0, columns - 1) * gap;
   const gridHeight = 7 * (cell + 2) - 2;
   const canMove = densityCardMotionEnabled(data, days);
-  const ambient = densityMotion({ kind: "activity", namespace: calendarNamespace("activity", days, width, t, options), backend: options?.motionBackend ?? "smil", columns, pitch: cell + gap, left: start, top, height: gridHeight, width: actualWidth, frameWidth: width, ink: t.chrome }, options?.motion === "ambient" && canMove);
+  const activityMotionTarget = motionTargetFor(options);
+  const ambient = densityMotion({ kind: "activity", namespace: calendarNamespace("activity", days, width, t, options), backend: activityMotionTarget.backend, target: activityMotionTarget.target, columns, pitch: cell + gap, left: start, top, height: gridHeight, width: actualWidth, frameWidth: width, ink: t.chrome }, options?.motion === "ambient" && canMove);
   const compatibility = options?.motion === "ambient" || !canMove ? "" : cardMotionStyle(options?.motion);
   let out = svgStart(width, o.height, t, metadata.title, metadata.description, accessibleDescription);
   out += compatibility + ambient.compiled.style + `<g class="card-enter">`;
@@ -2023,7 +2033,8 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const cell = Math.max(2, Math.min(7, Math.floor((heatmapWidth - Math.max(0, columns - 1) * columnGap) / columns)));
   const heatmapActualWidth = columns * cell + Math.max(0, columns - 1) * columnGap;
   const canMove = densityCardMotionEnabled(data, days);
-  const ambient = densityMotion({ kind: "atlas", namespace: calendarNamespace("atlas", days, width, t, options), backend: options?.motionBackend ?? "smil", columns, pitch: cell + columnGap, left: heatmapLeft, top: heatmapTop, height: 7 * (cell + 2) - 2, width: heatmapActualWidth, frameWidth: width, ink: t.chrome }, options?.motion === "ambient" && canMove);
+  const atlasMotionTarget = motionTargetFor(options);
+  const ambient = densityMotion({ kind: "atlas", namespace: calendarNamespace("atlas", days, width, t, options), backend: atlasMotionTarget.backend, target: atlasMotionTarget.target, columns, pitch: cell + columnGap, left: heatmapLeft, top: heatmapTop, height: 7 * (cell + 2) - 2, width: heatmapActualWidth, frameWidth: width, ink: t.chrome }, options?.motion === "ambient" && canMove);
   const name = truncateText(data.profile.name || data.profile.login || "GitHub user", narrow ? 22 : 30);
   const login = truncateText(String(data.profile.login ?? "").replace(/^@/, ""), 32);
   const effectiveState = effectiveDataState(data.source, data.dataState);

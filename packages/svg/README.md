@@ -40,15 +40,21 @@ ambient use density scan/beam/ornament motion; stale, unavailable, empty, and en
 calendars never animate; an all-zero calendar is still.
 
 Every named card renderer accepts `motionBackend: "smil" | "css"` for ambient output, defaulting to
-SMIL for README delivery. SMIL needs a separate `motion: "none"` twin selected by the embedding
-page's reduced-motion `<picture>` source; CSS emits its own `prefers-reduced-motion: reduce`
-override. Removing the compiler's style/animation nodes produces the exact `none` twin. An
-optional `instanceNamespace` distinguishes identical cards inlined into one document; the default
-namespace is a deterministic hash of kind, geometry, theme, and displayed observations. It does
-not use a clock or randomness. The Delivery evidence card retains the compatibility entrance for
-every non-`none` profile; other cards retain it for `subtle` and package `cinematic`.
+SMIL for README delivery. `RenderOptions.motionTarget` defaults to `github-readme`; `studio` (or
+`web`) selects the target's backend default (CSS) and keeps ambient loops indefinite. Non-default
+targets emit `data-motion-target`, which `measureCardMotion` uses to reconstruct the exact compiler
+plan; default README bytes are unchanged. SMIL needs a separate `motion: "none"` twin selected by
+the embedding page's reduced-motion `<picture>` source; CSS emits its own
+`prefers-reduced-motion: reduce` override. Removing the compiler's style/animation nodes produces
+the exact `none` twin. An optional `instanceNamespace` distinguishes identical cards inlined into
+one document; the default namespace is a deterministic hash of kind, geometry, theme, and displayed
+observations. It does not use a clock or randomness. The Delivery evidence card retains the
+compatibility entrance for every non-`none` profile; other cards retain it for `subtle` and package
+`cinematic`.
 
-Hosted routes expose `none | subtle | ambient`. `motionRenderMetadata(motion, renderedSvg)` reports
+Hosted routes expose `none | subtle | ambient` and a closed trailing `target=studio` query for
+Studio previews; default README requests and copied Markdown omit it and stay on the bounded SMIL
+target. `motionRenderMetadata(motion, renderedSvg)` reports
 inline styles from actual SVG nodes; the one-argument form remains compatible with legacy callers.
 `measureCardMotion()` verifies the exact density/standalone ambient compiler grammar and the
 legacy compatibility grammar, reporting actual targets, looping groups, and UTF-8 bytes; it fails
@@ -253,6 +259,8 @@ visible UNAVAILABLE and budget checks still apply, and no motion can be requeste
 without this callback retain the generic fallback.
 
 `SceneInputs`, `RenderContext`, and `SceneDefinition<Model>` retain the documented interfaces.
+`RenderContext.motionTarget` is optional and defaults to the bounded `github-readme` target in
+built-in scene renders; `studio` keeps ambient loops indefinite and requires no other scene change.
 `ScenePack` is `orbital | survey | spectral | terminal`; `BudgetClass` names the compiler's three
 budget classes. The caller supplies every context option, including an explicit CSS/SMIL backend
 and stable, distinct `instanceNamespace` for each inline slot. The `seed` field accepts a string

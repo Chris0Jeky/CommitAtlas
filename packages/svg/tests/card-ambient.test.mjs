@@ -119,6 +119,39 @@ test("every standalone card keeps frame-zero equivalence across themes, layouts 
   }
 });
 
+test("studio target keeps indefinite card loops while README output remains bounded", () => {
+  for (const entry of CASES) {
+    for (const layout of entry.layouts) {
+      const base = { ...layout, theme: "ember" };
+      for (const backend of ["smil", "css"]) {
+        const studioOptions = { ...base, motion: "ambient", motionBackend: backend, motionTarget: "studio" };
+        const ambient = entry.render(entry.data, studioOptions);
+        const still = entry.render(entry.data, { ...base, motion: "none", motionBackend: backend, motionTarget: "studio" });
+        const readme = entry.render(entry.data, { ...base, motion: "ambient", motionBackend: backend });
+        const label = `${entry.kind}/${layout.width}/${backend}`;
+        assert.equal(stripSceneMotion(ambient), still, `${label}: studio frame zero must match its none twin`);
+        const measured = svg.measureCardMotion(ambient, entry.kind);
+        assert.equal(measured.animatedElements, entry.animated, label);
+        assert.equal(measured.loopingGroups, entry.loops, label);
+        assert.match(ambient, /data-motion-target="studio"/, label);
+        assert.doesNotMatch(still, /<animate|<style|repeatDur|animation-iteration-count/u, label);
+        assert.equal(svg.measureCardMotion(still, entry.kind).animatedElements, 0, label);
+        if (backend === "css") {
+          assert.match(ambient, /animation-iteration-count:[^;]*infinite/u, label);
+          assert.match(ambient, /prefers-reduced-motion:reduce/u, label);
+          assert.match(readme, /animation-iteration-count:[0-9.]/u, label);
+          assert.doesNotMatch(readme, /animation-iteration-count:[^;]*infinite/u, label);
+        } else {
+          assert.match(ambient, /repeatCount="indefinite"/u, label);
+          assert.doesNotMatch(ambient, /repeatDur=/u, label);
+          assert.match(readme, /repeatDur="45s"/u, label);
+        }
+        assert.throws(() => svg.measureCardMotion(ambient.replace('data-motion-target="studio"', 'data-motion-target="cinema"'), entry.kind), /target/u, label);
+      }
+    }
+  }
+});
+
 test("only pending project lamps carry pulse and no unavailable or unconfigured group animates", () => {
   const output = svg.renderProjectBoard(projectsData, { theme: "ember", motion: "ambient" });
   const document = parseSceneXml(output);

@@ -247,7 +247,9 @@ Studio accept `none | subtle | ambient`. Each scene further restricts those choi
 capability declaration. Atlas and Activity use compiler-backed ambient density motion, with SMIL
 as the default backend; the eight non-activity standalone instrument cards (Profile, Streak,
 Breakdown, Rhythm, Languages, Projects, Cadence, Releases) compile one bounded ambient texture
-each, while stale, unavailable, empty, and inactive views remain still. The Delivery evidence card
+each, while stale, unavailable, empty, and inactive views remain still. Studio preview and
+still-twin URLs append the closed `target=studio` query for CSS indefinite loops; default README
+requests and copied Markdown omit it and stay bounded to 45 seconds. The Delivery evidence card
 retains compatibility motion. The [density guide](./CONTRIBUTION_DENSITY.md) records the bounded
 decorative groups, still controls and browser-evidence scope. Remaining motion criteria under #126,
 browser/Studio acceptance, and the #113/#180 transport matrix stay open. Scene profiles select

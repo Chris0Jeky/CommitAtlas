@@ -225,7 +225,7 @@ function renderRows(model: CoverageModel, context: RenderContext, a: { title: st
   const applications: MotionApplication[] = !unavailable && context.motion === 'ambient' ? placed
     .filter(({ row }) => 'observed' in row.coverage)
     .map(({ row }) => ({ primitive: 'scan', target: `scan-${row.id}`, decorative: true, loopGroup: 'coverage-scan', params: { x: barWidth - 4, y: 0, steps: 48 } })) : [];
-  const motion = compileSceneMotion(context, applications, { target: 'github-readme' });
+  const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? 'github-readme' });
   let output = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(a.title)}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(a.title)}</title><desc>${escapeXml(a.description)}</desc>${motion.style}`;
   output += frame(context, { title: unavailable ? 'Evidence unavailable' : 'Evidence coverage', ref: 'SCOPE / 07', family: 'instrument', width, height });
   const staleSnapshot = model.rows.some(row => row.id === 'snapshot' && row.detail === 'STALE');

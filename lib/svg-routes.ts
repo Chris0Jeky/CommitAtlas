@@ -15,11 +15,15 @@ export type { ThemeName } from "@/packages/svg/src/index";
 
 const DEFAULT_THEME: ThemeName = "aurora";
 
+export type HostedMotionTarget = "github-readme" | "studio";
+
 export interface SvgProfileQuery {
   readonly user: string;
   readonly demo: boolean;
   readonly theme: ThemeName;
   readonly motion: HostedMotionProfile;
+  /** Present only for the non-default Studio preview timing policy. */
+  readonly motionTarget?: "studio";
   readonly canonical: string;
 }
 
@@ -55,22 +59,28 @@ export interface SvgProjectsQuery {
   readonly demo: boolean;
   readonly theme: ThemeName;
   readonly motion: HostedMotionProfile;
+  readonly motionTarget?: "studio";
   readonly canonical: string;
 }
 
 export function parseSvgProfileQuery(parameters: URLSearchParams): SvgProfileQuery {
-  const allowed = ["user", "demo", "theme", "motion"] as const;
+  const allowed = ["user", "demo", "theme", "motion", "target"] as const;
   rejectUnknownParameters(parameters, allowed);
   const user = parseGitHubHandle(parameters.get("user"));
   const demo = parseDemo(parameters.get("demo"));
   const theme = parseTheme(parameters.get("theme"));
   const motion = parseStandaloneMotion(parameters.get("motion"));
-  return { user, demo, theme, motion, canonical: canonicalQuery([
+  const motionTarget = parseMotionTarget(parameters.get("target"));
+  const entries: [string, string][] = [
     ["user", user],
     ["demo", String(demo)],
     ["theme", theme],
     ["motion", motion],
-  ]) };
+  ];
+  if (motionTarget === "studio") entries.push(["target", "studio"]);
+  return { user, demo, theme, motion,
+    ...(motionTarget === "studio" ? { motionTarget: "studio" as const } : {}),
+    canonical: canonicalQuery(entries) };
 }
 
 export function parseSvgStreakQuery(parameters: URLSearchParams): SvgStreakQuery {
@@ -78,20 +88,25 @@ export function parseSvgStreakQuery(parameters: URLSearchParams): SvgStreakQuery
 }
 
 export function parseSvgActivityQuery(parameters: URLSearchParams): SvgActivityQuery {
-  const allowed = ["user", "demo", "theme", "days", "motion"] as const;
+  const allowed = ["user", "demo", "theme", "days", "motion", "target"] as const;
   rejectUnknownParameters(parameters, allowed);
   const user = parseGitHubHandle(parameters.get("user"));
   const demo = parseDemo(parameters.get("demo"));
   const theme = parseTheme(parameters.get("theme"));
   const days = parseActivityDays(parameters.get("days"));
   const motion = parseStandaloneMotion(parameters.get("motion"));
-  return { user, demo, theme, days, motion, canonical: canonicalQuery([
+  const motionTarget = parseMotionTarget(parameters.get("target"));
+  const entries: [string, string][] = [
     ["user", user],
     ["demo", String(demo)],
     ["theme", theme],
     ["days", String(days)],
     ["motion", motion],
-  ]) };
+  ];
+  if (motionTarget === "studio") entries.push(["target", "studio"]);
+  return { user, demo, theme, days, motion,
+    ...(motionTarget === "studio" ? { motionTarget: "studio" as const } : {}),
+    canonical: canonicalQuery(entries) };
 }
 
 export function parseSvgLanguagesQuery(parameters: URLSearchParams): SvgLanguagesQuery {
@@ -99,13 +114,14 @@ export function parseSvgLanguagesQuery(parameters: URLSearchParams): SvgLanguage
 }
 
 export function parseSvgAtlasQuery(parameters: URLSearchParams): SvgAtlasQuery {
-  const allowed = ["user", "repos", "states", "workflows", "demo", "theme", "days", "motion", "layout"] as const;
+  const allowed = ["user", "repos", "states", "workflows", "demo", "theme", "days", "motion", "layout", "target"] as const;
   rejectUnknownParameters(parameters, allowed);
   const user = parseGitHubHandle(parameters.get("user"));
   const demo = parseDemo(parameters.get("demo"));
   const theme = parseTheme(parameters.get("theme"));
   const days = parseActivityDays(parameters.get("days"));
   const motion = parseMotion(parameters.get("motion"));
+  const motionTarget = parseMotionTarget(parameters.get("target"));
   const layout = parseAtlasLayout(parameters.get("layout"));
   const rawRepos = parameters.get("repos");
   if (rawRepos === null && (parameters.has("states") || parameters.has("workflows"))) {
@@ -130,7 +146,10 @@ export function parseSvgAtlasQuery(parameters: URLSearchParams): SvgAtlasQuery {
     if (workflowValue) canonicalEntries.push(["workflows", workflowValue]);
   }
   canonicalEntries.push(["demo", String(demo)], ["theme", theme], ["days", String(days)], ["motion", motion], ["layout", layout]);
-  return { user, demo, theme, days, motion, layout, repos, states, workflows, projects, canonical: canonicalQuery(canonicalEntries) };
+  if (motionTarget === "studio") canonicalEntries.push(["target", "studio"]);
+  return { user, demo, theme, days, motion, layout, repos, states, workflows, projects,
+    ...(motionTarget === "studio" ? { motionTarget: "studio" as const } : {}),
+    canonical: canonicalQuery(canonicalEntries) };
 }
 
 export interface SvgSceneQuery extends SvgAtlasQuery {
@@ -139,13 +158,14 @@ export interface SvgSceneQuery extends SvgAtlasQuery {
 
 /** Hosted scenes share the Atlas project query and add a closed pack. Defaults stay out of the canonical key. */
 export function parseSvgSceneQuery(parameters: URLSearchParams): SvgSceneQuery {
-  const allowed = ["user", "repos", "states", "workflows", "demo", "theme", "days", "motion", "layout", "pack"] as const;
+  const allowed = ["user", "repos", "states", "workflows", "demo", "theme", "days", "motion", "layout", "pack", "target"] as const;
   rejectUnknownParameters(parameters, allowed);
   const user = parseGitHubHandle(parameters.get("user"));
   const demo = parseDemo(parameters.get("demo"));
   const theme = parseTheme(parameters.get("theme"));
   const days = parseActivityDays(parameters.get("days"));
   const motion = parseStandaloneMotion(parameters.get("motion"));
+  const motionTarget = parseMotionTarget(parameters.get("target"));
   const layout = parseAtlasLayout(parameters.get("layout"));
   const pack = parseScenePack(parameters.get("pack"));
   const rawRepos = parameters.get("repos");
@@ -176,7 +196,10 @@ export function parseSvgSceneQuery(parameters: URLSearchParams): SvgSceneQuery {
   if (motion !== "none") canonicalEntries.push(["motion", motion]);
   if (layout !== "wide") canonicalEntries.push(["layout", layout]);
   if (pack !== "survey") canonicalEntries.push(["pack", pack]);
-  return { user, demo, theme, days, motion, layout, repos, states, workflows, projects, pack, canonical: canonicalQuery(canonicalEntries) };
+  if (motionTarget === "studio") canonicalEntries.push(["target", "studio"]);
+  return { user, demo, theme, days, motion, layout, repos, states, workflows, projects, pack,
+    ...(motionTarget === "studio" ? { motionTarget: "studio" as const } : {}),
+    canonical: canonicalQuery(canonicalEntries) };
 }
 
 export function parseScenePack(value: string | null): ScenePack {
@@ -186,7 +209,7 @@ export function parseScenePack(value: string | null): ScenePack {
 }
 
 export function parseSvgProjectsQuery(parameters: URLSearchParams): SvgProjectsQuery {
-  const allowed = ["owner", "repos", "states", "workflows", "demo", "theme", "motion"] as const;
+  const allowed = ["owner", "repos", "states", "workflows", "demo", "theme", "motion", "target"] as const;
   rejectUnknownParameters(parameters, allowed);
   const owner = parseGitHubHandle(parameters.get("owner"), "owner");
   const repos = parseRepositoryNames(parameters.get("repos"));
@@ -195,6 +218,7 @@ export function parseSvgProjectsQuery(parameters: URLSearchParams): SvgProjectsQ
   const demo = parseDemo(parameters.get("demo"));
   const theme = parseTheme(parameters.get("theme"));
   const motion = parseStandaloneMotion(parameters.get("motion"));
+  const motionTarget = parseMotionTarget(parameters.get("target"));
   const projects = repos.map((repository) => ({
     repository,
     lifecycle: states.get(repository.toLowerCase())!,
@@ -212,7 +236,10 @@ export function parseSvgProjectsQuery(parameters: URLSearchParams): SvgProjectsQ
   ];
   if (workflowValue) canonicalEntries.push(["workflows", workflowValue]);
   canonicalEntries.push(["demo", String(demo)], ["theme", theme], ["motion", motion]);
-  return { owner, repos, states, workflows, projects, demo, theme, motion, canonical: canonicalQuery(canonicalEntries) };
+  if (motionTarget === "studio") canonicalEntries.push(["target", "studio"]);
+  return { owner, repos, states, workflows, projects, demo, theme, motion,
+    ...(motionTarget === "studio" ? { motionTarget: "studio" as const } : {}),
+    canonical: canonicalQuery(canonicalEntries) };
 }
 
 export function parseTheme(value: string | null): ThemeName {
@@ -240,6 +267,12 @@ export function parseStandaloneMotion(value: string | null): HostedMotionProfile
   if (value === null || value === "none") return "none";
   if (value === "subtle" || value === "ambient") return value;
   throw new InputError("motion must be none, subtle, or ambient");
+}
+
+export function parseMotionTarget(value: string | null): HostedMotionTarget {
+  if (value === null || value === "github-readme") return "github-readme";
+  if (value === "studio") return "studio";
+  throw new InputError("target must be github-readme or studio");
 }
 
 export function parseAtlasLayout(value: string | null): "wide" | "compact" {

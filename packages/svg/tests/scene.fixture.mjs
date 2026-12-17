@@ -29,7 +29,7 @@ export function exampleScene(overrides = {}) {
       const motion = svg.compileSceneMotion(context, [
         { primitive: "enter", target: "reading", decorative: false },
         { primitive: "breathe", target: "decoration", decorative: true, loopGroup: "example-loop" },
-      ], { target: "github-readme" });
+      ], { target: context.motionTarget ?? "github-readme" });
       const [reading, decoration] = motion.bindings;
       const paint = svg.sceneElementId(context, "paint");
       return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${svg.escapeXml(accessibility.title)}" viewBox="0 0 1600 100"><title>${svg.escapeXml(accessibility.title)}</title><desc>${svg.escapeXml(accessibility.description)}</desc>${motion.style}<defs><linearGradient id="${paint}"><stop offset="0" stop-color="#123456"/><stop offset="1" stop-color="#456789"/></linearGradient></defs><g id="${reading.id}" class="${reading.className}"><text x="10" y="20">${svg.escapeXml(model.label)}: ${model.reading}</text><rect class="${svg.sceneClassName(context, "bar")}" x="10" y="25" width="${model.reading}" height="4" fill="url(#${paint})"/>${reading.children}</g><g id="${decoration.id}" class="${decoration.className}" aria-hidden="true"><circle cx="200" cy="50" r="3"/>${decoration.children}</g>${model.lens ? `<text x="10" y="80">${svg.escapeXml(svg.sceneLensDescription(model.lens))}</text>` : ""}</svg>`;

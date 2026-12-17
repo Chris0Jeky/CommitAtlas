@@ -270,7 +270,7 @@ function renderNebula(model: NebulaModel, context: RenderContext, labels: { titl
   const motion = compileSceneMotion(context, [{
     primitive: "twinkle", target: "stars", decorative: true, loopGroup: "nebula-stars",
     params: { minOpacity: 0.35, durationMs: 7000 },
-  }], { target: "github-readme" });
+  }], { target: context.motionTarget ?? "github-readme" });
   const stars = motion.bindings[0];
   if (!stars) throw new Error("nebula star motion binding missing");
   const left = 36, right = width - 36, top = 108, bottom = height - 36;

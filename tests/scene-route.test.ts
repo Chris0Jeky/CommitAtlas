@@ -56,6 +56,36 @@ test("rejects an unknown scene, cinematic motion, and an unknown pack", async ()
   });
 });
 
+test("hosted scenes honor the studio timing target with CSS indefinite loops", async () => {
+  await withWorkerEnv({ GITHUB_TOKEN: "" }, async () => {
+    for (const id of ["evidence-coverage", "activity-terrain", "chronograph", "lifecycle-map"]) {
+      const query = "user=octocat&repos=atlas&states=atlas%3Aactive&workflows=atlas%3Aci.yml&demo=true&motion=ambient&target=studio";
+      const response = await call(id, query);
+      assert.equal(response.status, 200, `${id} studio status`);
+      assert.equal(response.headers.get("location"), null, `${id} studio canonical redirect`);
+      assert.match(response.headers.get("content-security-policy") ?? "", /style-src 'unsafe-inline'/, `${id} studio CSP`);
+      const body = await response.text();
+      assert.match(body, /prefers-reduced-motion:reduce/u, `${id} studio reduced motion`);
+      assert.match(body, /animation-iteration-count:[0-9.,]*infinite/u, `${id} studio infinite loop`);
+      assert.doesNotMatch(body, /repeatDur=/u, `${id} studio bound`);
+      const metadata = JSON.parse(response.headers.get("x-commitatlas-scene-metadata") ?? "null");
+      assert.equal(metadata.bytes, new TextEncoder().encode(body).length, `${id} metadata bytes`);
+      assert.ok(metadata.animatedElements > 0, `${id} metadata animated elements`);
+      const still = await call(id, "user=octocat&repos=atlas&states=atlas%3Aactive&workflows=atlas%3Aci.yml&demo=true&target=studio");
+      assert.equal(still.status, 200, `${id} studio still status`);
+      assert.match(still.headers.get("content-security-policy") ?? "", /style-src 'none'/, `${id} studio still CSP`);
+      const stillBody = await still.text();
+      assert.doesNotMatch(stillBody, /<style|<animate|repeatDur/u, `${id} studio still motion`);
+      const stillMetadata = JSON.parse(still.headers.get("x-commitatlas-scene-metadata") ?? "null");
+      assert.equal(stillMetadata.animatedElements, 0, `${id} studio still animated elements`);
+      assert.equal(stillMetadata.loopingGroups, 0, `${id} studio still looping groups`);
+      const invalid = await call(id, "user=octocat&demo=true&target=cinema");
+      assert.equal(invalid.status, 400, `${id} invalid target`);
+      assert.equal(invalid.headers.has("x-commitatlas-scene-metadata"), false);
+    }
+  });
+});
+
 test("token-backed scene plates are never marked publicly cacheable", async (t) => {
   let sourceCalls = 0;
   t.mock.method(GitHubClient.prototype, "fetchProfile", async (login: string) => {

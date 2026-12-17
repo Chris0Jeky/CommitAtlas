@@ -331,7 +331,7 @@ function renderChronograph(model: ChronographModel, context: RenderContext, text
       applications.push({ primitive: 'stagger', target: `tick${index}`, decorative: true, params: { index, staggerMs: 14 } });
     });
   }
-  const motion = compileSceneMotion(context, applications, { target: 'github-readme' });
+  const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? 'github-readme' });
   const binding = (target: string) => motion.bindings.find(item => item.target === target);
   const wrap = (target: string, body: string) => `<g id="${sceneElementId(context, target)}" class="${sceneClassName(context, target)}">${body}${binding(target)?.children ?? ''}</g>`;
   let output = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(text.title)}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(text.title)}</title><desc>${escapeXml(text.description)}</desc>${motion.style}`;

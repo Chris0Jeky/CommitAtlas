@@ -25,6 +25,7 @@ export async function GET(request: Request): Promise<Response> {
     const body = renderStreakCard(toStreakCard(snapshot, query.days === "auto" ? snapshot.days.length : query.days), {
       theme: query.theme,
       motion: query.motion,
+      motionTarget: query.motionTarget,
       title: `${snapshot.login} contribution streak`,
       description: `Current and longest public contribution streaks for ${snapshot.login}.`,
     });

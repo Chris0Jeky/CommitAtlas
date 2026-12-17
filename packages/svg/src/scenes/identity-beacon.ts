@@ -168,7 +168,7 @@ function renderBeacon(model: BeaconModel, context: RenderContext, text: { title:
       applications.push({ primitive: 'breathe', target: `body${index}`, decorative: true, loopGroup: 'beacon-breathe', params: { cx: nodeWidth / 2, cy: 38, scale: 1.04 } });
     });
   }
-  const motion = compileSceneMotion(context, applications, { target: 'github-readme' });
+  const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? 'github-readme' });
   const binding = (target: string) => motion.bindings.find(item => item.target === target);
   const wrap = (target: string, body: string) => `<g id="${sceneElementId(context, target)}" class="${sceneClassName(context, target)}">${body}${binding(target)?.children ?? ''}</g>`;
   let output = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(text.title)}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(text.title)}</title><desc>${escapeXml(text.description)}</desc>${motion.style}`;

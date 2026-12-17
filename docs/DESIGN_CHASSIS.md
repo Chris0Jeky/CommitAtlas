@@ -180,7 +180,14 @@ The `MotionPlan` compiler encodes M1/M3–M7 in CSS and SMIL and supplies Atlas/
 ambient plus the eight standalone card textures. M3 stagger is 400 ms/14 ms; M4/M5/M6 remain
 4.5/2.4/7 s. Decorative-only scale, opacity, rotation, and path motion preserve underlying readings. README loops are bounded to
 45 seconds with fill none/remove; CSS supplies a reduced-motion override and SMIL requires a static
-twin. Per-target backend defaults remain provisional until #113 completes the matrix.
+twin. Hosted card and scene routes accept a closed trailing `target=studio` query and renderer
+options accept `motionTarget`; Studio previews and still twins request it, receiving the CSS
+backend with indefinite loops while default README requests and copied Markdown omit it and keep
+the bounded 45-second target. Non-default card targets carry `data-motion-target` so measurement
+reconstructs the exact compiler output without altering default README bytes. On the fixed-data
+calendar, compass ornament rotation replaces reticle breathe or data-cell brightening: the
+calendar has no project reticle and its cells carry readings. Per-target backend defaults remain
+provisional until #113 completes the matrix.
 The [density guide](./CONTRIBUTION_DENSITY.md) distinguishes direct-image browser evidence from
 the separate, still-incomplete github.com/Camo transport matrix.
 Any new motion ref a scene introduces is recorded in the table here as M10 onward.

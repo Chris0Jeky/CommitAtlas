@@ -25,6 +25,7 @@ export async function GET(request: Request): Promise<Response> {
     const body = renderActivityCard(toActivityCard(snapshot, query.days === "auto" ? snapshot.days.length : query.days), {
       theme: query.theme,
       motion: query.motion,
+      motionTarget: query.motionTarget,
       title: `${snapshot.login} contribution activity`,
       description: `Public contribution activity for ${snapshot.login}.`,
     });

@@ -22,6 +22,7 @@ export async function GET(request: Request): Promise<Response> {
     const body = renderLanguagesCard(toLanguagesCard(snapshot), {
       theme: query.theme,
       motion: query.motion,
+      motionTarget: query.motionTarget,
       title: `${snapshot.login} languages`,
       description: "Public repository-language distribution by repository count; this is not a measure of proficiency.",
     });

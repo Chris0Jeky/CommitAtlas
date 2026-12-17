@@ -5,6 +5,18 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Studio motion target — 2026-12-17
+
+Hosted card and scene routes accept the closed trailing `target=studio` query. Renderer
+`RenderOptions.motionTarget` and `RenderContext.motionTarget` select the timing target; Studio
+preview and still-twin URLs append the parameter, receiving the CSS backend with indefinite loops
+and a reduced-motion override. Default README requests and copied Studio Markdown omit the
+parameter and retain bounded 45-second loops. Non-default card output carries `data-motion-target`
+so measurement and Studio receipts reconstruct the exact compiler plan while default README bytes
+stay unchanged. The fixed-data calendar has no project reticle and its contribution cells carry
+readings, so ambient compass rotation substitutes for reticle breathe/data-cell brightening. This
+advances #126; browser transport remains #113/#180.
+
 ## Profile scene adoption and browser acceptance — 2026-12-17
 
 [Profile #23](https://github.com/Chris0Jeky/Chris0Jeky/pull/23) merged as
@@ -89,13 +101,16 @@ image URL; a content-versioned URL immediately displayed the new snapshot. The f
 hashes and checks README reproducibility. That observation establishes a stale image cache key,
 not a cache TTL or a completed GitHub/Camo transport qualification.
 
-Atlas and Activity now separate the latest 365-day display window from full observed history.
+Atlas and Activity separate the latest 365-day display window from full observed history.
 The display includes its actual end date and annual readings; the header and streaks retain the
 longer history. Copper, gold and violet tiers use absolute daily thresholds, increasing contrast
 and distinct shapes. Six deterministic original vector glyphs distinguish days above 1,500.
 Atlas compiles three bounded ambient decorative groups and Activity two, using SMIL by default;
-a two-column calendar steps its scan marker down the single gutter rail. `none`, stale, unavailable
-and zero-activity outputs remain still. Opt-in `reducedMotion` static
+Studio previews and their still twins request `target=studio` for CSS indefinite loops while copied
+README embeds omit it and stay bounded to 45 seconds. A two-column calendar steps its scan marker
+down the single gutter rail, and compass ornament rotation replaces reticle breathe/data-cell
+brightening because the fixed-data calendar has no project reticle and its cells carry readings.
+`none`, stale, unavailable and zero-activity outputs remain still. Opt-in `reducedMotion` static
 companions share each snapshot and its integrity manifest. The [density guide](./CONTRIBUTION_DENSITY.md)
 records the design and the direct-image browser harness's scope.
 
@@ -364,9 +379,11 @@ boundary.
   `motion/compiler.ts`, `motion/css.ts`, `motion/smil.ts`, and `scene.ts` implement that surface;
   `tests/motion.test.mjs` and `tests/scene.test.mjs` in the SVG package cover its structural contracts.
   Atlas and Activity compile ambient density motion; the eight non-activity standalone instrument
-  cards compile one ambient texture each (#127, merged in #474); Delivery retains compatibility
-  motion. Remaining Atlas adoption (#126), the complete compatibility matrix (#113, with #180's
-  WebKit diagnostic), and measured budgets (#114) remain open.
+  cards compile one ambient texture each (#127, merged in #474); Studio previews and still twins
+  request `target=studio` for CSS indefinite loops while copied README embeds stay bounded to 45
+  seconds; Delivery retains compatibility motion. Remaining Atlas adoption (#126), the complete
+  compatibility matrix (#113, with #180's WebKit diagnostic), and measured budgets (#114) remain
+  open.
 - **Seven built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
   `activity-terrain` (#135), `chronograph` (#136), `lifecycle-map` (#137), `identity-beacon` (#134),
   `nebula` (#157), and `signature` (#147). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
@@ -815,9 +832,12 @@ implied by this producer checkpoint.
   `measureCardMotion()` measures Atlas/Activity density, standalone card ambient, and legacy
   compatibility output; card receipts allow the bounded loops (Atlas 3, Activity 2, standalone 1).
   Defaults remain Atlas `subtle`, other hosted cards `none`, and static generation `none`.
-  Registered scenes also use the CSS/SMIL compiler. Remaining motion criteria (#126),
-  browser/Studio acceptance, and the GitHub/WebKit evidence gates (#113/#180) remain unfinished;
-  these source changes do not complete the broader #143 Phase 1 acceptance.
+  Studio previews and still twins append the closed `target=studio` query so hosted CSS output
+  keeps its ambient loops indefinite with a reduced-motion override; copied Markdown omits the
+  parameter and stays on the bounded 45-second README target. Registered scenes also use the
+  CSS/SMIL compiler. Remaining motion criteria (#126), browser/Studio acceptance, and the
+  GitHub/WebKit evidence gates (#113/#180) remain unfinished; these source changes do not complete
+  the broader #143 Phase 1 acceptance.
 - Responsive landing page and interactive Studio with synthetic and supported live-public modes,
   theme/layout/motion controls, bounded six-project configuration, lazy selected-card previews,
   provenance, errors, and copyable README Markdown.

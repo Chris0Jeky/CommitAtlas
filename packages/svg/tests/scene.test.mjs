@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as svg from "../dist/index.js";
-import { assertSceneContract, assertWellFormedXml } from "./scene-harness.mjs";
+import { assertSceneContract, assertWellFormedXml, stripSceneMotion } from "./scene-harness.mjs";
 import { exampleScene, exampleFixtures, sceneInputs, sceneContext } from "./scene.fixture.mjs";
 
 test("scene contract and registry are additive package exports", () => {
@@ -179,6 +179,30 @@ test("scene validation accepts trusted scan and flow timing from either compiler
     assert.equal(result.counters.bytes, Buffer.byteLength(result.svg));
     assertWellFormedXml(result.svg);
   }
+});
+
+test("scene context studio target keeps indefinite loops while README stays bounded", () => {
+  const definition = exampleScene();
+  for (const backend of ["css", "smil"]) {
+    const options = { ...sceneContext, backend, motion: "ambient" };
+    const readme = svg.renderSceneDefinition(definition, sceneInputs(), options);
+    const studio = svg.renderSceneDefinition(definition, sceneInputs(), { ...options, motionTarget: "studio" });
+    const still = svg.renderSceneDefinition(definition, sceneInputs(), { ...sceneContext, backend, motion: "none", motionTarget: "studio" });
+    if (backend === "css") {
+      assert.match(readme.svg, /animation-iteration-count:[0-9.]/u);
+      assert.match(studio.svg, /animation-iteration-count:infinite/u);
+      assert.match(studio.svg, /prefers-reduced-motion:reduce/u);
+    } else {
+      assert.match(readme.svg, /repeatDur="45s"/u);
+      assert.match(studio.svg, /repeatCount="indefinite"/u);
+      assert.doesNotMatch(studio.svg, /repeatDur=/u);
+    }
+    assert.equal(stripSceneMotion(studio.svg), still.svg);
+    assert.equal(studio.counters.animatedElements, 2);
+    assert.equal(studio.counters.loopingGroups, 1);
+  }
+  assert.throws(() => svg.renderSceneDefinition(definition, sceneInputs(), { ...sceneContext, motionTarget: "cinema" }), /motion target/u);
+  assert.throws(() => svg.renderSceneDefinition(definition, sceneInputs(), { ...sceneContext, motionTarget: null }), /motion target/u);
 });
 
 test("engine counts actual compiler targets/groups and rejects missing, altered or unowned motion", () => {

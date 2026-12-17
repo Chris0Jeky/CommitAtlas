@@ -162,7 +162,9 @@ of browser playback.
 
 Hosted card/scene queries already accept `none|subtle|ambient`; static config accepts all four
 profiles. A scene must also support the selected profile. Current hosted scenes use SMIL through
-the provisional `github-readme` default; their CSP uses the renderer's actual inline-style flag.
+the provisional `github-readme` default; they also accept a closed trailing `target=studio`
+parameter, which selects the CSS backend with indefinite loops for Studio previews. Copied
+Markdown omits the parameter. Their CSP uses the renderer's actual inline-style flag.
 
 The October 26 Identity Beacon scope clarification (#134) retains a completed, readable identity
 after its one-shot introduction. It deliberately does not implement the original proposal to
@@ -218,7 +220,10 @@ the reference vocabulary (M1–M9, where M9 is the survey parallax `app/globals.
 defines); scenes may add new refs (M10 onward) only through DESIGN_CHASSIS.
 
 Target behavior is explicit: web and Studio previews may keep their loops indefinite and expose
-replay and, where the embedding surface supports it, pause/resume controls. A `github-readme`
+replay and, where the embedding surface supports it, pause/resume controls. Renderer options accept
+a `motionTarget` (`github-readme | web | studio`); hosted card and scene routes expose only the
+closed trailing query value `target=studio`, which Studio preview and still-twin URLs append while
+copied Markdown omits it. A `github-readme`
 embed is an `<img>` with no pause/stop
 control, so D-15 bounds `ambient` and `cinematic` to a default 45-second interval, encoded with
 CSS `animation-iteration-count` and SMIL `repeatDur`; after the interval, the animation stops and
@@ -257,6 +262,7 @@ interface RenderContext {
   readonly pack: ScenePack;                           // "orbital" | "survey" | "spectral" | "terminal"
   readonly motion: MotionProfile;                     // "none" | "subtle" | "ambient" | "cinematic"
   readonly backend: MotionBackend;                    // "css" | "smil", chosen per target from the matrix
+  readonly motionTarget?: MotionTarget;               // "github-readme" | "web" | "studio"; built-ins default to bounded github-readme
   readonly layout: "wide" | "compact";
   readonly instanceNamespace: string;                 // caller-supplied XML-safe namespace, e.g. [A-Za-z][A-Za-z0-9_-]{0,31}
   readonly seed: string;                              // sha256 of the canonical model JSON
@@ -317,7 +323,7 @@ its browser behavior verified.
 
 | Scene id | Family | Data basis | Focal motion / ambient texture | Notes |
 | --- | --- | --- | --- | --- |
-| *(atlas, ambient)* | instrument | existing `AtlasCardData` | M3 density scan / M6 survey beam and rotating compass ornament | Bounded README implementation added on 2026-10-29; the card-side two-column scan steps a one-cell marker down its single gutter rail (card reconciliation of #110, 2026-12-17). #126 remains open for Studio target behavior, the breathe/brightening reconciliation and transport qualification |
+| *(atlas, ambient)* | instrument | existing `AtlasCardData` | M3 density scan / M6 survey beam and rotating compass ornament | Bounded README implementation added on 2026-10-29; the card-side two-column scan steps a one-cell marker down its single gutter rail (card reconciliation of #110, 2026-12-17). Studio previews request `target=studio` for CSS indefinite loops while copied README embeds stay bounded to 45 seconds; compass ornament rotation replaces reticle breathe/data-cell brightening because the fixed-data calendar has no project reticle and its cells carry readings. #126 remains open for transport and browser qualification |
 | *(standalone cards, ambient)* | instrument | existing card data | one texture each: beam (profile), ruler + scan marker (streak), scan head (breakdown), dial halo + breathing ring (rhythm), bar glint (languages), pending-only pulse halos (projects), scan pointer (cadence), breathing release diamond (releases) | Implemented and merged in #474 for all eight non-activity standalone cards with one looping group, SMIL/CSS frame-zero tests, and 30,000-byte enforcement; stale, unavailable, empty and inactive views stay still. #127 closed; browser/Studio playback and transport evidence remain under #113/#180 and each card keeps its exact data geometry |
 | `identity-beacon` | scene | `identity` config + configured projects + freshness | survey beam crossing the field / matched project bodies breathing | Qualified #134, static-only; bounded identity and up to three matched bodies; `none`, `ambient`, `cinematic`. [Receipt](./IDENTITY_BEACON_EVIDENCE.md): 864 measured layouts and 20 CSS/SMIL playback/control rows; one-shot cinematic introduction with a delayed 12-second beam cycle; #113 transport remains separate |
 | `evidence-coverage` | instrument | contribution source and basis, per-project CI state, `releaseState`, freshness mode | scan illuminates available rows and leaves unavailable rows dark | Implemented #133, hosted + static; observed coverage and neutral unavailable rows |

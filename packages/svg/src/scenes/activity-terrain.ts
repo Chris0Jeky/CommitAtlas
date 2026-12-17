@@ -205,7 +205,7 @@ function renderTerrain(model: TerrainModel, context: RenderContext, a: { title: 
   const applications: MotionApplication[] = context.motion === 'ambient' ? [{
     primitive: 'scan', target: SURVEY, decorative: true, loopGroup: 'terrain-survey', params: { x: plotWidth - 16, y: 0, steps: 24 },
   }] : [];
-  const motion = compileSceneMotion(context, applications, { target: 'github-readme' });
+  const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? 'github-readme' });
   const binding = motion.bindings.find(item => item.target === SURVEY);
   let output = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(a.title)}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(a.title)}</title><desc>${escapeXml(a.description)}</desc>${motion.style}`;
   output += frame(context, { title: 'Activity terrain', ref: 'TERRAIN / 01', family: 'map', width, height });

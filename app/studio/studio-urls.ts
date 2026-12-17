@@ -65,6 +65,8 @@ export interface StudioRouteOptions {
   projects?: StudioProjectInput[];
   pack?: ScenePack;
   scenes?: readonly string[];
+  /** Studio previews request the indefinite-loop Studio timing policy; README embeds keep the bounded default. */
+  target?: "studio";
 }
 
 const STUDIO_QUERY_CARDS: readonly StudioCardKind[] = [
@@ -182,6 +184,7 @@ export function buildStudioRouteUrl(
   if (kind !== "atlas" && (kind !== "projects" || projectSurface === "svg")) {
     query.set("motion", options.motion ?? "none");
   }
+  if (options.target === "studio" && (kind !== "projects" || projectSurface === "svg")) query.set("target", "studio");
 
   const path = kind === "projects"
     ? projectSurface === "json" ? "/api/v1/projects" : "/api/v1/projects.svg"
@@ -216,5 +219,6 @@ export function buildStudioSceneUrl(id: string, options: StudioRouteOptions): st
   if ((options.motion ?? "none") !== "none") query.set("motion", options.motion ?? "none");
   if ((options.layout ?? "wide") !== "wide") query.set("layout", options.layout ?? "wide");
   if ((options.pack ?? "survey") !== "survey") query.set("pack", options.pack ?? "survey");
+  if (options.target === "studio") query.set("target", "studio");
   return `/api/v1/scenes/${id}.svg?${query.toString()}`;
 }
