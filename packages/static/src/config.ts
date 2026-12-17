@@ -209,7 +209,8 @@ export async function assertTracked(root: string, file: string): Promise<void> {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of Object.keys(env)) if (key.toUpperCase().startsWith("GIT_")) delete env[key];
     env.GIT_CONFIG_NOSYSTEM = "1";
-    env.GIT_CONFIG_GLOBAL = devNull;
+    // Git for Windows rejects the Win32 device namespace form Node returns (`\\.\nul`).
+    env.GIT_CONFIG_GLOBAL = process.platform === "win32" ? "NUL" : devNull;
     await promisify(execFile)("git", ["-C", root, "--literal-pathspecs", "ls-files", "--error-unmatch", "--", relative], {
       windowsHide: true, env,
     });
