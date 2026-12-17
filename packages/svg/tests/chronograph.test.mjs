@@ -104,6 +104,21 @@ test('chronograph passes the shared harness and keeps ring motion decorative', (
   assert.doesNotMatch(subtle.svg, /type="rotate"/u);
 });
 
+test('a static decorative bezel tracks the dial without adding motion', () => {
+  const still = render();
+  const document = parseSceneXml(still.svg);
+  const bezel = document.nodes.find(node => node.name === 'g'
+    && node.attrs['aria-hidden'] === 'true'
+    && node.children.filter(child => child.name === 'line').length === 60);
+  assert.ok(bezel, 'the dial bezel is painted');
+  assert.equal(bezel.children.filter(child => child.name === 'circle').length, 1);
+  assert.equal(bezel.children.filter(child => child.name === 'path').length, 1);
+  assert.equal(still.counters.animatedElements, 0);
+  const moving = render(undefined, { motion: 'ambient', backend: 'smil' });
+  assert.equal(stripSceneMotion(moving.svg), still.svg);
+  assert.equal(moving.counters.loopingGroups, 3);
+});
+
 test('no current streak rests the needle at -90 degrees and never at zero', () => {
   const value = inputs();
   value.snapshot.metrics.streak.current = 0;
