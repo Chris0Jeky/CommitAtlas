@@ -86,7 +86,9 @@ export class MotionPlan {
     if (this.options.profile === "subtle" && primitive !== "enter" && primitive !== "stagger") throw new Error("subtle only permits entrance primitives");
     const params = fields(app.params ?? {}, ["durationMs", "delayMs", ...PARAMETER_KEYS[primitive]], primitive);
     if (primitive === "pulse" && params.state !== "pending") throw new Error("pulse requires pending state");
-    const durationMs = number(params.durationMs, MOTION_TIMINGS[primitive], "duration", 60, 20_000, true);
+    // Slow orbital fields may request up to two minutes per turn; other primitives stay bounded to 20s.
+    const durationCeiling = primitive === "rotate" || primitive === "orbit" ? 120_000 : 20_000;
+    const durationMs = number(params.durationMs, MOTION_TIMINGS[primitive], "duration", 60, durationCeiling, true);
     if (this.options.profile === "subtle" && durationMs > SUBTLE_MAX_DURATION_MS) throw new Error("subtle duration exceeds 600 ms");
     const entrance = primitive === "enter" || primitive === "stagger";
     let delayMs = number(params.delayMs, entrance ? ENTRANCE_MIN_DELAY_MS : 0, "delay", entrance ? ENTRANCE_MIN_DELAY_MS : 0, 44_999, true);

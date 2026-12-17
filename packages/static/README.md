@@ -218,10 +218,12 @@ introducing a built-in numeric reference.
 
 ## Optional synthetic Lens projection
 
-The source registry contains ten scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
-`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
+The source registry contains eleven scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
+`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
 The first four accept `none | subtle | ambient`; Identity Beacon accepts `none | ambient | cinematic`
-and requires `identity`; Nebula and Signature accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
+and requires `identity`; Nebula, Signature, and Constellation accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
+Signature and Constellation require a complete validated C0 projection through a tracked `lens.path`;
+missing or expired input yields an explicit unavailable composition. C1 input remains rejected under Q-9 No.
 
 Add `"lens": { "path": ".commitatlas/lens-profile.v1.json", "maxAgeDays": 45 }` to a v1 config
 to validate a Developer Lens `PublicLensProjection.v1` export before any output write. The path
@@ -243,6 +245,11 @@ without a selected Signature keep their output behavior.
 All projection/file failures expose bounded `LENS_*` codes; never log the body or Zod diagnostics.
 
 Each selected theme receives `scene-signature.svg` with actual bytes and SHA-256 in its manifest.
+Selecting `"scenes": ["constellation"]` emits `scene-constellation.svg` in the same paired themes:
+it reads the validated projection's up-to-twelve repositories, defaults the basis to `attentionShare`,
+and prints every bounded label, language and exact value in a ledger beside the orbital field.
+Stale projections keep the strip and stay still; expired or absent input renders an explicit
+unavailable composition without motion.
 The shared static/Action source implements that delivery and the Gallery shows derived evidence
 with a separate stale state. Signature has no hosted endpoint or selectable Studio scene.
 Executed-bundle tests verify fresh ambient, stale, expired and dry-run outputs in both themes,

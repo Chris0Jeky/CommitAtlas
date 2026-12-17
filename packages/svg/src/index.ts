@@ -13,7 +13,7 @@ export {
 } from "./scene.js";
 export type {
   SceneInputs, RenderContext, SceneDefinition, SceneUnavailable, ScenePack, BudgetClass,
-  SceneRenderResult, PublicLensProjection, PublicDemoLensContext, SceneLensProjection, PublicDemoCoverage, ResearchFindingProjection, IdentityConfig,
+  SceneRenderResult, PublicLensProjection, PublicDemoLensContext, SceneLensProjection, PublicDemoCoverage, LensBasis, ResearchFindingProjection, IdentityConfig,
 } from "./scene.js";
 export { MotionPlan } from "./motion/compiler.js";
 export { MOTION_PRIMITIVES } from "./motion/types.js";
