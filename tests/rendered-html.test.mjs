@@ -123,6 +123,15 @@ test("date-windowed demo pages render per request, never from the framework's ro
   }
 });
 
+test("HEAD requests keep the page cache policy", async () => {
+  for (const path of ["/", "/studio", "/gallery"]) {
+    const response = await request(path, {}, { method: "HEAD", headers: { accept: "text/html" } });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i, path);
+    assert.equal(response.headers.get("cache-control"), "no-store, must-revalidate", path);
+  }
+});
+
 test("server-renders the CommitAtlas product surface", async () => {
   const response = await render();
   assert.equal(response.status, 200);

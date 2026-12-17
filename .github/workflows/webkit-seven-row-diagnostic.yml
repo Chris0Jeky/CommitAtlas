@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   seven-rows:
-    runs-on: ubuntu-latest
+    # Pinned with the browser below: Playwright 1.57.0 cannot install WebKit on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out the reviewed capture source

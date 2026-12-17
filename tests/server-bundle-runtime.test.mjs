@@ -71,13 +71,148 @@ test("an unbound image optimizer serves passthrough without a doomed transform",
     console.error = originalError;
   }
   // Passthrough keeps the client-visible behavior: the source bytes with the
-  // optimizer's security and cache headers, and no transform error logged.
+  // optimizer's security headers and vinext 1.4's revalidating public-file
+  // cache policy (never the immutable transformed-image policy), with no
+  // transform error logged.
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^image\/png\b/);
-  assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.equal(response.headers.get("cache-control"), "public, max-age=14400, must-revalidate");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), pixel);
   assert.deepEqual(logged, []);
+});
+
+test("the image optimizer keeps build assets and transformed responses immutable", async () => {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("server-bundle-runtime", `${process.pid}-${Date.now()}-image-immutable`);
+  const { default: worker } = await import(workerUrl.href);
+  const pixel = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const assets = (cacheControl) => ({
+    async fetch() {
+      const headers = { "Content-Type": "image/png" };
+      if (cacheControl) headers["Cache-Control"] = cacheControl;
+      return new Response(pixel, { status: 200, headers });
+    },
+  });
+
+  const buildAsset = await worker.fetch(
+    new Request("http://localhost/_vinext/image?url=%2F_next%2Fstatic%2Fchunks%2Fbadge.png&w=640&q=75"),
+    { ASSETS: assets() },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(buildAsset.status, 200);
+  assert.equal(buildAsset.headers.get("cache-control"), "public, max-age=31536000, immutable");
+
+  const escapedBuildPath = await worker.fetch(
+    new Request("http://localhost/_vinext/image?url=%2F_next%2Fstatic%2F%252e%252e%2Fopengraph.png&w=640&q=75"),
+    { ASSETS: assets("public, max-age=31536000") },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(escapedBuildPath.status, 200);
+  assert.equal(escapedBuildPath.headers.get("cache-control"), "public, max-age=31536000, must-revalidate");
+
+  const transformed = await worker.fetch(
+    new Request("http://localhost/_vinext/image?url=%2Fopengraph.png&w=640&q=75", {
+      headers: { Accept: "image/webp" },
+    }),
+    {
+      ASSETS: assets(),
+      IMAGES: {
+        input() {
+          return {
+            transform() {
+              return {
+                async output() {
+                  return {
+                    response: () => new Response(pixel, {
+                      status: 200,
+                      headers: { "Content-Type": "image/webp" },
+                    }),
+                  };
+                },
+              };
+            },
+          };
+        },
+      },
+    },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(transformed.status, 200);
+  assert.match(transformed.headers.get("content-type") ?? "", /^image\/webp\b/);
+  assert.equal(transformed.headers.get("cache-control"), "public, max-age=31536000, immutable");
+});
+
+test("the image optimizer revalidates public passthroughs and transform fallbacks", async () => {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("server-bundle-runtime", `${process.pid}-${Date.now()}-image-revalidate`);
+  const { default: worker } = await import(workerUrl.href);
+  const sourceBytes = Buffer.from("synthetic-jpeg-source");
+  const publicSource = await worker.fetch(
+    new Request("http://localhost/_vinext/image?url=%2Fopengraph.png&w=640&q=75"),
+    {
+      ASSETS: {
+        fetch: async () => new Response(sourceBytes, {
+          status: 200,
+          headers: {
+            "Content-Type": "image/jpeg",
+            "Cache-Control": "public, max-age=86400",
+          },
+        }),
+      },
+    },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(publicSource.status, 200);
+  assert.equal(publicSource.headers.get("cache-control"), "public, max-age=86400, must-revalidate");
+
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => { logged.push(args.map(String).join(" ")); };
+  let fallback;
+  try {
+    fallback = await worker.fetch(
+      new Request("http://localhost/_vinext/image?url=%2Fopengraph.png&w=640&q=75"),
+      {
+        ASSETS: {
+          fetch: async () => new Response(sourceBytes, {
+            status: 200,
+            headers: {
+              "Content-Type": "image/jpeg",
+              "Cache-Control": "public, max-age=31536000",
+            },
+          }),
+        },
+        IMAGES: {
+          input() {
+            return {
+              transform() {
+                return {
+                  output() {
+                    return {
+                      response() {
+                        throw new Error("synthetic transient transform failure");
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+        },
+      },
+      { waitUntil() {}, passThroughOnException() {} },
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(fallback.status, 200);
+  assert.equal(fallback.headers.get("cache-control"), "public, max-age=14400, must-revalidate");
+  assert.deepEqual(Buffer.from(await fallback.arrayBuffer()), sourceBytes);
+  assert.ok(logged.some((line) => line.includes("synthetic transient transform failure")));
 });
 
 test("the harness does not swallow another cloudflare protocol import", async () => {
