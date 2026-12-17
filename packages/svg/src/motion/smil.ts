@@ -37,5 +37,7 @@ export function encodeSmilMotion(app: CompiledMotionApplication, options: Motion
       return node("animate", `attributeName="opacity" values="1;${n(v.minOpacity)};1"${spline(".42 0 .58 1", 2)}`);
     case "acquisitionFailure":
       return transform("rotate", [0, 45, 20, 60, 0].map(angle => `${angle} ${n(v.cx)} ${n(v.cy)}`).join(";"));
+    case "parallax":
+      return transform("translate", `0 0;${n(v.x)} ${n(v.y)};0 0`, spline(".42 0 .58 1", 2));
   }
 }

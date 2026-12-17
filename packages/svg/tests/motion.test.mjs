@@ -18,6 +18,7 @@ const applications = [
   { primitive: "twinkle", target: "star", decorative: true },
   { primitive: "pulse", target: "lamp", decorative: true, params: { state: "pending" } },
   { primitive: "acquisitionFailure", target: "needle", decorative: true },
+  { primitive: "parallax", target: "depth", decorative: true, params: { x: 14, y: -2 } },
 ];
 
 function render(compiled) {
@@ -167,6 +168,24 @@ test("opacity and scale require decoration; pending and scene-only rules fail cl
   assert.throws(() => plan({ family: "instrument" }).add(applications[9]), /scene/u);
   assert.throws(() => plan({ profile: "subtle" }).add(applications[2]), /subtle/u);
   assert.throws(() => plan().add({ ...applications[9], params: { minOpacity: 0.34 } }), /0.35/u);
+});
+
+test("parallax is scene-only decoration that sways and returns to base position", () => {
+  for (const backend of ["css", "smil"]) {
+    const compiled = plan({ backend, profile: "cinematic" })
+      .add({ primitive: "parallax", target: "depth", decorative: true, params: { x: 14, y: -2 } }).compile();
+    const output = render(compiled);
+    assert.equal(compiled.applications[0].durationMs, 16_000);
+    assert.match(output, backend === "css"
+      ? /0%,100%\{transform:translate\(0px,0px\)\}50%\{transform:translate\(14px,-2px\)\}/u
+      : /values="0 0;14 -2;0 0"/u);
+    assert.equal(stripMotion(output), render(plan({ backend, profile: "none" })
+      .add({ primitive: "parallax", target: "depth", decorative: true, params: { x: 14, y: -2 } }).compile()));
+  }
+  assert.throws(() => plan({ family: "instrument", profile: "ambient" })
+    .add({ primitive: "parallax", target: "depth", decorative: true }), /scene/u);
+  assert.throws(() => plan({ profile: "ambient" })
+    .add({ primitive: "parallax", target: "depth", decorative: false }), /decorative/u);
 });
 
 test("reading wrappers only translate or draw their already-visible trace", () => {

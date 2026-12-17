@@ -3,7 +3,7 @@ import { README_MOTION_INTERVAL_MS } from "./profile.js";
 
 export const MOTION_PRIMITIVES = Object.freeze([
   "enter", "stagger", "breathe", "scan", "sweep", "rotate", "orbit", "plot", "flow",
-  "twinkle", "pulse", "acquisitionFailure",
+  "twinkle", "pulse", "acquisitionFailure", "parallax",
 ] as const);
 export type MotionPrimitive = typeof MOTION_PRIMITIVES[number];
 interface TimingParams { readonly durationMs?: number; readonly delayMs?: number }
@@ -23,6 +23,7 @@ export interface MotionParameterMap {
   twinkle: OpacityParams;
   pulse: OpacityParams & { readonly state: "pending" };
   acquisitionFailure: OriginParams;
+  parallax: TranslationParams;
 }
 export type MotionApplication = {
   [P in MotionPrimitive]: {

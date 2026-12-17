@@ -181,6 +181,7 @@ instances. Reusing the same namespace, scene, options, and ordered applications 
 | `twinkle` | opacity keyframe | `animate` opacity | 7 s; scene-family decoration only; minimum opacity 0.35 |
 | `pulse` | opacity keyframe | `animate` opacity | M5: 2.4 s; decorative lamp with explicit `state: "pending"`; default floor 0.45 |
 | `acquisitionFailure` | relative needle rotation sequence | `animateTransform` values list | M7: 1.2 s one-shot hunt/stutter/return; decorative needle, steady NO SIGNAL base |
+| `parallax` | scene-only depth translate loop | 0 → (x, y) → 0 over 16 s, `cubic-bezier(.42,0,.58,1)` | `animateTransform` translate with matching spline; M11: decorative, `cinematic` only |
 
 Parameters are closed, bounded numbers; no arbitrary CSS, easing, markup, or path strings are
 accepted. Durations are integer 60–20,000 ms, delays integer 0–44,999 ms (entrances ≥60 ms),
@@ -238,12 +239,13 @@ otherwise. Partial bytes/percentage mixtures are rejected because their basis is
 
 ## Scene contract and registry
 
-The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains seven
+The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains eight
 scenes: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`, `identity-beacon`,
-`nebula`, and `signature`; the `example` composition lives only in tests. Every built-in currently
+`nebula`, `contribution-city`, and `signature`; the `example` composition lives only in tests. Every built-in currently
 supports `survey`. The first four accept `none | subtle | ambient`, Identity Beacon accepts
-`none | ambient | cinematic`, and Nebula and Signature accept `none | ambient`. The hosted catalogue
-still exposes only the first four; the other three are static source compositions.
+`none | ambient | cinematic`, Nebula and Signature accept `none | ambient`, and Contribution City
+accepts all four (`none | subtle | ambient | cinematic`). The hosted catalogue
+still exposes only the first four; the other four are static source compositions.
 
 Signature is the first registered scene in the `signature` family. It requires a complete validated
 C0 Lens context, prints exact six-axis readings and the supplied archetype, and retains complete

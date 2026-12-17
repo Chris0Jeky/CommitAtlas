@@ -28,5 +28,5 @@ export const SUBTLE_MAX_DURATION_MS = 600;
 export const MOTION_TIMINGS = Object.freeze({
   enter: 400, stagger: 400, staggerStep: 14, breathe: 4500, scan: 5600,
   sweep: 7000, rotate: 12000, orbit: 12000, plot: 9000, flow: 9000,
-  twinkle: 7000, pulse: 2400, acquisitionFailure: 1200,
+  twinkle: 7000, pulse: 2400, acquisitionFailure: 1200, parallax: 16000,
 });
