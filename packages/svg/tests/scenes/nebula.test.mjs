@@ -115,6 +115,32 @@ test("languages colour stars from the theme palette and published releases are t
   assert.ok(small.every(star => star.fill === ink("TypeScript") || star.fill === ink("Python")));
 });
 
+test("each project cluster draws one seeded galaxy ornament and only a valid release carries a glint", () => {
+  const orbits = (svg) => (svg.match(/<ellipse\b[^>]*stroke-dasharray="2 6"/gu) ?? []).length;
+  const arms = (svg) => (svg.match(/<path\b[^>]*\bd="M[^"]* Q[^"]*"/gu) ?? []).length;
+  const glints = (svg) => (svg.match(/<path\b[^>]*\bd="M[\d.-]+ [\d.-]+H[\d.-]+M[\d.-]+ [\d.-]+V[\d.-]+"/gu) ?? []).length;
+  const result = render();
+  assert.equal(orbits(result.svg), 2);
+  assert.equal(arms(result.svg), 4);
+  assert.equal(glints(result.svg), 1);
+  assert.equal((result.svg.match(/<rect\b[^>]*opacity="0\.28"/gu) ?? []).length, 30);
+  const geometry = (svg) => [...svg.matchAll(/<(?:ellipse|path)\b[^>]*>/gu)]
+    .map(match => match[0].replace(/\b(?:fill|stroke)="[^"]*"/gu, "")).join("");
+  assert.equal(
+    geometry(render(undefined, { theme: "aurora" }).svg),
+    geometry(render(undefined, { theme: "paper" }).svg),
+  );
+  const noRelease = nebulaInputs();
+  noRelease.snapshot.projects.projects[0].releaseState = "none";
+  noRelease.snapshot.projects.projects[0].release = null;
+  assert.equal(glints(render(noRelease).svg), 0);
+  const anonymous = nebulaInputs();
+  delete anonymous.snapshot.projects;
+  assert.equal(orbits(render(anonymous).svg), 1);
+  assert.equal(arms(render(anonymous).svg), 2);
+  assert.equal(glints(render(anonymous).svg), 0);
+});
+
 test("a full year stays whole inside the scene motion budget", () => {
   const inputs = nebulaInputs();
   const start = Date.parse("2015-01-01T00:00:00.000Z");

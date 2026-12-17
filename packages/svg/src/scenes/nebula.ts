@@ -21,6 +21,7 @@ interface NebulaModel {
   readonly days: readonly DayPoint[];
 }
 interface Placed { readonly x: number; readonly y: number; readonly release: boolean; readonly cluster: number }
+interface Cloud { readonly x: number; readonly y: number; readonly radius: number; readonly tilt: number; readonly ink: string }
 
 const USABLE = new Set(["live", "demo", "partial"]);
 const SOURCES = new Set(["github-rest", "github-graphql", "github-profile-html", "synthetic-demo"]);
@@ -131,37 +132,131 @@ function clamp(value: number, min: number, max: number): number {
 function dimensions(context: RenderContext): { width: number; height: number } {
   return { width: context.layout === "compact" ? 480 : 720, height: 420 };
 }
-/** ParticleField keeps only 96 stars and drops the rest. Every contribution day stays a star; one group twinkles. */
-function place(model: NebulaModel, seed: string, width: number, height: number): Placed[] {
+/**
+ * Lay out one seeded spiral nebula per validated project cluster. Every
+ * contribution day stays a star (radius 1.6) and every published release a
+ * large mark (radius 5.5); the seed, never the clock or theme, places them.
+ */
+function composeField(model: NebulaModel, seed: string, width: number, height: number, theme: SvgTheme): { clouds: readonly Cloud[]; placed: readonly Placed[] } {
   const random = seededRandom(seed);
   const left = 36;
   const right = width - 36;
   const top = 108;
   const bottom = height - 36;
-  const origins = model.clusters.map(() => ({
-    x: left + random() * (right - left),
-    y: top + random() * (bottom - top),
-  }));
+  const count = model.clusters.length;
+  const centreX = (left + right) / 2;
+  const centreY = (top + bottom) / 2;
+  const halfWidth = (right - left) / 2;
+  const halfHeight = (bottom - top) / 2;
+  // One cluster owns the field; two sit across it; three or more form a ring.
+  // Radius is solved per count so spiral arms and faded clouds stay inside the frame.
+  const spreadX = count <= 1 ? 0 : (right - left) * (count === 2 ? 0.30 : 0.27);
+  const spreadY = count <= 1 ? 0 : (bottom - top) * (count === 2 ? 0.20 : 0.18);
+  let radius = Math.min(150, halfWidth / 1.28, halfHeight / 0.68);
+  if (count > 1) {
+    const neighbour = Math.hypot(
+      spreadX * (1 - Math.cos(Math.PI * 2 / count)),
+      spreadY * Math.sin(Math.PI * 2 / count),
+    );
+    const cap = count === 2 ? 128 : count === 3 ? 112 : count === 4 ? 100 : count === 5 ? 86 : 80;
+    radius = Math.min(
+      cap,
+      (halfWidth - spreadX - 4) / 1.22,
+      (halfHeight - spreadY - 4) / 0.68,
+      neighbour * 0.82,
+    );
+  }
+  const boundX = radius * 1.24;
+  const boundY = radius * 0.68;
+  const baseAngle = count <= 1 ? 0 : count === 2 ? (random() - 0.5) * 0.7 : random() * Math.PI * 2;
+  const clouds: Cloud[] = model.clusters.map((cluster, index) => {
+    const angle = baseAngle + index * (Math.PI * 2 / count);
+    const rawX = count === 1 ? centreX + (random() - 0.5) * 18 : centreX + Math.cos(angle) * spreadX;
+    const rawY = count === 1 ? centreY + (random() - 0.5) * 12 : centreY + Math.sin(angle) * spreadY;
+    return {
+      x: clamp(rawX, left + boundX, right - boundX),
+      y: clamp(rawY, top + boundY, bottom - boundY),
+      radius,
+      tilt: (random() - 0.5) * 0.9,
+      ink: languageInk(theme, cluster.language),
+    };
+  });
   const placed: Placed[] = [];
   for (let index = 0; index < model.days.length; index += 1) {
-    const cluster = Math.min(model.clusters.length - 1, Math.floor(random() * model.clusters.length));
-    const origin = origins[cluster]!;
+    const cluster = index % count;
+    const cloud = clouds[cluster]!;
+    let dx: number;
+    let dy: number;
+    if (random() < 0.78) {
+      // Spiral arms: inner stars are tight, outer stars scatter outward.
+      const arm = index % 2;
+      const distance = 0.12 + random() * 0.88;
+      const angle = cloud.tilt + arm * Math.PI + distance * Math.PI * 2.1;
+      const armRadius = cloud.radius * (0.16 + 0.84 * distance);
+      const scatter = 0.4 + distance;
+      dx = Math.cos(angle) * armRadius * 1.22 + (random() - 0.5) * cloud.radius * 0.15 * scatter;
+      dy = Math.sin(angle) * armRadius * 0.62 + (random() - 0.5) * cloud.radius * 0.12 * scatter;
+    } else {
+      // Halo stars fill the elliptical cloud around the arms.
+      const angle = cloud.tilt + random() * Math.PI * 2;
+      const haloRadius = cloud.radius * Math.sqrt(random()) * 1.02;
+      dx = Math.cos(angle) * haloRadius * 1.12;
+      dy = Math.sin(angle) * haloRadius * 0.66;
+    }
+    // Softly compress offsets near the frame so stars never stack on a hard edge.
+    const roomX = dx < 0 ? cloud.x - (left + 4) : (right - 4) - cloud.x;
+    const roomY = dy < 0 ? cloud.y - (top + 4) : (bottom - 4) - cloud.y;
     placed.push({
       cluster, release: false,
-      x: clamp(origin.x + (random() - 0.5) * 96, left, right),
-      y: clamp(origin.y + (random() - 0.5) * 96, top, bottom),
+      x: cloud.x + roomX * Math.tanh(dx / roomX),
+      y: cloud.y + roomY * Math.tanh(dy / roomY),
     });
   }
   model.clusters.forEach((cluster, index) => {
     if (!cluster.release) return;
-    const origin = origins[index]!;
+    const cloud = clouds[index]!;
+    const angle = cloud.tilt + (index % 2) * Math.PI + 0.35;
     placed.push({
       cluster: index, release: true,
-      x: clamp(origin.x + (random() - 0.5) * 24, left, right),
-      y: clamp(origin.y + (random() - 0.5) * 24, top, bottom),
+      x: clamp(cloud.x + Math.cos(angle) * cloud.radius * 0.16, left + 8, right - 8),
+      y: clamp(cloud.y + Math.sin(angle) * cloud.radius * 0.1, top + 8, bottom - 8),
     });
   });
-  return placed;
+  return { clouds, placed };
+}
+function spiralPath(cloud: Cloud, arm: number, left: number, right: number, top: number, bottom: number): string {
+  const points: { x: number; y: number }[] = [];
+  for (let step = 0; step <= 22; step += 1) {
+    const distance = 0.06 + step / 22 * 0.94;
+    const angle = cloud.tilt + arm * Math.PI + distance * Math.PI * 2.1;
+    const armRadius = cloud.radius * (0.12 + 0.88 * distance);
+    points.push({
+      x: clamp(cloud.x + Math.cos(angle) * armRadius * 1.22, left, right),
+      y: clamp(cloud.y + Math.sin(angle) * armRadius * 0.62, top, bottom),
+    });
+  }
+  // Quadratic midpoints flow through the sampled spiral like a hand-drawn arm;
+  // the closing line continues the same tangent to the final sample.
+  let path = `M${coordinate(points[0]!.x)} ${coordinate(points[0]!.y)}`;
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const control = points[index]!;
+    const next = points[index + 1]!;
+    path += ` Q${coordinate(control.x)} ${coordinate(control.y)} ${coordinate((control.x + next.x) / 2)} ${coordinate((control.y + next.y) / 2)}`;
+  }
+  const last = points[points.length - 1]!;
+  return `${path} L${coordinate(last.x)} ${coordinate(last.y)}`;
+}
+function dustField(seed: string, width: number, height: number, theme: SvgTheme): string {
+  const random = seededRandom(stableHash(`${seed}:dust`));
+  let dust = "";
+  for (let index = 0; index < 30; index += 1) {
+    const x = 42 + random() * (width - 84);
+    const y = 114 + random() * (height - 154);
+    const size = 0.9 + random() * 1.1;
+    const ink = random() < 0.3 ? theme.chrome : theme.muted;
+    dust += `<rect x="${coordinate(x)}" y="${coordinate(y)}" width="${coordinate(size)}" height="${coordinate(size)}" fill="${ink}" opacity="0.28"/>`;
+  }
+  return dust;
 }
 function text(x: number, y: number, content: string, ink: string, size: number): string {
   return `<text x="${x}" y="${y}" fill="${ink}" font-family="${MONO}" font-size="${size}">${escapeXml(content)}</text>`;
@@ -178,12 +273,33 @@ function renderNebula(model: NebulaModel, context: RenderContext, labels: { titl
   }], { target: "github-readme" });
   const stars = motion.bindings[0];
   if (!stars) throw new Error("nebula star motion binding missing");
-  const circles = place(model, context.seed, width, height).map(star => {
+  const left = 36, right = width - 36, top = 108, bottom = height - 36;
+  const field = composeField(model, context.seed, width, height, theme);
+  const clouds = field.clouds.map(cloud => {
+    const rotation = coordinate(cloud.tilt * 180 / Math.PI);
+    const x = coordinate(cloud.x), y = coordinate(cloud.y);
+    return `<g transform="rotate(${rotation} ${x} ${y})">` +
+      `<ellipse cx="${x}" cy="${y}" rx="${coordinate(cloud.radius * 1.04)}" ry="${coordinate(cloud.radius * 0.54)}" fill="${cloud.ink}" opacity="0.06"/>` +
+      `<ellipse cx="${x}" cy="${y}" rx="${coordinate(cloud.radius * 0.78)}" ry="${coordinate(cloud.radius * 0.4)}" fill="${cloud.ink}" opacity="0.08"/>` +
+      `<ellipse cx="${x}" cy="${y}" rx="${coordinate(cloud.radius * 0.48)}" ry="${coordinate(cloud.radius * 0.24)}" fill="${cloud.ink}" opacity="0.11"/>` +
+      `<ellipse cx="${x}" cy="${y}" rx="${coordinate(cloud.radius * 1.16)}" ry="${coordinate(cloud.radius * 0.63)}" fill="none" stroke="${cloud.ink}" stroke-opacity="0.26" stroke-dasharray="2 6"/>` +
+      `<path d="${spiralPath(cloud, 0, left, right, top, bottom)}" fill="none" stroke="${cloud.ink}" stroke-opacity="0.24" stroke-width="1.1"/>` +
+      `<path d="${spiralPath(cloud, 1, left, right, top, bottom)}" fill="none" stroke="${cloud.ink}" stroke-opacity="0.18" stroke-width="1"/>` +
+      `</g>`;
+  }).join("");
+  let glints = "";
+  const circles = field.placed.map(star => {
     const ink = languageInk(theme, model.clusters[star.cluster]?.language ?? null);
+    if (star.release) {
+      const x = coordinate(star.x), y = coordinate(star.y);
+      glints += `<path d="M${coordinate(star.x - 12)} ${y}H${coordinate(star.x + 12)}M${x} ${coordinate(star.y - 12)}V${coordinate(star.y + 12)}" fill="none" stroke="${ink}" stroke-opacity="0.55"/>` +
+        `<path d="M${x} ${coordinate(star.y - 9)}L${coordinate(star.x + 9)} ${y}L${x} ${coordinate(star.y + 9)}L${coordinate(star.x - 9)} ${y}Z" fill="none" stroke="${ink}" stroke-opacity="0.45"/>`;
+    }
     return `<circle cx="${coordinate(star.x)}" cy="${coordinate(star.y)}" r="${star.release ? "5.5" : "1.6"}" fill="${ink}"/>`;
   }).join("");
   const body = `${motion.style}${frame(context, { title: "Nebula", ref: "PUBLIC FIELD", family: "scene", width, height })}` +
-    `<g id="${stars.id}" class="${stars.className}" aria-hidden="true">${circles}${stars.children}</g>` +
+    `<g aria-hidden="true">${clouds}${dustField(context.seed, width, height, theme)}</g>` +
+    `<g id="${stars.id}" class="${stars.className}" aria-hidden="true">${glints}${circles}${stars.children}</g>` +
     text(20, height - 18, `SCENE · seeded from the ${model.generatedAtDate} snapshot`, theme.muted, 12);
   return root(context, labels, width, height, body);
 }
