@@ -57,7 +57,7 @@ test("scene still names have a bounded namespace disjoint from ordinary scene id
   }
 });
 
-for (const id of ["identity-beacon", "evidence-coverage", "activity-terrain", "chronograph", "lifecycle-map", "nebula", "contribution-city", "reactor", "signature"]) {
+for (const id of ["identity-beacon", "evidence-coverage", "activity-terrain", "chronograph", "lifecycle-map", "nebula", "contribution-city", "reactor", "signature", "system-weather"]) {
   test(`${id} companions equal none controls across themes, layouts and supported motion`, () => {
     const input = snapshot();
     // The unchanged C0 fixture retains its real timestamp; only the test snapshot clock moves.

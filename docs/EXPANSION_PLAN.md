@@ -3,7 +3,7 @@
 **Status: partially implemented; source status reconciled 2026-10-26 after Signature/appearance
 PR #449 (`d4c9075`) and the earlier appearance PR #448 (`c72c3b2`).** Originally
 written 2026-08-29 from an owner brief and verified against the code at `2969032`.
-The compiler, scene engine, nine built-in scenes, static/Action source delivery, four pack
+The compiler, scene engine, ten built-in scenes, static/Action source delivery, four pack
 geometries and synthetic gallery now exist. The C0 Lens reader and first Signature consumer are
 implemented; [Signature's scoped C0 browser/bundle qualification](./SIGNATURE_EVIDENCE.md) is complete.
 The full README motion matrix, finding projection reader and remaining catalogue are still open. Shipped state stays in
@@ -306,9 +306,9 @@ Contract tests every scene must pass, written once in a shared harness and run p
 7. No `Date.now`, `Math.random`, or `crypto.randomUUID` in `packages/svg/src` — an ESLint
    restriction, not a review convention.
 
-The #128 implementation introduced the additive engine and shared contract harness. Nine built-ins
+The #128 implementation introduced the additive engine and shared contract harness. Ten built-ins
 are now registered: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`,
-`identity-beacon`, `nebula`, `contribution-city`, `reactor`, and `signature`. Renderers compile one scoped motion plan with an explicit backend/target; final
+`identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, and `system-weather`. Renderers compile one scoped motion plan with an explicit backend/target; final
 SVG bytes and trusted emitted targets/groups enforce the provisional classes. The Signature scene requires the complete C0 Lens context, validated against the pinned producer contract, canonical hash and snapshot-clock freshness; legacy common context is insufficient for its six readings. C1 publication remains disabled. The finding
 schema adapter remains reserved; #132 adds the bounded static identity adapter. See `packages/svg/README.md` for the public API and strict SVG subset.
 
@@ -316,7 +316,7 @@ schema adapter remains reserved; #132 adds the bounded static identity adapter. 
 
 Each row is one seeded issue. Data basis names the *only* inputs the scene may read.
 The motion column records design intent, not completed acceptance. Source status in Notes comes
-from the registry and scene tests: all nine built-ins support `survey`, and Reactor also supports
+from the registry and scene tests: all ten built-ins support `survey`, and Reactor also supports
 `orbital`, `spectral`, and `terminal` (the first pack-complete scene; its frame decorations use
 dimmed pack grids so readings stay legible). "Open under #111" identifies remaining programme work without implying that its issue has been closed or
 its browser behavior verified.
@@ -356,8 +356,10 @@ remains disabled under #170 / Q-9 No.
 ### Phase 3 — findings, aesthetic scenes, packs
 
 Nebula (#157, static `none | ambient`), Contribution city (#162, static
-`none | subtle | ambient | cinematic`), and Reactor (#163, static `none | subtle | ambient`,
-all four packs) are registered from this scene list. Every other row remains open under #111, including the gated data decisions named below.
+`none | subtle | ambient | cinematic`), Reactor (#163, static `none | subtle | ambient`,
+all four packs), and System weather (#159, static `none | subtle | ambient`, survey pack) are
+registered from this scene list. Every other row remains open under #111, including the gated
+data decisions named below.
 The gallery's finding tile is the existing WB-C1 method-trial summary, not `research-instrument`.
 
 | Scene id | Family | Data basis | Focal motion / ambient texture | Notes |
@@ -365,7 +367,7 @@ The gallery's finding tile is the existing WB-C1 method-trial summary, not `rese
 | `research-instrument` | finding | a vendored `ResearchFindingProjection.v1` | two traces; motion and labels branch on `decision.outcome` — `reject`: the candidate trace fades while the retained baseline stays lit, `BASELINE RETAINED`; `revise_once`: both traces stay lit with a dashed revision marker, `REVISE ONCE`; `benchmarked`: both stay lit, `BENCHMARKED · research evidence, not promotion` | Data class, decision, limitations, and unsupported claims in the frame; frame zero already prints the outcome word |
 | `nebula` | scene | contribution days, repositories, languages, releases; seed | twinkle on decorative stars only | Implemented #157, static-only, survey pack. Positions come from the canonical model hash. One decorative twinkle group (M10, opacity floor 0.35). A full year is drawn whole; an over-budget field fails closed |
 | `spectrogram` | scene | per-project weekly commit series (new fetch, Q-7) plus daily totals | thin scan line | Bands per project, interference where projects overlap in a week; **parked** until Q-7 — the current snapshot has daily totals and category aggregates only, so no cross-project band can be observed today |
-| `system-weather` | scene | derived from snapshot trends (and `lens` if present) | atmosphere drift | Trends seed a metaphor only; every line is stamped `hypothesis`, never presented as a signature or measurement |
+| `system-weather` | scene | derived from snapshot trends (and `lens` if present) | atmosphere drift | Implemented #159, static-only, survey pack (`none \| subtle \| ambient`). Trends seed at most four invented-threshold metaphor lines (`steady/quiet/shifting rhythm`, `steady/quiet shipping`, `high/even concentration`, `broad/narrow front`); each line carries a `HYPOTHESIS` stamp with dashed trim and dashed dot beside its exact threshold, and is never a signature or measurement. Output never contains productivity, performance, impact, or efficiency claims. Absent, stale (`STALE PROJECTION` strip with age) or expired (`LENS PROJECTION REFUSED` block) lens input falls back to snapshot-only trends. Ambient drifts two decorative text-free bands (M15); subtle staggers reading cards; an unavailable contribution basis renders a still `FORECAST UNAVAILABLE` composition |
 | `pipeline-telemetry` | map | named-workflow CI plus its latest run's jobs (new fetch, Q-8) | packets through the observed job sequence; a failed job gets M7 | **Parked** until Q-8 — the snapshot records one overall workflow state, so stages cannot be drawn from it; the fallback composition is the single observed state, never invented stages |
 | `branch-river` | scene | needs branch/merge evidence CommitAtlas does not fetch today | flow particles | Blocked on a data decision (§14 Q-5) |
 | `contribution-city` | scene | projects, contribution days, releases, CI | windows light on active days; a beacon per release | Implemented #162, static-only, survey pack (`none \| subtle \| ambient \| cinematic`). Projects become districts, repositories their seeded buildings, each contribution day one lit-or-dark facade window (binary, never a count), a published release a halo ring, and CI a beacon shape plus printed state word. Subtle staggers buildings; ambient twinkles lit window bays (M12) and pulses only pending beacons; failing beacons use M7; cinematic adds M11 parallax on far/near depth layers. Over-budget fields fail closed; unavailable input renders an explicit empty plot |
