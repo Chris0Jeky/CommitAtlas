@@ -98,6 +98,15 @@ export function studioSourceLabel(source: string): string {
   return "Source unavailable";
 }
 
+/** Describe the loaded card receipt without implying that counters prove browser playback. */
+export function studioCardMotionSummary(counters: { readonly animatedElements: number; readonly loopingGroups: number } | null | undefined): string | null {
+  if (!counters) return null;
+  if (counters.animatedElements === 0) return "No animation nodes or styles are in this render.";
+  if (counters.loopingGroups === 0) return "One-shot entrance motion only; no looping groups are present.";
+  const groups = `${counters.loopingGroups} bounded looping ${counters.loopingGroups === 1 ? "group" : "groups"}`;
+  return `Decorative ambient texture with ${groups} inside the README motion interval.`;
+}
+
 export interface StarterCiPresentation {
   label: "Not configured" | "Preview required";
   tone: "unknown";

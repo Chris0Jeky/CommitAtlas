@@ -11,6 +11,7 @@ import {
   safeProjectActionUrl,
   starterCiPresentation,
   studioCiTone,
+  studioCardMotionSummary,
   studioDashboardProjectHeading,
   studioProjectCiReading,
   studioSourceLabel,
@@ -252,4 +253,12 @@ test("Studio exposes exactly the three hosted motion profiles", () => {
     assert.ok(source.includes(`setMotion("${profile}")`), `missing ${profile} selector`);
   }
   assert.ok(!source.includes('setMotion("cinematic")'));
+});
+
+test("Studio card counter copy acknowledges bounded ambient loops instead of denying them", () => {
+  assert.equal(studioCardMotionSummary(null), null);
+  assert.equal(studioCardMotionSummary({ animatedElements: 0, loopingGroups: 0 }), "No animation nodes or styles are in this render.");
+  assert.equal(studioCardMotionSummary({ animatedElements: 1, loopingGroups: 0 }), "One-shot entrance motion only; no looping groups are present.");
+  assert.equal(studioCardMotionSummary({ animatedElements: 1, loopingGroups: 1 }), "Decorative ambient texture with 1 bounded looping group inside the README motion interval.");
+  assert.equal(studioCardMotionSummary({ animatedElements: 3, loopingGroups: 2 }), "Decorative ambient texture with 2 bounded looping groups inside the README motion interval.");
 });
