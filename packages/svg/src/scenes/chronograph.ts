@@ -228,6 +228,21 @@ function arc(cx: number, cy: number, radius: number, coverage: number, ink: stri
   return `<path d="M${num(x1)} ${num(y1)} A ${num(radius)} ${num(radius)} 0 ${sweep > 180 ? 1 : 0} 1 ${num(x2)} ${num(y2)}" fill="none" stroke="${ink}" stroke-width="3"/>`;
 }
 
+/** Decorative 60-minute track and top index around the three coverage rings. */
+function dialBezel(theme: (typeof themes)[keyof typeof themes], cx: number, cy: number, radius: number): string {
+  const outer = radius + 6;
+  const indexY = cy - outer - 2;
+  let shapes = `<circle cx="${num(cx)}" cy="${num(cy)}" r="${num(outer)}" fill="none" stroke="${theme.border}" stroke-width="1"/>`;
+  for (let index = 0; index < 60; index += 1) {
+    const major = index % 5 === 0;
+    const [x1, y1] = polar(cx, cy, outer - (major ? 6 : 3), index * 6);
+    const [x2, y2] = polar(cx, cy, outer, index * 6);
+    shapes += `<line x1="${num(x1)}" y1="${num(y1)}" x2="${num(x2)}" y2="${num(y2)}" stroke="${major ? theme.muted : theme.border}" stroke-width="${major ? 1.25 : 1}"/>`;
+  }
+  shapes += `<path d="M${num(cx)} ${num(indexY - 4)}L${num(cx + 3.5)} ${num(indexY + 2)}L${num(cx - 3.5)} ${num(indexY + 2)}Z" fill="${theme.chrome}"/>`;
+  return `<g aria-hidden="true">${shapes}</g>`;
+}
+
 interface MarkerPoint { readonly x: number; readonly y: number }
 interface LegendBox { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 
@@ -326,6 +341,7 @@ function renderChronograph(model: ChronographModel, context: RenderContext, text
   output += plateText(24, 120, `Window ${model.windowFrom} to ${model.windowTo}`, theme.muted, 10);
   if (model.stale) output += plateText(width - 24, 104, 'STALE SNAPSHOT', theme.muted, 10, 'end');
   output += `<g transform="translate(${originX} ${originY})">`;
+  output += dialBezel(theme, cx, cy, radius);
   output += orbit(context, { width: plotWidth, height: plotHeight, rings: RING_FRACTIONS, bodies: [] });
   const coverages = [
     fraction(model.activeDays, model.observedDays),
@@ -358,6 +374,7 @@ function renderChronograph(model: ChronographModel, context: RenderContext, text
   });
   const needleLength = radius * 0.36;
   output += `<g id="${sceneElementId(context, 'needle')}" transform="rotate(${num(model.needle)} ${num(cx)} ${num(cy)})"><line x1="${num(cx)}" y1="${num(cy)}" x2="${num(cx + needleLength)}" y2="${num(cy)}" stroke="${model.current === 0 ? theme.muted : theme.text}" stroke-width="2"/></g>`;
+  output += `<circle cx="${num(cx)}" cy="${num(cy)}" r="3" fill="${theme.background}" stroke="${model.current === 0 ? theme.muted : theme.chrome}" stroke-width="1.5"/>`;
   output += `</g>`;
   const legendChars = Math.max(4, Math.floor((legendRight - originX - 2) / (LEGEND_SIZE * LEGEND_CHAR)));
   model.releases.forEach((mark, index) => {

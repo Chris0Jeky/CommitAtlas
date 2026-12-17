@@ -4,7 +4,8 @@ The chronograph consumes a complete, unique UTC contribution calendar and the su
 streak model. It never fills missing dates with zeros or substitutes contribution counts
 for an unavailable streak. Supported calendars include the existing 730-day explicit and
 731-day automatic bounds. The final declared date cannot be later than the contribution
-observation date.
+observation date. A decorative `aria-hidden` 60-minute bezel track, top index triangle and
+centre hub frame the rings; they carry no readings and stay static in every motion profile.
 
 ## Provenance and stale output
 
