@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ChassisFooter, ConsoleHeader, GALLERY_LINKS } from "../chassis/console";
 import { buildGallery, type GalleryTile } from "@/lib/gallery";
-import { landingSnapshot } from "@/lib/landing";
+import { landingSnapshotSync } from "@/lib/landing";
 import { PAGE_ROBOTS, SITE_NAME } from "@/lib/site";
 
 const description = "Every registered CommitAtlas output, grouped by family, from the synthetic demo snapshot.";
@@ -33,8 +33,8 @@ function displayOrder(tiles: readonly GalleryTile[]): readonly GalleryTile[] {
   return [...tiles].sort((left, right) => Number(right.id === "atlas") - Number(left.id === "atlas"));
 }
 
-export default async function GalleryPage() {
-  const gallery = buildGallery(await landingSnapshot());
+export default function GalleryPage() {
+  const gallery = buildGallery(landingSnapshotSync());
   return (
     <>
       <a className="skip-link" href="#gallery">Skip to content</a>

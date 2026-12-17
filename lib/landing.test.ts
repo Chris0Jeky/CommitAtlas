@@ -11,6 +11,7 @@ import {
   landingCardUrl,
   landingCompactAtlasUrl,
   landingSnapshot,
+  landingSnapshotSync,
   landingThemedAtlasUrl,
   specimenCards,
 } from "./landing";
@@ -32,6 +33,12 @@ try {
 } finally {
   globalThis.fetch = originalFetch;
 }
+
+test("synchronous page snapshot matches the asynchronous demo snapshot", async () => {
+  const sync = landingSnapshotSync();
+  assert.deepEqual(sync, await landingSnapshot());
+  assert.equal(JSON.stringify(sync), JSON.stringify(snapshot));
+});
 
 test("landing constants pin the demo configuration the URLs are built from", () => {
   assert.equal(LANDING_OWNER, "octocat");

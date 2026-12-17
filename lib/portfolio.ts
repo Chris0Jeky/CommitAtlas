@@ -25,20 +25,31 @@ export interface PortfolioRequest {
   workflows?: ReadonlyMap<string, ProjectWorkflow>;
 }
 
-export async function fetchPortfolioSnapshot(request: PortfolioRequest): Promise<PortfolioSnapshot> {
+/**
+ * Build the credential-free synthetic snapshot synchronously so page shells can
+ * finish in one render pass instead of waiting on a resolved promise boundary.
+ */
+export function buildDemoPortfolioSnapshot(
+  request: Omit<PortfolioRequest, "demo" | "token">,
+): PortfolioSnapshot {
   const repositories = request.repositories ?? [];
   const lifecycles = request.lifecycles ?? new Map<string, ProjectLifecycle>();
   const workflows = request.workflows ?? new Map<string, ProjectWorkflow>();
-  if (request.demo) {
-    const today = new Date().toISOString().slice(0, 10);
-    const now = new Date(`${today}T00:00:00.000Z`);
-    return assemblePortfolioSnapshot(
-      demoProfile(request.user, now),
-      demoContributions(request.user, request.days, now),
-      repositories.length > 0 ? demoProjects(request.user, repositories, lifecycles, workflows, now) : null,
-      { currentDay: "open" },
-    );
-  }
+  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date(`${today}T00:00:00.000Z`);
+  return assemblePortfolioSnapshot(
+    demoProfile(request.user, now),
+    demoContributions(request.user, request.days, now),
+    repositories.length > 0 ? demoProjects(request.user, repositories, lifecycles, workflows, now) : null,
+    { currentDay: "open" },
+  );
+}
+
+export async function fetchPortfolioSnapshot(request: PortfolioRequest): Promise<PortfolioSnapshot> {
+  if (request.demo) return buildDemoPortfolioSnapshot(request);
+  const repositories = request.repositories ?? [];
+  const lifecycles = request.lifecycles ?? new Map<string, ProjectLifecycle>();
+  const workflows = request.workflows ?? new Map<string, ProjectWorkflow>();
 
   const client = new GitHubClient({ token: request.token });
   const [profile, contributions, projects] = await Promise.all([

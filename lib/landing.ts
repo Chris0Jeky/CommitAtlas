@@ -1,4 +1,4 @@
-import { fetchPortfolioSnapshot } from "./portfolio";
+import { buildDemoPortfolioSnapshot } from "./portfolio";
 import type { PortfolioSnapshot, ProjectLifecycle } from "./github/types";
 import { buildStudioRouteUrl, type StudioCardKind, type StudioRouteOptions } from "@/app/studio/studio-urls";
 import { themes, type ThemeName } from "@/packages/svg/src/index";
@@ -56,15 +56,20 @@ export function landingThemedAtlasUrl(theme: ThemeName): string {
   return buildStudioRouteUrl("atlas", { ...LANDING_OPTIONS, theme });
 }
 
-/** Resolve the deterministic synthetic snapshot the whole landing page is built from. */
-export function landingSnapshot(): Promise<PortfolioSnapshot> {
-  return fetchPortfolioSnapshot({
+/** Resolve the deterministic synthetic snapshot synchronously for page renders. */
+export function landingSnapshotSync(): PortfolioSnapshot {
+  return buildDemoPortfolioSnapshot({
     user: LANDING_OWNER,
     days: LANDING_DAYS,
-    demo: true,
     repositories: LANDING_PROJECTS.map((project) => project.repo),
     lifecycles: new Map(LANDING_PROJECTS.map((project) => [project.repo.toLowerCase(), project.lifecycle])),
+    workflows: undefined,
   });
+}
+
+/** Resolve the deterministic synthetic snapshot the whole landing page is built from. */
+export function landingSnapshot(): Promise<PortfolioSnapshot> {
+  return Promise.resolve(landingSnapshotSync());
 }
 
 /**

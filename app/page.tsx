@@ -12,7 +12,7 @@ import { WorkflowMap } from "./chassis/workflow-map";
 import { buildEvidence } from "@/lib/evidence";
 import { summariseCiStates } from "@/lib/health";
 import { compactCount, signedPercent } from "@/lib/instruments";
-import { LANDING_DAYS, landingSnapshot } from "@/lib/landing";
+import { LANDING_DAYS, landingSnapshotSync } from "@/lib/landing";
 import { PAGE_ROBOTS, SOURCE_REPOSITORY } from "@/lib/site";
 
 // Only the indexing directive. Title, description, canonical, and the social cards all come from
@@ -31,8 +31,8 @@ export const dynamic = "force-dynamic";
  * value on this page is typed in, and none of it costs a GitHub request, so the front page cannot
  * be taken down by a rate limit and cannot drift away from what the routes actually render.
  */
-export default async function Home() {
-  const snapshot = await landingSnapshot();
+export default function Home() {
+  const snapshot = landingSnapshotSync();
   const { metrics, profile } = snapshot;
   const evidence = buildEvidence(snapshot);
   const states = (snapshot.projects?.projects ?? []).map((project) => project.ci.state);
