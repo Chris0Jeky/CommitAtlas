@@ -45,7 +45,7 @@ jobs:
       - name: Set up pinned Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22.13.0
+          node-version: 22.19.0
 
       - name: Exercise local provenance and capture guards
         run: node --test tests/profile-adoption-browser.test.mjs
