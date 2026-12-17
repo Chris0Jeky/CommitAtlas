@@ -141,8 +141,12 @@ export function validateAdoptionSource(name, source, media, snapshot) {
     } else {
       assert.equal(source.title, "Activity terrain", "Terrain title must identify the expected renderer");
       requireReadings(["TERRAIN / 01", "PUBLIC SNAPSHOT", "TOTAL", "PEAK WEEK", "QUIET RUN", "CURRENT STREAK",
-        `UTC ${window.from} TO ${window.to}`, `CAPTURED ${generatedAt}`, "SOURCE GITHUB-PROFILE-HTML / OBSERVED CALENDAR",
-        "ACTIVITY COUNTS ARE NOT A QUALITY OR IMPACT SCORE"]);
+        `UTC ${window.from} TO ${window.to}`, `CAPTURED ${generatedAt}`, "SOURCE GITHUB-PROFILE-HTML / OBSERVED CALENDAR"]);
+      const closedFooter = readings.has("ACTIVITY COUNTS ARE NOT A QUALITY OR IMPACT SCORE");
+      const openFooter = readings.has("STREAK + MEANS AT LEAST / OPEN WINDOW BOUNDARY");
+      assert.ok(closedFooter || openFooter, "terrain is missing its qualifying footer reading");
+      assert.ok(!openFooter || [...readings].some(text => /^\d+\+ DAYS$/.test(text)),
+        "open-streak terrain must print its open streak reading");
       assert.ok(source.description.includes(`UTC window ${window.from} to ${window.to}.`), "Terrain window differs from the pinned snapshot");
       assert.ok(source.description.includes(`Source github-profile-html; captured ${generatedAt}.`), "Terrain source/capture reading differs from the pinned snapshot");
     }

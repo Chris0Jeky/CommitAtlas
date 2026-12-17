@@ -138,6 +138,15 @@ test("Atlas, Coverage and Terrain require their own public readings, dates and i
   ]) assert.throws(() => validateAdoptionSource(name, read(fixture), "ambient", snapshot), /reading|window|snapshot|capture|identity/i);
   assert.throws(() => validateAdoptionSource("coverage", { ...read(fixtures.coverage), hasMotion: false }, "ambient", snapshot), /motion/i);
   assert.doesNotThrow(() => validateAdoptionSource("terrain", { ...read(fixtures.terrain), hasMotion: false }, "ambient", snapshot));
+  const openTerrain = read(fixtures.terrain
+    .replace("ACTIVITY COUNTS ARE NOT A QUALITY OR IMPACT SCORE", "STREAK + MEANS AT LEAST / OPEN WINDOW BOUNDARY")
+    .replace("</svg>", "<text>644+ DAYS</text></svg>"));
+  assert.doesNotThrow(() => validateAdoptionSource("terrain", openTerrain, "ambient", snapshot));
+  const openWithoutReading = read(fixtures.terrain
+    .replace("ACTIVITY COUNTS ARE NOT A QUALITY OR IMPACT SCORE", "STREAK + MEANS AT LEAST / OPEN WINDOW BOUNDARY"));
+  assert.throws(() => validateAdoptionSource("terrain", openWithoutReading, "ambient", snapshot), /open streak/i);
+  const noFooter = read(fixtures.terrain.replace("ACTIVITY COUNTS ARE NOT A QUALITY OR IMPACT SCORE", ""));
+  assert.throws(() => validateAdoptionSource("terrain", noFooter, "ambient", snapshot), /footer/i);
 });
 
 test("geometry accepts the real tall Coverage image but rejects drift or replacement", () => {
