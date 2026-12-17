@@ -43,9 +43,14 @@ full history. Activity totals and the Atlas calendar's local summaries describe 
 calendar, whose date range is labelled separately. Missing or future dates are never added to
 make a stale snapshot appear current.
 
-Set `"motion": "none"` for a static, keyframe-free output or `"motion": "subtle"` for short load
-motion with an SVG `prefers-reduced-motion` override. Rhythm remains a personal consistency score,
-not a GitHub rank, and Breakdown keeps its exact-count versus public-percentage basis visible.
+Set `"motion": "none"` for a static, keyframe-free output, `"subtle"` for short load motion with an SVG
+`prefers-reduced-motion` override, or `"ambient"` for bounded decorative textures. Atlas and Activity
+use compiler-backed density scans; the eight standalone instrument cards add one texture each
+(profile beam, streak ruler/scan marker, breakdown scan head, rhythm dial halo, language-bar glint,
+pending-only project pulses, cadence pointer, and release-row diamond). Stale, unavailable, empty,
+and inactive views stay still, and `motion: "none"` remains the exact still twin. Rhythm remains a
+personal consistency score, not a GitHub rank, and Breakdown keeps its exact-count versus
+public-percentage basis visible.
 
 Set `"responsiveAtlas": true` to render a companion layout from the same fetched snapshot. A wide
 primary Atlas adds `atlas-compact.svg`; a compact primary adds `atlas-wide.svg`. Both variants share

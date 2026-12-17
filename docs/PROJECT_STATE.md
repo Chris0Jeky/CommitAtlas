@@ -362,8 +362,10 @@ boundary.
   scene registry/render APIs, deterministic seed helpers, and provisional backend/budget policy.
   `motion/compiler.ts`, `motion/css.ts`, `motion/smil.ts`, and `scene.ts` implement that surface;
   `tests/motion.test.mjs` and `tests/scene.test.mjs` in the SVG package cover its structural contracts.
-  Existing cards retain compatibility motion. Atlas adoption (#126), the complete compatibility
-  matrix (#113, with #180's WebKit diagnostic), and measured budgets (#114) remain open.
+  Atlas and Activity compile ambient density motion; the eight non-activity standalone instrument
+  cards compile one ambient texture each (#127, merged in #474); Delivery retains compatibility
+  motion. Remaining Atlas adoption (#126), the complete compatibility matrix (#113, with #180's
+  WebKit diagnostic), and measured budgets (#114) remain open.
 - **Seven built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
   `activity-terrain` (#135), `chronograph` (#136), `lifecycle-map` (#137), `identity-beacon` (#134),
   `nebula` (#157), and `signature` (#147). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
