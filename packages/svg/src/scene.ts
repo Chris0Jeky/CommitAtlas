@@ -6,6 +6,7 @@ import { nebulaScene } from "./scenes/nebula.js";
 import { identityBeaconScene } from "./scenes/identity-beacon.js";
 import { signatureScene } from "./scenes/signature.js";
 import { contributionCityScene } from "./scenes/contribution-city.js";
+import { reactorScene } from "./scenes/reactor.js";
 import type { PortfolioSnapshot } from "@commit-atlas/github";
 import { COVERAGE_WARNINGS, coverageScorePercentCandidates, LensProjectionError, parseLensProjection, lensProjectionFreshness, type PublicLensProjection as LensProjectionArtifact, type LensProjectionFreshness } from "@commit-atlas/core/lens";
 import type { ThemeName } from "./index.js";
@@ -196,6 +197,8 @@ function loadBuiltins(): void {
   registry.set(signature.id, signature);
   const city = definitionSnapshot(contributionCityScene) as SceneDefinition<unknown>;
   registry.set(city.id, city);
+  const reactor = definitionSnapshot(reactorScene) as SceneDefinition<unknown>;
+  registry.set(reactor.id, reactor);
   builtinsLoaded = true;
 }
 export function registerScene<Model>(definition: SceneDefinition<Model>): void {

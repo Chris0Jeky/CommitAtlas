@@ -256,7 +256,7 @@ browser/Studio acceptance, and the #113/#180 transport matrix stay open. Scene p
 different motion primitives. Renderer metadata determines whether SVG CSP permits inline
 presentation styles.
 
-The [registry](../packages/svg/src/scene.ts) contains eight built-ins. The
+The [registry](../packages/svg/src/scene.ts) contains nine built-ins. The
 [hosted catalogue](../lib/hosted-scene-catalog.ts) exposes the first four through
 `/api/v1/scenes/<id>.svg`:
 
@@ -269,11 +269,13 @@ The [registry](../packages/svg/src/scene.ts) contains eight built-ins. The
 | `identity-beacon` | Static/Action; validated `identity` required | `none`, `ambient`, `cinematic` |
 | `nebula` | Static/Action | `none`, `ambient` |
 | `contribution-city` | Static/Action | `none`, `subtle`, `ambient`, `cinematic` |
+| `reactor` | Static/Action; all four packs | `none`, `subtle`, `ambient` |
 | `signature` | Static/Action; complete validated C0 `lens` required | `none`, `ambient` |
 
-Every built-in currently supports only `survey`. The
+Reactor supports all four packs; the other built-ins currently support only `survey`. The
 [pack implementation](../packages/svg/src/packs.ts) defines `survey`, `orbital`, `spectral`, and
-`terminal` frame geometry, but broader scene/pack adoption remains open under #111. Unsupported
+`terminal` frame geometry; pack grid marks stay dimmed behind readings. Broader scene/pack
+adoption remains open under #111. Unsupported
 scene/pack or scene/motion combinations are rejected. Static configuration selects registry scenes;
 the [static renderer](../packages/static/src/render.ts) produces `scene-<id>.svg` artifacts for
 inclusion in each theme's manifest, and the Action reports generated paths through its `scenes`

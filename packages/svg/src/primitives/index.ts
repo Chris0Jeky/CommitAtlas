@@ -48,17 +48,19 @@ function packMarks(pack: ScenePack, width: number, height: number, ink: string):
   // Paint decoration behind readings; never overlay the title or a stale/privacy strip.
   const left = 20, right = width - 20, top = 84, bottom = height - 44;
   const contentHeight = bottom - top;
+  // Pack grids sit behind readings, so their ink stays quiet; dense packs need less.
+  const gridOpacity = geometry.marker === "ring" ? "0.14" : geometry.marker === "band" ? "0.07" : "0.045";
   let marks = "";
-  for (let x = left + pitch; x < right; x += pitch) marks += `<path d="M${x} ${top}V${bottom}" fill="none" stroke="${ink}"/>`;
-  for (let y = top + pitch; y < bottom; y += pitch) marks += `<path d="M${left} ${y}H${right}" fill="none" stroke="${ink}"/>`;
+  for (let x = left + pitch; x < right; x += pitch) marks += `<path d="M${x} ${top}V${bottom}" fill="none" stroke="${ink}" opacity="${gridOpacity}"/>`;
+  for (let y = top + pitch; y < bottom; y += pitch) marks += `<path d="M${left} ${y}H${right}" fill="none" stroke="${ink}" opacity="${gridOpacity}"/>`;
   if (geometry.marker === "ring") {
     const radius = Math.min(14, contentHeight / 2);
-    marks += `<circle cx="${left + pitch}" cy="${top + Math.min(pitch, contentHeight / 2)}" r="${radius}" fill="none" stroke="${ink}"/>`;
+    marks += `<circle cx="${left + pitch}" cy="${top + Math.min(pitch, contentHeight / 2)}" r="${radius}" fill="none" stroke="${ink}" opacity="0.5"/>`;
   }
-  if (geometry.marker === "band") marks += `<rect x="${left + pitch}" y="${top + Math.min(pitch * 2, contentHeight - 4)}" width="${pitch * 3}" height="4" fill="none" stroke="${ink}"/>`;
+  if (geometry.marker === "band") marks += `<rect x="${left + pitch}" y="${top + Math.min(pitch * 2, contentHeight - 4)}" width="${pitch * 3}" height="4" fill="none" stroke="${ink}" opacity="0.5"/>`;
   if (geometry.marker === "cell") {
     const size = Math.min(pitch, contentHeight);
-    marks += `<rect x="${left + pitch}" y="${top + Math.min(pitch, contentHeight - size)}" width="${size}" height="${size}" fill="none" stroke="${ink}"/>`;
+    marks += `<rect x="${left + pitch}" y="${top + Math.min(pitch, contentHeight - size)}" width="${size}" height="${size}" fill="none" stroke="${ink}" opacity="0.5"/>`;
   }
   return `<g aria-hidden="true">${marks}</g>`;
 }

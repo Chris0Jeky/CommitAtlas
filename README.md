@@ -36,7 +36,7 @@ The product direction is a deterministic, privacy-aware generative profile graph
 - This checkout provides eight hosted card routes, four hosted scene routes, the Studio, and a synthetic `/gallery`. Source availability here does not establish deployment or profile adoption of the newer scenes.
 - Hosted URLs and the Studio accept `none | subtle | ambient`; the package and static generator also accept `cinematic`, subject to each scene's supported profiles. Atlas and Activity (`#126`, `#452`) use compiler-backed ambient density motion, and the eight non-activity standalone instrument cards (Profile, Streak, Breakdown, Rhythm, Languages, Projects, Cadence, Releases; `#127`, `#474`) compile one bounded ambient texture each. Studio previews request the closed `target=studio` query for indefinite CSS loops, while copied README embeds omit it and stop at 45 seconds. Stale, unavailable, empty, and inactive views stay still; the Delivery evidence card retains compatible load motion, and registered scenes use the motion compiler for their own textures.
 - The source CLI and bundled Node 24 Action support eleven card types: the hosted eight plus static Cadence, Releases, and opt-in Delivery. The ten ordinary types share one public portfolio snapshot; Delivery requires a GitHub token and separate public PR-flow evidence.
-- The current source exports the CSS/SMIL motion compiler, deterministic scene engine, and eight registered scenes, including the first Developer Signature and Contribution city. All eight support the `survey` pack; four pack geometries exist, but built-in scenes do not yet opt into the other three.
+- The current source exports the CSS/SMIL motion compiler, deterministic scene engine, and nine registered scenes, including the first Developer Signature, Contribution city, and Reactor. All nine support the `survey` pack, and Reactor also supports `orbital`, `spectral`, and `terminal`; pack grids render dimmed behind readings.
 - [Developer Signature](docs/SIGNATURE_SCENE.md) renders the complete validated synthetic C0 Lens projection through the static generator. It supports `none | ambient`, prints every exact axis reading and the complete coverage/privacy/freshness context, and stays still when stale. Its Gallery evidence is Derived with a separate Stale state. The rebuilt Action delivers the same paired artifacts. Signature has no hosted endpoint or selectable Studio scene. The [CI receipt](docs/SIGNATURE_EVIDENCE.md) records its merged source, 312 geometry cases, 14 playback/control rows and verified delivery.
 - Dark and light bundles can be rendered from one fetch, with exact artifact validation and SHA-256 manifests.
 - The optional design fascia, rack, and evidence ladder explain the visual system; they are not additional cards or a monitoring service.
@@ -80,6 +80,7 @@ Registered scenes use their canonical model as a deterministic visual seed, but 
 | Identity beacon | Bounded configured identity and project bodies sized by observed open issues/PRs | static-only `scene-identity-beacon.svg` |
 | Nebula | Deterministic aesthetic field seeded by public observations, labelled as a scene | static-only `scene-nebula.svg` |
 | Contribution city | Seeded skyline: project districts, active-day windows, release halos, CI beacons | static-only `scene-contribution-city.svg` |
+| Reactor | Seeded reactor: project channels, converging streams, release flares, CI beacons | static-only `scene-reactor.svg` |
 | Developer Signature | Synthetic Lens DNA and archetype, exact readings, derived coverage, warnings, privacy and age | static-only `scene-signature.svg`; [scene guide](docs/SIGNATURE_SCENE.md) |
 | Cadence | Contribution share by UTC weekday, window-scoped | static-only `cadence.svg` |
 | Releases | Latest published release per curated project, absence stated | static-only `releases.svg` |
@@ -182,7 +183,7 @@ Near-term work is evidence-gated:
 
 1. finish proving which SVG motion backend works through GitHub README `<img>` rendering before differentiating the compatibility motion profiles;
 2. extend adoption of the shipped CSS/SMIL compiler while preserving frame-zero and reduced-motion invariants (#126 and remaining card work under #111);
-3. qualify and extend the eight registered instruments, maps, signatures and scenes without letting aesthetics imply facts (#111);
+3. qualify and extend the nine registered instruments, maps, signatures and scenes without letting aesthetics imply facts (#111);
 4. keep Developer Lens C1 publication blocked on owner decision Q-9; when authorized, accept only product-owned schemas with visible coverage, privacy class, limitations, and freshness or expiry;
 5. accept Lab research findings only through product-owned schemas with pinned provenance, decision vocabulary, limitations, and unsupported claims; do not invent coverage or expiry fields that the finding contract does not define;
 6. keep hosted data public-only, keep usage measurement to the Pulseboard SDK's disclosed categories on the HTML pages only, and never send typed handles, repository names or URLs;
@@ -210,10 +211,11 @@ CommitAtlas does not invent a global developer rank, language proficiency, CI re
 Static config v1 accepts `scenes: []`, `scenePack: "survey"`, and optional
 bounded `identity` text. Defaults preserve existing card artifacts. The registered
 scenes are `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`,
-`identity-beacon`, `nebula`, `contribution-city`, and `signature`. All currently require `scenePack: "survey"`.
+`identity-beacon`, `nebula`, `contribution-city`, `reactor`, and `signature`. All currently require `scenePack: "survey"`.
 The first four accept `none | subtle | ambient`; Identity Beacon accepts
 `none | ambient | cinematic` and requires `identity`; Nebula and Signature accept `none | ambient`;
-Contribution city accepts all four profiles.
+Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient` and also
+renders under `orbital`, `spectral`, and `terminal` packs.
 Signature requires a complete validated C0 projection through a tracked `lens.path`; missing or
 expired input yields an explicit unavailable composition. C1 input remains rejected under Q-9 No.
 Beacon focus entries match configured project labels exactly; an ambiguous selected label is
