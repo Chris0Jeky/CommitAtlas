@@ -13,7 +13,7 @@ For substantial API or visual-contract changes, open a feature request first so 
 
 ## Local development
 
-CommitAtlas requires Node.js 22.13 or newer and uses the checked-in npm lockfile.
+CommitAtlas requires Node.js 22.19 or newer and uses the checked-in npm lockfile.
 
 ```bash
 npm ci
