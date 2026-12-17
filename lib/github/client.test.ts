@@ -336,35 +336,39 @@ test("reads the credential-free public profile calendar and labelled activity pe
   assert.equal(contributions.freshness.source, "github-profile-html");
 });
 
-test("recovers one public calendar 503 without changing its year or sending credentials", async () => {
-  const calls: { url: string; authorization: string | null }[] = [];
-  let cancelled = false;
-  const fetchImpl: typeof fetch = async (input, init) => {
-    calls.push({ url: input.toString(), authorization: new Headers(init?.headers).get("authorization") });
-    if (calls.length === 1) return new Response(new ReadableStream({
-      cancel() { cancelled = true; },
-    }), { status: 503, headers: { "retry-after": "0" } });
-    assert.equal(cancelled, true);
-    return html(publicContributionHtml(2026, { "2026-08-19": 7 }, {
-      Commits: 70, "Pull requests": 15, Issues: 10, "Code review": 5,
-    }));
-  };
-  const snapshot = await new GitHubClient({ token: "must-not-leave-process", fetchImpl, now: () => NOW })
-    .fetchPublicProfileContributions("octocat", 1);
-  assert.equal(snapshot.totalContributions, 7);
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0]?.url, calls[1]?.url);
-  assert.ok(calls.every(({ authorization }) => authorization === null));
+test("recovers one public calendar 502 or 503 without changing its year or sending credentials", async () => {
+  for (const status of [502, 503]) {
+    const calls: { url: string; authorization: string | null }[] = [];
+    let cancelled = false;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      calls.push({ url: input.toString(), authorization: new Headers(init?.headers).get("authorization") });
+      if (calls.length === 1) return new Response(new ReadableStream({
+        cancel() { cancelled = true; },
+      }), { status, headers: { "retry-after": "0" } });
+      assert.equal(cancelled, true, `status=${status}`);
+      return html(publicContributionHtml(2026, { "2026-08-19": 7 }, {
+        Commits: 70, "Pull requests": 15, Issues: 10, "Code review": 5,
+      }));
+    };
+    const snapshot = await new GitHubClient({ token: "must-not-leave-process", fetchImpl, now: () => NOW })
+      .fetchPublicProfileContributions("octocat", 1);
+    assert.equal(snapshot.totalContributions, 7, `status=${status}`);
+    assert.equal(calls.length, 2, `status=${status}`);
+    assert.equal(calls[0]?.url, calls[1]?.url, `status=${status}`);
+    assert.ok(calls.every(({ authorization }) => authorization === null), `status=${status}`);
+  }
 });
 
-test("bounds public calendar 503 recovery to one retry", async () => {
-  let attempts = 0;
-  await assert.rejects(new GitHubClient({ now: () => NOW, fetchImpl: async () => {
-    attempts += 1;
-    return new Response("unavailable", { status: 503, headers: { "retry-after": "0" } });
-  } }).fetchPublicProfileContributions("octocat", 1),
-  (error: unknown) => error instanceof GitHubApiError && error.code === "github_unavailable");
-  assert.equal(attempts, 2);
+test("bounds public calendar 502 or 503 recovery to one retry", async () => {
+  for (const status of [502, 503]) {
+    let attempts = 0;
+    await assert.rejects(new GitHubClient({ now: () => NOW, fetchImpl: async () => {
+      attempts += 1;
+      return new Response("unavailable", { status, headers: { "retry-after": "0" } });
+    } }).fetchPublicProfileContributions("octocat", 1),
+    (error: unknown) => error instanceof GitHubApiError && error.code === "github_unavailable");
+    assert.equal(attempts, 2, `status=${status}`);
+  }
 });
 
 test("identifies the public calendar upstream status without exposing its error body", async () => {
@@ -383,22 +387,24 @@ test("identifies the public calendar upstream status without exposing its error 
 });
 
 test("honors public calendar Retry-After seconds and HTTP dates before retrying", async () => {
-  for (const retryAfterHeader of [() => "1", () => new Date(Math.ceil(Date.now() / 1_000) * 1_000 + 1_000).toUTCString()]) {
-    const retryAfter = retryAfterHeader();
-    let attempts = 0;
-    const startedAt = Date.now();
-    await new GitHubClient({ now: () => NOW, fetchImpl: async () => {
-      attempts += 1;
-      if (attempts === 1) return new Response("unavailable", { status: 503, headers: { "retry-after": retryAfter } });
-      assert.ok(Date.now() - startedAt >= 950, retryAfter);
-      return html(publicContributionHtml(2026, {}, { Commits: 100, "Pull requests": 0, Issues: 0, "Code review": 0 }));
-    } }).fetchPublicProfileContributions("octocat", 1);
-    assert.equal(attempts, 2);
+  for (const status of [502, 503]) {
+    for (const retryAfterHeader of [() => "1", () => new Date(Math.ceil(Date.now() / 1_000) * 1_000 + 1_000).toUTCString()]) {
+      const retryAfter = retryAfterHeader();
+      let attempts = 0;
+      const startedAt = Date.now();
+      await new GitHubClient({ now: () => NOW, fetchImpl: async () => {
+        attempts += 1;
+        if (attempts === 1) return new Response("unavailable", { status, headers: { "retry-after": retryAfter } });
+        assert.ok(Date.now() - startedAt >= 950, `status=${status} retryAfter=${retryAfter}`);
+        return html(publicContributionHtml(2026, {}, { Commits: 100, "Pull requests": 0, Issues: 0, "Code review": 0 }));
+      } }).fetchPublicProfileContributions("octocat", 1);
+      assert.equal(attempts, 2, `status=${status} retryAfter=${retryAfter}`);
+    }
   }
 });
 
 test("does not retry a public calendar refusal or wait past the shared deadline", async () => {
-  for (const status of [401, 403, 404, 429, 503]) {
+  for (const status of [401, 403, 404, 429, 500, 502, 503, 504]) {
     let attempts = 0;
     const startedAt = Date.now();
     await assert.rejects(new GitHubClient({ deadlineMs: 100, now: () => NOW, fetchImpl: async () => {
@@ -406,11 +412,11 @@ test("does not retry a public calendar refusal or wait past the shared deadline"
       return new Response("refused", { status, headers: { "retry-after": "5" } });
     } }).fetchPublicProfileContributions("octocat", 1), (error: unknown) => {
       assert.ok(error instanceof GitHubApiError);
-      if (status === 503) {
-        // Retry-After 5 s cannot fit a 100 ms budget, so the 503 must surface as
-        // unavailable at once instead of sleeping into a github_timeout.
+      if ([500, 502, 503, 504].includes(status)) {
+        // Retry-After 5 s cannot fit a 100 ms budget, so a transient status
+        // must surface as unavailable at once instead of sleeping into a github_timeout.
         assert.equal(error.code, "github_unavailable");
-        assert.ok(Date.now() - startedAt < 1_000, `elapsed=${Date.now() - startedAt}`);
+        assert.ok(Date.now() - startedAt < 1_000, `status=${status} elapsed=${Date.now() - startedAt}`);
       }
       return true;
     });
@@ -418,40 +424,44 @@ test("does not retry a public calendar refusal or wait past the shared deadline"
   }
 });
 
-test("waits the default one second before retrying a public calendar 503 without Retry-After", async () => {
-  let attempts = 0;
-  let firstAttemptAt = 0;
-  let retriedAt = 0;
-  await new GitHubClient({ now: () => NOW, fetchImpl: async () => {
-    attempts += 1;
-    if (attempts === 1) {
-      firstAttemptAt = Date.now();
-      return new Response("unavailable", { status: 503 });
-    }
-    retriedAt = Date.now();
-    return html(publicContributionHtml(2026, {}, { Commits: 100, "Pull requests": 0, Issues: 0, "Code review": 0 }));
-  } }).fetchPublicProfileContributions("octocat", 1);
-  assert.equal(attempts, 2);
-  assert.ok(retriedAt - firstAttemptAt >= 950, `gap=${retriedAt - firstAttemptAt}`);
+test("waits the default one second before retrying a public calendar 502 or 503 without Retry-After", async () => {
+  for (const status of [502, 503]) {
+    let attempts = 0;
+    let firstAttemptAt = 0;
+    let retriedAt = 0;
+    await new GitHubClient({ now: () => NOW, fetchImpl: async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        firstAttemptAt = Date.now();
+        return new Response("unavailable", { status });
+      }
+      retriedAt = Date.now();
+      return html(publicContributionHtml(2026, {}, { Commits: 100, "Pull requests": 0, Issues: 0, "Code review": 0 }));
+    } }).fetchPublicProfileContributions("octocat", 1);
+    assert.equal(attempts, 2, `status=${status}`);
+    assert.ok(retriedAt - firstAttemptAt >= 950, `status=${status} gap=${retriedAt - firstAttemptAt}`);
+  }
 });
 
 test("reports a public calendar retry that outlives the shared deadline as a timeout", async () => {
-  let attempts = 0;
-  await assert.rejects(new GitHubClient({ deadlineMs: 1_300, now: () => NOW, fetchImpl: async (_input, init) => {
-    attempts += 1;
-    if (attempts === 1) return new Response("unavailable", { status: 503, headers: { "retry-after": "1" } });
-    // The 1 s retry fits the budget, but the second GET never answers: it must end
-    // when the request's abort signal fires, as a real fetch would.
-    return new Promise<Response>((_resolve, reject) => {
-      const signal = init?.signal;
-      signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  for (const status of [502, 503]) {
+    let attempts = 0;
+    await assert.rejects(new GitHubClient({ deadlineMs: 1_300, now: () => NOW, fetchImpl: async (_input, init) => {
+      attempts += 1;
+      if (attempts === 1) return new Response("unavailable", { status, headers: { "retry-after": "1" } });
+      // The 1 s retry fits the budget, but the second GET never answers: it must end
+      // when the request's abort signal fires, as a real fetch would.
+      return new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    } }).fetchPublicProfileContributions("octocat", 1), (error: unknown) => {
+      assert.ok(error instanceof GitHubApiError);
+      assert.equal(error.code, "github_timeout", `status=${status}`);
+      return true;
     });
-  } }).fetchPublicProfileContributions("octocat", 1), (error: unknown) => {
-    assert.ok(error instanceof GitHubApiError);
-    assert.equal(error.code, "github_timeout");
-    return true;
-  });
-  assert.equal(attempts, 2);
+    assert.equal(attempts, 2, `status=${status}`);
+  }
 });
 
 test("clamps multi-year profile windows to two trailing years", async () => {
