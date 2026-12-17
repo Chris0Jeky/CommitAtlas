@@ -94,7 +94,8 @@ The display includes its actual end date and annual readings; the header and str
 longer history. Copper, gold and violet tiers use absolute daily thresholds, increasing contrast
 and distinct shapes. Six deterministic original vector glyphs distinguish days above 1,500.
 Atlas compiles three bounded ambient decorative groups and Activity two, using SMIL by default;
-`none`, stale, unavailable and zero-activity outputs remain still. Opt-in `reducedMotion` static
+a two-column calendar steps its scan marker down the single gutter rail. `none`, stale, unavailable
+and zero-activity outputs remain still. Opt-in `reducedMotion` static
 companions share each snapshot and its integrity manifest. The [density guide](./CONTRIBUTION_DENSITY.md)
 records the design and the direct-image browser harness's scope.
 

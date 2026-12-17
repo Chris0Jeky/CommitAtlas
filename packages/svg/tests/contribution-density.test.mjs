@@ -117,6 +117,42 @@ for (const kind of ["atlas", "activity"]) for (const backend of ["smil", "css"])
   assert.throws(() => svg.measureCardMotion(ambient.replace("</svg>", `<use href="#${moving[0].attrs.id}"/></svg>`), kind), /motion/u);
 });
 
+for (const kind of ["atlas", "activity"]) for (const backend of ["smil", "css"]) test(`${kind} ${backend} two-column ambient scan steps down the single gutter`, () => {
+  const render = options => kind === "atlas" ? svg.renderAtlasCard(densityAtlas({ activity: densityDays(10) }), options) : svg.renderActivityCard({ days: densityDays(10), source: "synthetic-demo" }, options);
+  const options = { theme: "ember", motionBackend: backend, instanceNamespace: "narrowScan" };
+  const ambient = render({ ...options, motion: "ambient" });
+  const none = render({ ...options, motion: "none" });
+  assert.equal(stripMotion(ambient), none);
+  const document = parseSceneXml(ambient);
+  const container = document.nodes.find(node => node.attrs["data-density-motion"] === kind);
+  const scan = document.nodes.find(node => /-element-scan$/u.test(node.attrs.id ?? ""));
+  assert.ok(container && scan, "two-column card must keep one bounded scan target");
+  assert.equal(container.attrs["data-motion-columns"], "2");
+  const left = Number(container.attrs["data-motion-left"]);
+  const pitch = Number(container.attrs["data-motion-pitch"]);
+  const top = Number(container.attrs["data-motion-top"]);
+  const height = Number(container.attrs["data-motion-height"]);
+  const markerX = left + pitch - 1;
+  assert.ok(markerX > left + pitch - 2 && markerX < left + pitch, "gutter marker must stay between the two columns");
+  assert.match(scan.raw, new RegExp(`<path d="M${markerX} ${top}v${height}" stroke="#d9ff4a" stroke-width="1" opacity="0.22"/><path d="M${markerX} ${top}v${pitch - 2}" stroke="#d9ff4a" stroke-width="1.5" opacity="0.85"/>`, "u"));
+  if (backend === "smil") {
+    const values = /values="([^"]+)"/u.exec(scan.raw)[1].split(";").map(value => value.split(" ").map(Number));
+    assert.deepEqual(values, Array.from({ length: 7 }, (_, index) => [0, index * pitch]));
+    assert.match(scan.raw, /calcMode="discrete" keyTimes="0;0\.166667;0\.333333;0\.5;0\.666667;0\.833333;1"/u);
+    assert.match(scan.raw, /repeatDur="45s"/u);
+  } else {
+    const style = document.nodes.find(node => node.name === "style").raw;
+    const scanClass = /class="([^"]*target-scan)"/u.exec(scan.raw)[1];
+    const rule = style.split(`.${scanClass}{`)[1]?.split("}")[0];
+    assert.ok(rule, "CSS scan rule must exist");
+    const animation = /animation-name:([^;]+)/u.exec(rule)[1];
+    assert.ok(rule.includes("animation-timing-function:steps(6,end)"));
+    assert.ok(style.includes(`@keyframes ${animation}{from{transform:translate(0px,0px)}to{transform:translate(0px,${pitch * 6}px)}}`));
+    assert.ok(rule.includes("animation-iteration-count:8.035714285714286"));
+  }
+  assert.deepEqual(svg.measureCardMotion(ambient, kind), { bytes: Buffer.byteLength(ambient), animatedElements: kind === "atlas" ? 3 : 2, loopingGroups: kind === "atlas" ? 3 : 2 });
+});
+
 test("stale, unavailable, empty, and unobserved density cards remain entirely still", () => {
   for (const dataState of ["stale", "unavailable"]) for (const motion of ["subtle", "ambient", "cinematic"]) for (const motionBackend of ["smil", "css"]) {
     for (const output of [svg.renderAtlasCard(densityAtlas({ dataState }), { motion, motionBackend }), svg.renderActivityCard({ days: densityDays(), dataState }, { motion, motionBackend })]) assert.doesNotMatch(output, /<style>|<animate/u);

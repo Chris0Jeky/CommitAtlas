@@ -25,7 +25,14 @@ export function densityMotion(geometry: DensityMotionGeometry, active: boolean):
 } {
   const g = geometry;
   const plan = new MotionPlan({ instanceNamespace: g.namespace, sceneId: `${g.kind}-density`, family: "instrument", profile: active ? "ambient" : "none", target: "github-readme", backend: g.backend });
-  if (g.columns > 1) plan.add({ primitive: "scan", target: "scan", decorative: true, params: { x: Math.max(0, g.columns - 2) * g.pitch, steps: Math.max(1, g.columns - 2) } });
+  // A two-column calendar has a single non-data gutter. With nowhere to travel sideways, reuse it
+  // as a vertical rail and step a one-cell marker down the rows, keeping the scan visible without
+  // painting under any cell (the card-side reconciliation of #110).
+  const rows = 7;
+  const narrowScan = g.columns === 2;
+  const markerHeight = Math.max(2, g.pitch - 2);
+  if (narrowScan) plan.add({ primitive: "scan", target: "scan", decorative: true, params: { x: 0, y: (rows - 1) * g.pitch, steps: rows - 1 } });
+  else if (g.columns > 1) plan.add({ primitive: "scan", target: "scan", decorative: true, params: { x: (g.columns - 2) * g.pitch, steps: g.columns - 2 } });
   const cx = g.left + g.width + 9;
   const cy = g.top + g.height / 2;
   plan.add({ primitive: "rotate", target: "ornament", decorative: true, params: { cx, cy } });
@@ -36,7 +43,9 @@ export function densityMotion(geometry: DensityMotionGeometry, active: boolean):
     fragment += `<g id="${binding.id}" class="${binding.className}" aria-hidden="true">${binding.children}`;
     if (binding.target === "scan") {
       const x = g.left + g.pitch - 1;
-      fragment += `<path d="M${x} ${g.top}v${g.height}" stroke="${g.ink}" stroke-width="1" opacity="0.7"/>`;
+      fragment += narrowScan
+        ? `<path d="M${x} ${g.top}v${g.height}" stroke="${g.ink}" stroke-width="1" opacity="0.22"/><path d="M${x} ${g.top}v${markerHeight}" stroke="${g.ink}" stroke-width="1.5" opacity="0.85"/>`
+        : `<path d="M${x} ${g.top}v${g.height}" stroke="${g.ink}" stroke-width="1" opacity="0.7"/>`;
     } else if (binding.target === "ornament") {
       // Broken compass ring with a broad pointer: its rotation remains visible at README size.
       fragment += `<path d="M${cx} ${cy - 6}l3 3h-6zM${cx + 5} ${cy}a5 5 0 0 1-5 5M${cx - 5} ${cy}a5 5 0 0 1 5-5" stroke="${g.ink}" stroke-width="1" fill="none" opacity="0.8"/>`;

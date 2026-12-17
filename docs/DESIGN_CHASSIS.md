@@ -154,7 +154,7 @@ all animation and the result is a complete page, not a degraded one.
 | --- | --- | --- |
 | M1 | Plotter | bright trace and soft bloom draw over a 22% pre-drawn future; a pulsing telemetry head rides `offset-path`; 9s cycle, `cubic-bezier(.4,0,.2,1)` |
 | M2 | Rhythm boot | arc charges in 1.25s, seven ticks wake in sequence, then the needle moves −90° → overshoot 47° → 36° → settle at the reading; transform/opacity/stroke-dash only |
-| M3 | Density scan | columns first brighten in date order (400ms, 14ms stagger), then a one-pixel marker steps through the non-data column gaps for 5.6s without painting under cells or neutral sockets |
+| M3 | Density scan | columns first brighten in date order (400ms, 14ms stagger), then a one-pixel marker steps through the non-data column gaps for 5.6s without painting under cells or neutral sockets; with only two columns, a one-cell marker steps down the single gutter rail instead |
 | M4 | Iris breathe | reticle scales 1 → 1.045, 4.5s ease-in-out, transform-only |
 | M5 | Signal lamp | 2.4s opacity pulse, `pending` only |
 | M6 | Survey beam | 70px gradient sweeps the flagship plate, 7s linear; the card beneath never moves |
@@ -165,8 +165,9 @@ all animation and the result is a complete page, not a degraded one.
 
 The card renderer now shares the four-profile vocabulary `none | subtle | ambient | cinematic`.
 Hosted URLs and the Studio expose `none | subtle | ambient`; static/package callers may also select
-`cinematic`. Atlas and Activity now differentiate `ambient`: a scan follows the calendar gaps,
-a compass ornament turns, and the Atlas adds a seven-second beam on the header separator.
+`cinematic`. Atlas and Activity now differentiate `ambient`: a scan follows the calendar gaps
+(stepping down a vertical gutter rail on a two-column calendar), a compass ornament turns, and the
+Atlas adds a seven-second beam on the header separator.
 The eight standalone instrument cards also compile one bounded ambient texture each: a gradient
 beam (Profile), a 16-tick ruler and stepped scan marker (Streak), a vertical scan head (Breakdown),
 a 24-tick dial halo with breathing dashed ring (Rhythm), a gradient glint on the share bar
