@@ -150,7 +150,7 @@ function renderSignature(model: SignatureModel, context: RenderContext): string 
     { primitive: 'plot', target: 'outline-trace', decorative: true, loopGroup: 'signature-plot', params: { length, durationMs: 9_000 } },
     { primitive: 'rotate', target: 'calibration', decorative: true, loopGroup: 'signature-calibration', params: { cx, cy, durationMs: 20_000 } },
   ];
-  const motion = compileSceneMotion(context, applications, { target: 'github-readme' });
+  const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? 'github-readme' });
   const wrap = (target: string, body: string) => `<g id="${sceneElementId(context, target)}" class="${sceneClassName(context, target)}" aria-hidden="true">${body}${motion.bindings.find(binding => binding.target === target)?.children ?? ''}</g>`;
   let out = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(a.title)}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(a.title)}</title><desc>${escapeXml(a.description)}</desc>${motion.style}`;
   out += frame(context, { title: a.title, ref: 'LENS / 01', family: 'signature', width, height });

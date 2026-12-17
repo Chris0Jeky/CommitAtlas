@@ -1,5 +1,5 @@
 import { MotionPlan } from "./motion/compiler.js";
-import type { MotionBackend } from "./motion/profile.js";
+import type { MotionBackend, MotionTarget } from "./motion/profile.js";
 import type { CompiledMotionPlan } from "./motion/types.js";
 import { motionNumber as n } from "./motion/types.js";
 import type { SceneXmlDocument } from "./scene-svg.js";
@@ -13,6 +13,8 @@ export interface CardMotionGeometry {
   readonly kind: CardMotionKind;
   readonly namespace: string;
   readonly backend: MotionBackend;
+  /** Defaults to the GitHub README target when omitted. */
+  readonly target?: MotionTarget;
   readonly width: number;
   readonly height: number;
   readonly ink: string;
@@ -182,17 +184,20 @@ export function cardMotion(geometry: CardMotionGeometry, active: boolean): {
   readonly plan: MotionPlan;
 } {
   const { pending } = validate(geometry);
+  const target = geometry.target ?? "github-readme";
   const plan = new MotionPlan({
     instanceNamespace: geometry.namespace,
     sceneId: sceneId(geometry.kind),
     family: "instrument",
     profile: active ? "ambient" : "none",
-    target: "github-readme",
+    target,
     backend: geometry.backend,
   });
   addApplications(plan, geometry, pending);
   const compiled = plan.compile();
-  let fragment = `<g data-card-motion="${geometry.kind}" data-motion-namespace="${geometry.namespace}" data-motion-backend="${geometry.backend}" data-motion-width="${geometry.width}" data-motion-height="${geometry.height}" data-motion-ink="${geometry.ink}" data-motion-edge="${geometry.edge}"` +
+  let fragment = `<g data-card-motion="${geometry.kind}" data-motion-namespace="${geometry.namespace}" data-motion-backend="${geometry.backend}"` +
+    (target !== "github-readme" ? ` data-motion-target="${target}"` : "") +
+    ` data-motion-width="${geometry.width}" data-motion-height="${geometry.height}" data-motion-ink="${geometry.ink}" data-motion-edge="${geometry.edge}"` +
     (geometry.kind === "projects" && pending.length > 0 ? ` data-motion-pending="${pending.join(",")}"` : "") + ">";
   fragment += staticShapes(geometry);
   for (const binding of compiled.bindings) {
@@ -230,6 +235,9 @@ export function measureCardAmbientMotion(document: SceneXmlDocument, kind: strin
   if (!namespace || !IDENTITY.test(namespace)) throw new Error("Unsupported card motion namespace");
   const backend = attrs["data-motion-backend"];
   if (backend !== "css" && backend !== "smil") throw new Error("Unsupported card motion backend");
+  const rawTarget = attrs["data-motion-target"];
+  if (rawTarget !== undefined && rawTarget !== "web" && rawTarget !== "studio") throw new Error("Unsupported card motion target");
+  const target = rawTarget ?? "github-readme";
   const width = integerAttribute(attrs["data-motion-width"], "width");
   const height = integerAttribute(attrs["data-motion-height"], "height");
   const ink = colorAttribute(attrs["data-motion-ink"], "ink");
@@ -249,7 +257,7 @@ export function measureCardAmbientMotion(document: SceneXmlDocument, kind: strin
   const prefix = `ca-${namespace.length}-${namespace}-${sid.length}-${sid}-`;
   const hasCompilerStyle = styles.some(node => node.raw.includes(prefix));
   const active = animations.length > 0 || hasCompilerStyle;
-  const rebuilt = cardMotion({ kind: kind as CardMotionKind, namespace, backend, width, height, ink, edge, ...(pending ? { pending } : {}) }, active);
+  const rebuilt = cardMotion({ kind: kind as CardMotionKind, namespace, backend, target, width, height, ink, edge, ...(pending ? { pending } : {}) }, active);
   if (container.raw !== rebuilt.fragment) throw new Error("Unsupported card motion contract or wrapper");
   if (active) {
     if (styles.length !== (rebuilt.compiled.style ? 1 : 0) || styles.some(node => node.raw !== rebuilt.compiled.style)) {

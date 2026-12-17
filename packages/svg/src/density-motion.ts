@@ -1,5 +1,5 @@
 import { MotionPlan } from "./motion/compiler.js";
-import type { MotionBackend } from "./motion/profile.js";
+import type { MotionBackend, MotionTarget } from "./motion/profile.js";
 import type { CompiledMotionPlan } from "./motion/types.js";
 import type { SceneXmlDocument } from "./scene-svg.js";
 
@@ -7,6 +7,8 @@ export interface DensityMotionGeometry {
   readonly kind: "atlas" | "activity";
   readonly namespace: string;
   readonly backend: MotionBackend;
+  /** Defaults to the GitHub README target when omitted. */
+  readonly target?: MotionTarget;
   readonly columns: number;
   readonly pitch: number;
   readonly left: number;
@@ -24,7 +26,8 @@ export function densityMotion(geometry: DensityMotionGeometry, active: boolean):
   readonly plan: MotionPlan;
 } {
   const g = geometry;
-  const plan = new MotionPlan({ instanceNamespace: g.namespace, sceneId: `${g.kind}-density`, family: "instrument", profile: active ? "ambient" : "none", target: "github-readme", backend: g.backend });
+  const target = g.target ?? "github-readme";
+  const plan = new MotionPlan({ instanceNamespace: g.namespace, sceneId: `${g.kind}-density`, family: "instrument", profile: active ? "ambient" : "none", target, backend: g.backend });
   // A two-column calendar has a single non-data gutter. With nowhere to travel sideways, reuse it
   // as a vertical rail and step a one-cell marker down the rows, keeping the scan visible without
   // painting under any cell (the card-side reconciliation of #110).
@@ -38,7 +41,9 @@ export function densityMotion(geometry: DensityMotionGeometry, active: boolean):
   plan.add({ primitive: "rotate", target: "ornament", decorative: true, params: { cx, cy } });
   if (g.kind === "atlas") plan.add({ primitive: "sweep", target: "beam", decorative: true, params: { x: g.frameWidth - 114 } });
   const compiled = plan.compile();
-  let fragment = `<g data-density-motion="${g.kind}" data-motion-namespace="${g.namespace}" data-motion-backend="${g.backend}" data-motion-columns="${g.columns}" data-motion-pitch="${g.pitch}" data-motion-left="${g.left}" data-motion-top="${g.top}" data-motion-height="${g.height}" data-motion-width="${g.width}" data-motion-frame-width="${g.frameWidth}" data-motion-ink="${g.ink}">`;
+  let fragment = `<g data-density-motion="${g.kind}" data-motion-namespace="${g.namespace}" data-motion-backend="${g.backend}"` +
+    (target !== "github-readme" ? ` data-motion-target="${target}"` : "") +
+    ` data-motion-columns="${g.columns}" data-motion-pitch="${g.pitch}" data-motion-left="${g.left}" data-motion-top="${g.top}" data-motion-height="${g.height}" data-motion-width="${g.width}" data-motion-frame-width="${g.frameWidth}" data-motion-ink="${g.ink}">`;
   for (const binding of compiled.bindings) {
     fragment += `<g id="${binding.id}" class="${binding.className}" aria-hidden="true">${binding.children}`;
     if (binding.target === "scan") {
@@ -77,13 +82,16 @@ export function measureDensityMotion(document: SceneXmlDocument, kind: string): 
   };
   const backend = attrs["data-motion-backend"];
   if (backend !== "smil" && backend !== "css") throw new Error("Unsupported card motion backend");
+  const rawTarget = attrs["data-motion-target"];
+  if (rawTarget !== undefined && rawTarget !== "web" && rawTarget !== "studio") throw new Error("Unsupported card motion target");
+  const target = rawTarget ?? "github-readme";
   const ink = attrs["data-motion-ink"]!;
   if (!/^#[0-9a-f]{6}$/u.test(ink)) throw new Error("Unsupported card motion ink");
   const styles = document.nodes.filter(node => node.name === "style");
   const animations = document.nodes.filter(node => /^(?:animate|set)/u.test(node.name));
   const hasCompilerStyle = styles.some(node => node.raw.includes(`ca-${attrs["data-motion-namespace"]?.length}-${attrs["data-motion-namespace"]}-`));
   const active = animations.length > 0 || hasCompilerStyle;
-  const rebuilt = densityMotion({ kind: kind as "atlas" | "activity", namespace: attrs["data-motion-namespace"]!, backend,
+  const rebuilt = densityMotion({ kind: kind as "atlas" | "activity", namespace: attrs["data-motion-namespace"]!, backend, target,
     columns: value("columns"), pitch: value("pitch"), left: value("left"), top: value("top"), height: value("height"), width: value("width"), frameWidth: value("frame-width"), ink }, active);
   if (container.raw !== rebuilt.fragment) throw new Error("Unsupported card motion contract or wrapper");
   if (active && (styles.length !== (rebuilt.compiled.style ? 1 : 0) || styles.some(node => node.raw !== rebuilt.compiled.style))) throw new Error("Unsupported card motion contract or stylesheet");

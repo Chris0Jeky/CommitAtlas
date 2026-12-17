@@ -16,6 +16,12 @@ inserted as inline SVG. A second live request cannot supply a different image be
 same counter strip. Generated Markdown contains the canonical HTTPS route, never a Blob
 URL or replay nonce, and retains the existing dark/light pair.
 
+Studio preview and still-twin URLs append the closed trailing `target=studio` parameter (as do
+Studio card previews), so the browser receives the CSS backend's indefinite loops and
+`prefers-reduced-motion` override. Copied Markdown omits `target`, keeping README embeds on the
+bounded 45-second SMIL target; the receipt binds the requested Studio URL while the emitted
+Markdown URL stays canonical without the parameter.
+
 Configuration, global view, explicit Preview and Replay attempts have distinct keys.
 Each scene also has independent Profile, Replay, Reduced-motion and Frame-zero buttons.
 Changing one image invalidates its receipt before a new fetch; another image's receipt

@@ -25,6 +25,7 @@ export async function GET(request: Request): Promise<Response> {
     const body = renderRhythmCard(toContributionMetricsCards(snapshot, query.days === "auto" ? snapshot.days.length : query.days).rhythm, {
       theme: query.theme,
       motion: query.motion,
+      motionTarget: query.motionTarget,
       title: `${snapshot.login} contribution rhythm`,
       description: `Personal contribution consistency for ${snapshot.login}.`,
     });

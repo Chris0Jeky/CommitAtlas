@@ -5,6 +5,7 @@ import {
   parseActivityDays,
   parseAtlasLayout,
   parseMotion,
+  parseMotionTarget,
   parseStandaloneMotion,
   parseSvgAtlasQuery,
   parseSvgSceneQuery,
@@ -111,6 +112,40 @@ test("accepts ambient and rejects cinematic across every hosted SVG query", () =
     );
   }
 });
+test("accepts the studio target as a trailing canonical key and rejects other targets", () => {
+  const routes: readonly {
+    readonly parse: (parameters: URLSearchParams) => { readonly motionTarget?: "studio"; readonly canonical: string };
+    readonly base: string;
+    readonly canonicalBase?: string;
+  }[] = [
+    { parse: parseSvgProfileQuery, base: "user=octocat&demo=true&theme=aurora&motion=ambient" },
+    { parse: parseSvgStreakQuery, base: "user=octocat&demo=true&theme=aurora&days=365&motion=ambient" },
+    { parse: parseSvgLanguagesQuery, base: "user=octocat&demo=true&theme=aurora&motion=ambient" },
+    { parse: parseSvgActivityQuery, base: "user=octocat&demo=true&theme=aurora&days=365&motion=ambient" },
+    { parse: parseSvgAtlasQuery, base: "user=octocat&demo=true&theme=aurora&days=365&motion=ambient&layout=wide" },
+    { parse: parseSvgProjectsQuery, base: "owner=octocat&repos=atlas&states=atlas:active&demo=true&theme=aurora&motion=ambient",
+      canonicalBase: "owner=octocat&repos=atlas&states=atlas%3Aactive&demo=true&theme=aurora&motion=ambient" },
+    { parse: parseSvgSceneQuery, base: "user=octocat&demo=true&motion=ambient" },
+  ];
+  for (const { parse, base, canonicalBase = base } of routes) {
+    const studio = parse(new URLSearchParams(`${base}&target=studio`));
+    assert.equal(studio.motionTarget, "studio");
+    assert.equal(studio.canonical, `${canonicalBase}&target=studio`);
+    const omitted = parse(new URLSearchParams(base));
+    assert.equal(omitted.motionTarget, undefined);
+    assert.equal(omitted.canonical, canonicalBase);
+    const explicit = parse(new URLSearchParams(`${base}&target=github-readme`));
+    assert.equal(explicit.motionTarget, undefined);
+    assert.equal(explicit.canonical, canonicalBase);
+    for (const bad of ["web", "cinema", "Studio", ""]) {
+      assert.throws(() => parse(new URLSearchParams(`${base}&target=${bad}`)), /target must be github-readme or studio/u);
+    }
+  }
+  assert.equal(parseMotionTarget(null), "github-readme");
+  assert.equal(parseMotionTarget("github-readme"), "github-readme");
+  assert.equal(parseMotionTarget("studio"), "studio");
+});
+
 test("rejects unknown and duplicate SVG keys before query values are read", () => {
   for (const query of [
     "user=octocat&unknown=x",

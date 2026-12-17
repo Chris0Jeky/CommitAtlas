@@ -44,6 +44,30 @@ for (const kind of Object.keys(routes) as StudioCardKind[]) for (const motion of
     });
   });
 }
+test("every Studio preview card keeps renderer-owned receipts under the studio target", async () => {
+  await withWorkerEnv({ GITHUB_TOKEN: "" }, async () => {
+    for (const kind of Object.keys(routes) as StudioCardKind[]) {
+      const url = `https://example.test${buildStudioRouteUrl(kind, {
+        owner: "octocat", theme: "ember", demo: true, motion: "ambient", days: 365,
+        projects: [{ repo: "atlas", lifecycle: "active" }, { repo: "second", lifecycle: "active", workflow: "ci.yml" }],
+        target: "studio",
+      })}`;
+      const response = await routes[kind](new Request(url));
+      assert.equal(response.status, 200, `${kind} studio URL must not redirect`);
+      assert.match(response.headers.get("content-security-policy") ?? "", /style-src 'unsafe-inline'/, kind);
+      const body = await response.text();
+      const metadata = JSON.parse(response.headers.get(header) ?? "null");
+      assert.ok(metadata, `${kind} missing studio receipt`);
+      assert.equal(metadata.bytes, new TextEncoder().encode(body).length, kind);
+      const measured = svg.measureCardMotion(body, kind);
+      assert.equal(measured.animatedElements, metadata.animatedElements, kind);
+      assert.equal(measured.loopingGroups, metadata.loopingGroups, kind);
+      assert.match(body, /animation-iteration-count:[^;]*infinite/u, kind);
+      assert.doesNotMatch(body, /repeatDur=/u, kind);
+    }
+  });
+});
+
 test("counter measurement recognizes exact legacy sheets rather than counting text or duplicate selectors", () => {
   assert.equal(typeof svg.measureCardMotion, "function", "card measurement export is missing");
   const body = svg.renderProfileCard({ login: "demo", name: "animate animation: card-enter é", repositories: 1, followers: 2, following: 3 }, { motion: "ambient" });

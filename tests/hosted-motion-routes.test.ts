@@ -102,6 +102,41 @@ test("every hosted SVG route accepts ambient and rejects cinematic before networ
   });
 });
 
+test("studio target URLs on every hosted card route use indefinite CSS and stay canonical", async () => {
+  await withWorkerEnv({ GITHUB_TOKEN: "" }, async () => {
+    for (const route of routes) {
+      const query = route.name === "projects"
+        ? "owner=octocat&repos=atlas,second&states=atlas%3Aactive,second%3Aactive&workflows=second%3Aci.yml&demo=true&theme=aurora&motion=ambient&target=studio"
+        : `${route.query("ambient")}&target=studio`;
+      const url = `https://example.test/api/v1/${route.name}?${query}`;
+      const response = await route.get(new Request(url));
+      assert.equal(response.status, 200, `${route.name} studio status`);
+      assert.match(response.headers.get("content-security-policy") ?? "", /style-src 'unsafe-inline'/, `${route.name} studio CSP`);
+      const body = await response.text();
+      assert.match(body, /data-motion-target="studio"/u, `${route.name} studio target marker`);
+      assert.match(body, /<style>/u, `${route.name} studio stylesheet`);
+      assert.match(body, /animation-iteration-count:[^;]*infinite/u, `${route.name} studio infinite loop`);
+      assert.match(body, /prefers-reduced-motion:reduce/u, `${route.name} reduced motion`);
+      assert.doesNotMatch(body, /repeatDur=/u, `${route.name} studio bound`);
+      const stillQuery = route.name === "projects"
+        ? "owner=octocat&repos=atlas&states=atlas%3Aactive&demo=true&theme=aurora&motion=none&target=studio"
+        : `${route.query("none")}&target=studio`;
+      const still = await route.get(new Request(`https://example.test/api/v1/${route.name}?${stillQuery}`));
+      assert.equal(still.status, 200, `${route.name} studio still status`);
+      assert.match(still.headers.get("content-security-policy") ?? "", /style-src 'none'/, `${route.name} studio still CSP`);
+      const stillBody = await still.text();
+      assert.match(stillBody, /data-motion-target="studio"/u, `${route.name} studio still target marker`);
+      assert.doesNotMatch(stillBody, /<style|<animate|repeatDur/u, `${route.name} studio still motion`);
+      const stillMetadata = JSON.parse(still.headers.get("x-commitatlas-card-metadata") ?? "null");
+      assert.equal(stillMetadata.animatedElements, 0, `${route.name} studio still animated elements`);
+      assert.equal(stillMetadata.loopingGroups, 0, `${route.name} studio still looping groups`);
+      const tampered = await route.get(new Request(`https://example.test/api/v1/${route.name}?${route.query("ambient")}&target=cinema`));
+      assert.equal(tampered.status, 400, `${route.name} invalid target`);
+      assert.equal(tampered.headers.has("x-commitatlas-card-metadata"), false);
+    }
+  });
+});
+
 // Token-backed SVG cards derive publicData from the configured token, so the same
 // route must answer private, no-store. Each route gets its own test; GitHubClient
 // methods are mocked per test (restored automatically by node:test) so no network runs.

@@ -22,6 +22,7 @@ export async function GET(request: Request): Promise<Response> {
     const body = renderProfileCard(toProfileCard(snapshot), {
       theme: query.theme,
       motion: query.motion,
+      motionTarget: query.motionTarget,
       title: `${snapshot.login} profile`,
       description: snapshot.repositoriesTruncated
         ? "Aggregate star totals are unavailable because the repository list is partial."

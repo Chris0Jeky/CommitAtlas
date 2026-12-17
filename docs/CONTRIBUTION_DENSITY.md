@@ -48,11 +48,18 @@ frame-zero equivalence. This is the card counterpart of the web chassis's #110 r
 Text, dates, contribution cells and status readings remain fixed and complete. `subtle` retains
 the short entrance behavior; `none` is still.
 
-Both CSS and SMIL are supported by the renderer's `motionBackend` option. Hosted/profile output
-defaults to SMIL and consequently needs no inline stylesheet permission. Card response metadata
-counts the actual compiled groups, so Studio can display real motion counters. Public README
-animation ends after 45 seconds and returns to the same base image as the `none` rendering.
+Both CSS and SMIL are supported by the renderer's `motionBackend` option and an explicit
+`motionTarget` (`github-readme` by default). Hosted card and scene routes accept a closed trailing
+`target=studio` query; Studio preview and still-twin requests use it, selecting CSS by default and
+keeping `animation-iteration-count: infinite` with a `prefers-reduced-motion` override. Copied
+Studio Markdown omits the parameter, so README embeds keep the default SMIL backend and stop at 45
+seconds. Non-default card targets emit `data-motion-target` so renderer metadata and Studio
+receipts reconstruct the exact compiler plan; default README output stays byte-for-byte unchanged.
 Stale, unavailable, empty and entirely zero-count calendar inputs do not animate.
+
+The fixed-data calendar has no project reticle and its contribution cells carry readings, so
+ambient never breathes or brightens cells. The rotating compass ornament supplies the looping
+decorative accent instead (#126 reconciliation).
 
 The density browser harness measures 64 synthetic layouts across themes, widths and calendar
 shapes, then captures CSS/SMIL image playback, still/stale controls and reduced-motion picture

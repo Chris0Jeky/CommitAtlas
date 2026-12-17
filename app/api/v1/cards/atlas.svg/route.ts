@@ -26,6 +26,7 @@ export async function GET(request: Request): Promise<Response> {
     const body = renderAtlasCard(toAtlasCard(snapshot), {
       theme: query.theme,
       motion: query.motion,
+      motionTarget: query.motionTarget,
       width: query.layout === "compact" ? 480 : 860,
       title: `${query.user} · CommitAtlas developer atlas`,
       description: "Public GitHub contribution rhythm, density, collaboration mix, languages, and configured project health.",

@@ -50,6 +50,8 @@ export interface RenderContext {
   readonly pack: ScenePack;
   readonly motion: MotionProfile;
   readonly backend: MotionBackend;
+  /** Optional timing policy; defaults to the bounded GitHub README target. */
+  readonly motionTarget?: MotionTarget;
   readonly layout: "wide" | "compact";
   readonly instanceNamespace: string;
   readonly seed: string;
@@ -202,10 +204,11 @@ export function registerScene<Model>(definition: SceneDefinition<Model>): void {
 export function getScene(id: string): SceneDefinition<unknown> | undefined { loadBuiltins(); return registry.get(id); }
 export function listScenes(): readonly SceneDefinition<unknown>[] { loadBuiltins(); return Object.freeze([...registry.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); }
 function validateContext(input: RenderContext, definition: SceneDefinition<unknown>): RenderContext {
-  const data = record(input, ["theme", "pack", "motion", "backend", "layout", "instanceNamespace", "seed"], "render context");
+  const data = record(input, ["theme", "pack", "motion", "backend", "motionTarget", "layout", "instanceNamespace", "seed"], "render context");
   if (!["ember", "aurora", "midnight", "paper"].includes(data.theme as string) || !PACKS.includes(data.pack as string) || !PROFILES.includes(data.motion as string) || !["css", "smil"].includes(data.backend as string) || !["wide", "compact"].includes(data.layout as string) || typeof data.seed !== "string") throw new Error("invalid render context enum or seed");
+  if (data.motionTarget !== undefined && !["github-readme", "web", "studio"].includes(data.motionTarget as string)) throw new Error("invalid render context motion target");
   if (!definition.supportedPacks.includes(input.pack) || !definition.supportedMotion.includes(input.motion)) throw new Error("unsupported scene pack or motion");
-  new MotionPlan({ instanceNamespace: input.instanceNamespace, sceneId: definition.id, family: definition.family, profile: input.motion, backend: input.backend, target: "web", budgetClass: definition.budget });
+  new MotionPlan({ instanceNamespace: input.instanceNamespace, sceneId: definition.id, family: definition.family, profile: input.motion, backend: input.backend, target: (data.motionTarget as MotionTarget | undefined) ?? "web", budgetClass: definition.budget });
   return own(input);
 }
 function session(context: RenderContext): RenderSession {

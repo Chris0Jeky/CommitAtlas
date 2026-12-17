@@ -154,7 +154,7 @@ function renderLifecycle(model: LifecycleModel, context: RenderContext, a: { tit
     }
     if (marker.lamp === "pending") applications.push({ primitive: "pulse", target: `lamp${index}`, decorative: true, loopGroup: "lifecycle-pending", params: { state: "pending", minOpacity: 0.45 } });
   });
-  const motion = compileSceneMotion(context, applications, { target: "github-readme" });
+  const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? "github-readme" });
   const wrap = (target: string, body: string) => `<g id="${sceneElementId(context, target)}" class="${sceneClassName(context, target)}">${body}${motion.bindings.find(item => item.target === target)?.children ?? ""}</g>`;
   let out = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(a.title)}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(a.title)}</title><desc>${escapeXml(a.description)}</desc>${motion.style}`;
   out += frame(context, { title: a.title, ref: "LINE / 02", family: "map", width, height, stale: model.state === "stale" });

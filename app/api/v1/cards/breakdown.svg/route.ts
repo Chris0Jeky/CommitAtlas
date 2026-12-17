@@ -27,6 +27,7 @@ export async function GET(request: Request): Promise<Response> {
       {
         theme: query.theme,
         motion: query.motion,
+        motionTarget: query.motionTarget,
         title: `${snapshot.login} contribution breakdown`,
         description: `Public contribution activity mix for ${snapshot.login}.`,
       },

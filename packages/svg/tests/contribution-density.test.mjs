@@ -117,6 +117,27 @@ for (const kind of ["atlas", "activity"]) for (const backend of ["smil", "css"])
   assert.throws(() => svg.measureCardMotion(ambient.replace("</svg>", `<use href="#${moving[0].attrs.id}"/></svg>`), kind), /motion/u);
 });
 
+for (const kind of ["atlas", "activity"]) for (const backend of ["smil", "css"]) for (const width of [480, 860]) test(`${kind} ${backend} ${width}px studio target loops indefinitely and keeps frame zero`, () => {
+  const render = options => kind === "atlas" ? svg.renderAtlasCard(densityAtlas(), options) : svg.renderActivityCard({ days: densityDays(), source: "synthetic-demo" }, options);
+  const options = { width, theme: "ember", motionBackend: backend, instanceNamespace: "studioDensity", motionTarget: "studio" };
+  const ambient = render({ ...options, motion: "ambient" });
+  const none = render({ ...options, motion: "none" });
+  const readme = render({ ...options, motion: "ambient", motionTarget: undefined });
+  assert.equal(stripMotion(ambient), none);
+  assert.match(ambient, /data-motion-target="studio"/u);
+  assert.deepEqual(svg.measureCardMotion(ambient, kind), { bytes: Buffer.byteLength(ambient), animatedElements: kind === "atlas" ? 3 : 2, loopingGroups: kind === "atlas" ? 3 : 2 });
+  if (backend === "smil") {
+    assert.match(ambient, /repeatCount="indefinite"/u);
+    assert.doesNotMatch(ambient, /repeatDur=/u);
+    assert.match(readme, /repeatDur="45s"/u);
+  } else {
+    assert.match(ambient, /animation-iteration-count:[^;]*infinite/u);
+    assert.match(ambient, /prefers-reduced-motion:reduce/u);
+    assert.doesNotMatch(readme, /animation-iteration-count:[^;]*infinite/u);
+  }
+  assert.throws(() => svg.measureCardMotion(ambient.replace('data-motion-target="studio"', 'data-motion-target="cinema"'), kind), /target/u);
+});
+
 for (const kind of ["atlas", "activity"]) for (const backend of ["smil", "css"]) test(`${kind} ${backend} two-column ambient scan steps down the single gutter`, () => {
   const render = options => kind === "atlas" ? svg.renderAtlasCard(densityAtlas({ activity: densityDays(10) }), options) : svg.renderActivityCard({ days: densityDays(10), source: "synthetic-demo" }, options);
   const options = { theme: "ember", motionBackend: backend, instanceNamespace: "narrowScan" };

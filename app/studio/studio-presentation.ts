@@ -103,8 +103,8 @@ export function studioCardMotionSummary(counters: { readonly animatedElements: n
   if (!counters) return null;
   if (counters.animatedElements === 0) return "No animation nodes or styles are in this render.";
   if (counters.loopingGroups === 0) return "One-shot entrance motion only; no looping groups are present.";
-  const groups = `${counters.loopingGroups} bounded looping ${counters.loopingGroups === 1 ? "group" : "groups"}`;
-  return `Decorative ambient texture with ${groups} inside the README motion interval.`;
+  const groups = `${counters.loopingGroups} looping ${counters.loopingGroups === 1 ? "group" : "groups"}`;
+  return `Decorative ambient texture with ${groups}; Studio previews loop indefinitely and README embeds stop at 45 seconds.`;
 }
 
 export interface StarterCiPresentation {

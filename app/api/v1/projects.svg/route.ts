@@ -22,6 +22,7 @@ export async function GET(request: Request): Promise<Response> {
     const body = renderProjectBoard(toProjectBoard(snapshot), {
       theme: query.theme,
       motion: query.motion,
+      motionTarget: query.motionTarget,
       title: `${query.owner} project signals`,
       description: "Project lifecycle and configured CI signals for selected public GitHub repositories.",
     });

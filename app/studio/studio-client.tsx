@@ -290,6 +290,7 @@ export default function StudioClient() {
     days: STUDIO_PREVIEW_DAYS,
     motion: previewConfiguration.motion,
     layout: previewConfiguration.layout,
+    target: "studio",
   })])) as Record<CardKind, string>, [previewConfiguration]);
   const markdown = useMemo(() => {
     return buildStudioMarkdown({
@@ -312,7 +313,8 @@ export default function StudioClient() {
         renderedScenes.get(id), scenePreviewToken(previewConfigurationKey, id, sceneView, sceneReplay),
         buildStudioSceneUrl(id, { owner: previewConfiguration.owner, projects: previewConfiguration.projects,
           theme: previewConfiguration.theme, demo: previewConfiguration.demo, days: STUDIO_PREVIEW_DAYS,
-          motion: previewConfiguration.motion, layout: previewConfiguration.layout, pack: previewConfiguration.pack }), renderedScenes.get(id)?.view ?? sceneView))),
+          motion: previewConfiguration.motion, layout: previewConfiguration.layout, pack: previewConfiguration.pack,
+          target: "studio" }), renderedScenes.get(id)?.view ?? sceneView))),
     });
   }, [baseUrl, hasCurrentContributions, hasCurrentLanguages, previewConfiguration, previewConfigurationKey, previewUrls, renderedCards, renderedScenes, sceneView, sceneReplay, selectedCards, selectedScenes]);
   const markSceneRendered = useCallback((id: string, token: string, receipt: SceneImageReceipt | null) => {
@@ -343,6 +345,7 @@ export default function StudioClient() {
     days: STUDIO_PREVIEW_DAYS,
     layout: previewConfiguration.layout,
     pack: previewConfiguration.pack,
+    target: "studio" as const,
   };
   const previewIsValidated = configurationIsValidated && !refreshUnresolved;
   const markdownReady = previewIsValidated && isCopyableStudioOrigin(baseUrl);

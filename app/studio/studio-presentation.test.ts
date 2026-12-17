@@ -259,6 +259,6 @@ test("Studio card counter copy acknowledges bounded ambient loops instead of den
   assert.equal(studioCardMotionSummary(null), null);
   assert.equal(studioCardMotionSummary({ animatedElements: 0, loopingGroups: 0 }), "No animation nodes or styles are in this render.");
   assert.equal(studioCardMotionSummary({ animatedElements: 1, loopingGroups: 0 }), "One-shot entrance motion only; no looping groups are present.");
-  assert.equal(studioCardMotionSummary({ animatedElements: 1, loopingGroups: 1 }), "Decorative ambient texture with 1 bounded looping group inside the README motion interval.");
-  assert.equal(studioCardMotionSummary({ animatedElements: 3, loopingGroups: 2 }), "Decorative ambient texture with 2 bounded looping groups inside the README motion interval.");
+  assert.equal(studioCardMotionSummary({ animatedElements: 1, loopingGroups: 1 }), "Decorative ambient texture with 1 looping group; Studio previews loop indefinitely and README embeds stop at 45 seconds.");
+  assert.equal(studioCardMotionSummary({ animatedElements: 3, loopingGroups: 2 }), "Decorative ambient texture with 2 looping groups; Studio previews loop indefinitely and README embeds stop at 45 seconds.");
 });
