@@ -239,15 +239,15 @@ otherwise. Partial bytes/percentage mixtures are rejected because their basis is
 
 ## Scene contract and registry
 
-The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains eleven
+The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains twelve
 scenes: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`, `identity-beacon`,
-`nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, and `system-weather`; the `example` composition lives only in tests. Every built-in
+`nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, and `system-weather`; the `example` composition lives only in tests. Every built-in
 supports `survey`, and Reactor also supports `orbital`, `spectral`, and `terminal`. The first four
 accept `none | subtle | ambient`, Identity Beacon accepts `none | ambient | cinematic`, Nebula,
-Signature, and Constellation accept `none | ambient`, Contribution City accepts all four
+Signature, Constellation, and Craft Ring accept `none | ambient`, Contribution City accepts all four
 (`none | subtle | ambient | cinematic`), Reactor accepts `none | subtle | ambient`, and System
 weather accepts `none | subtle | ambient`. The hosted catalogue
-still exposes only the first four; the other seven are static source compositions.
+still exposes only the first four; the other eight are static source compositions.
 `SceneInputs.lensBasis` optionally selects `attention | flow | continuity` for Constellation
 (default `attention`) and rejects any other value at the render boundary.
 
@@ -256,6 +256,13 @@ C0 Lens context, prints exact six-axis readings and the supplied archetype, and 
 coverage, warnings, privacy and freshness. Its neutral score track preserves the producer's derived
 score; two decorative motion groups run only when fresh. Gallery evidence remains derived while
 historical output has a separate stale state. The rebuilt Action delivers the same renderer;
+
+Constellation and Craft ring extend the `signature` family. Constellation prints up to twelve
+numbered lens repositories with a selectable `SceneInputs.lensBasis`; Craft ring prints all nine
+fixed commit-theme roles as a hatched iris with exact shares and `EMPTY` for missing roles. Both
+require the complete validated C0 Lens context, stamp their derived framing, keep coverage,
+warnings, privacy and projection age visible, stay still when stale, and render an explicit
+unavailable composition when the projection is expired or absent. Neither has a hosted endpoint.
 [visual references](../../docs/evidence/appearance-2026-10-26/README.md) retain the measured browser scope. See [the Signature guide](../../docs/SIGNATURE_SCENE.md) and
 [the evidence coverage guide](../../docs/EVIDENCE_COVERAGE_SCENE.md) for their opt-in contracts.
 
