@@ -37,6 +37,6 @@ Make a private folder outside every repository, with a `levels.json`. `example.p
 | All of it, then upload | `python showcase/update.py FOLDER --send` |
 
 Run the last one once a day. Without `--send` it stops before the upload. Any problem stops the run, the live
-page stays as it was, and `FOLDER/status.json` says why. Each day adds roughly a megabyte to the profile repository.
+page stays as it was, and `FOLDER/status.json` says why. Each day uploads about 4 MB (measured), so a year of daily updates can reach 1.4 GB; refresh less often if that matters.
 
 The fonts are under the SIL Open Font License; the licences are next to them.
