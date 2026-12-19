@@ -1,0 +1,295 @@
+"""Proves the leak check fails when it should. Made-up projects only."""
+import datetime as dt, json, os, re, subprocess, sys, tempfile, unittest
+from unittest import mock
+import check_leaks as C, example, publish, snapshot, update
+HERE = os.path.dirname(os.path.abspath(__file__))
+TODAY = dt.date(2026, 3, 1)
+
+
+def repo(i, private, **k):
+    return {"id": f"R_{i}", "name": f"proj-{i}", "isPrivate": private, "isFork": False, "isArchived": False, "createdAt": "2025-06-01T00:00:00Z", "pushedAt": "2026-02-01T00:00:00Z", "description": f"About thing {i}",
+            "parent": None, "issues": {"totalCount": 3}, "closed": {"totalCount": 2}, "stargazerCount": 0, "releases": {"totalCount": 1, "nodes": [{"publishedAt": "2026-01-05T00:00:00Z", "isDraft": False, "tagName": f"v{i}-codename"}]},
+            "languages": {"edges": [{"size": 5, "node": {"name": "Python"}}]}, **k}
+
+
+class Leaks(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.raw = self.t.name; os.mkdir(os.path.join(self.raw, "repos"))
+        self.repos = [repo(0, False)] + [repo(i, True) for i in range(1, 8)] + [repo(8, True, parent={"owner": {"login": "other-org"}})]
+        self.save()
+        self.levels = {"default": "counted", "excluded_owners": ["other-org"], "projects": {"R_1": {"level": "named", "name": "Shown", "line": "Approved line."}, "R_2": {"level": "card", "name": "Full", "line": "Also approved."}, "R_3": {"level": "hidden"}}}
+
+    def save(self, at="2026-03-01T06:00:00Z", commits=4):
+        def put(v, *p):
+            with open(os.path.join(self.raw, *p), "w", encoding="utf-8") as f: json.dump(v, f)
+        put({"version": 2, "collectedAt": at, "version": 2, "repos": self.repos, "login": "someone"}, "repos.json")
+        for x in self.repos: put({"commits": [["2026-02-10T09:00:00Z", 0]] * commits, "merged": [["2026-02-10T08:00:00Z", "2026-02-10T09:00:00Z"]]}, "repos", x["id"] + ".json")
+
+    def drawn(self, text, name="x.svg"):
+        d = tempfile.mkdtemp(dir=self.raw); os.makedirs(os.path.join(d, "sub"))
+        with open(os.path.join(d, "sub", name), "w", encoding="utf-8") as f: f.write(text)
+        return d
+
+    def tearDown(self): self.t.cleanup()
+    def build(self, **k): return snapshot.build(self.raw, {**self.levels, **k}, TODAY)
+
+    def test_clean_build_passes(self):
+        self.assertEqual(C.swap_test(self.raw, self.levels, TODAY), []); self.assertEqual(C.shape_test(self.build(), {"version": 2, "repos": self.repos, "login": "someone"}, self.levels), [])
+
+    def test_each_level(self):
+        p = self.build(); self.assertEqual([c["name"] for c in p["named"]], ["Shown"]); self.assertEqual({c["name"] for c in p["cards"]}, {"proj-0", "Full"})
+        self.assertEqual(p["unnamed"]["projects"], 4); self.assertEqual(p["totals"]["projects"], 7); self.assertEqual(p["totals"]["commits"], 28)  # hidden and the other owner's add nothing
+
+    def test_one_setting_never_moves_another_project(self):
+        a = self.build(); self.levels["projects"]["R_4"] = {"level": "named", "name": "N4", "line": "L4"}; b = self.build()
+        self.assertEqual(a["cards"], b["cards"]); self.assertEqual([x for x in b["named"] if x["name"] != "N4"], a["named"])
+
+    def test_new_private_project_never_shows_a_name(self):
+        self.repos.append(repo(99, True)); self.save(); self.assertNotIn("proj-99", json.dumps(self.build()))
+
+    def test_named_without_approved_name_stops_everything(self):
+        self.levels["projects"]["R_5"] = {"level": "named"}; self.assertRaises(ValueError, self.build)
+
+    def test_missing_line_never_falls_back_to_github(self):
+        self.levels["projects"]["R_5"] = {"level": "named", "name": "N5"}; self.assertNotIn("About thing 5", json.dumps(self.build()))
+
+    def test_a_default_that_shows_names_stops_everything(self): self.assertRaises(ValueError, self.build, default="named")
+
+    def test_missing_or_old_data_stops_everything(self):
+        os.remove(os.path.join(self.raw, "repos", "R_4.json")); self.assertRaises(FileNotFoundError, self.build)
+        self.save(at="2026-02-27T06:00:00Z"); self.assertRaises(ValueError, self.build)
+
+    def test_rare_language_of_an_unnamed_project_is_other(self):
+        self.repos[4]["languages"] = {"edges": [{"size": 1, "node": {"name": "Zig"}}]}; self.save(); self.assertNotIn("Zig", json.dumps(self.build())); self.assertIn("Other", json.dumps(self.build()))
+        self.repos[1]["languages"] = {"edges": [{"size": 1, "node": {"name": "Nim"}}]}; self.save(); self.assertNotIn("Nim", json.dumps(self.build()))
+
+    def test_group_numbers_are_rounded(self):
+        self.save(commits=1237); g = self.build()["unnamed"]; self.assertEqual((g["commits"], g["weeks"][49]), (4900, 4900))
+
+    def test_small_group_is_not_described(self):
+        self.levels["projects"].update({f"R_{i}": {"level": "hidden"} for i in (4, 5)}); self.assertIsNone(self.build()["unnamed"])
+
+    def test_unknown_level_stops_everything(self):
+        self.levels["projects"]["R_4"] = {"level": "public"}; self.assertRaises(ValueError, self.build)
+
+    def test_swap_catches_a_leaking_builder(self):
+        for leak in (lambda m: m["repos"][4]["name"], lambda m: len(m["repos"][4]["name"]), lambda m: m["repos"][4]["description"], lambda m: m["repos"][2]["releases"]["nodes"][0]["tagName"], lambda m: m["repos"][3]["closed"]["totalCount"]):
+            def bad(raw, levels, today):
+                out = snapshot.build(raw, levels, today); out["x"] = leak(json.load(open(os.path.join(raw, "repos.json")))); return out
+            self.assertTrue(C.swap_test(self.raw, self.levels, TODAY, bad))
+
+    def test_scan_catches_text(self):
+        for text in ("proj-4", "PROJ-4", "About thing 4", "C:/Users/someone/x", "src/main.py", "feat/secret-thing", "a" * 40, "R_4", "ghp_" + "a" * 30):
+            f = os.path.join(self.raw, "x.svg"); open(f, "w").write(f"<svg><desc>{text}</desc></svg>"); self.assertTrue(C.scan([f], {"version": 2, "repos": self.repos, "login": "someone"}, self.levels), text)
+        open(f, "w").write("<svg><desc>Shown. proj-0</desc></svg>"); self.assertEqual(C.scan([f], {"version": 2, "repos": self.repos, "login": "someone"}, self.levels), [])
+
+    def test_scan_catches_withdrawn_text(self):
+        meta = {"version": 2, "repos": self.repos, "login": "someone"}; self.levels["projects"]["R_1"]["level"] = "hidden"
+        for text in ("Shown", "Approved line."): self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn(f"<svg>{text}</svg>")), text)
+        self.levels["projects"]["R_2"]["name"] = "Full two"; self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn("<svg>proj-2</svg>")))
+
+    def test_gate(self):
+        g = lambda folder, pub=None: C.gate(self.raw, self.levels, TODAY, pub or self.build(), folder)
+        self.assertEqual(g(self.drawn("<svg>Shown</svg>")), [])
+        self.assertTrue(g(tempfile.mkdtemp(dir=self.raw)), "no files"); self.assertTrue(g(self.drawn("x", "x.png")), "unknown kind"); self.assertTrue(g(self.drawn("proj-4")), "subfolder")
+        old = self.build(); self.levels["projects"]["R_1"]["level"] = "hidden"; self.assertTrue(g(self.drawn("<svg/>"), old), "reduced before the level changed")
+
+    def test_shape_rejects_unknown_fields_and_text(self):
+        meta = {"version": 2, "repos": self.repos, "login": "someone"}
+        for path, v in ((("days",), [1]), (("totals", "note"), 1), (("totals", "commits"), "proj-4"), (("unnamed", "names"), ["proj-4"]), (("cards", 0, "path"), "x"), (("cards", 0, "language"), "proj-4"), (("streak",), "x"), (("languages",), [["proj-4", 1]])):
+            p = json.loads(json.dumps(self.build())); at = p
+            for k in path[:-1]: at = at[k]
+            at[path[-1]] = v; self.assertTrue(C.shape_test(p, meta, self.levels), path)
+
+    def test_scan_catches_names_in_file_names_and_parts_of_texts(self):
+        self.repos[4]["description"] = "The quick brown fox jumps over the lazy dog"; self.save(); meta = {"version": 2, "repos": self.repos, "login": "someone"}
+        d = self.drawn("<svg/>", "proj-4.svg"); self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), d)); self.assertNotIn("proj-4", str(C.gate(self.raw, self.levels, TODAY, self.build(), d)))
+        for text in ("a brown fox, jumps OVER it", "proj-4-v2", "x_proj-4", "other-org", "v4-codename", "roadmap.xlsx"): self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn(f"<svg>{text}</svg>")), text)
+        self.assertEqual(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn('<svg xmlns="http://www.w3.org/2000/svg">A fox</svg>')), [])
+
+    def test_shape_rejects_a_made_up_release_name(self):
+        p = self.build(); next(c for c in p["cards"] if not c["private"])["latest"] = "proj-4"; self.assertTrue(C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels))
+
+    def test_swap_catches_hidden_release_and_merge_counts(self):
+        def count(raw, what):
+            if what == "releases": return json.load(open(os.path.join(raw, "repos.json")))["repos"][3]["releases"]["totalCount"]
+            return len(json.load(open(os.path.join(raw, "repos", json.load(open(os.path.join(raw, "repos.json")))["repos"][3]["id"] + ".json")))[what])
+        for what in ("releases", "commits", "merged"):
+            def bad(raw, levels, today): out = snapshot.build(raw, levels, today); out["totals"]["releases"] += count(raw, what); return out
+            self.assertTrue(C.swap_test(self.raw, self.levels, TODAY, bad), what)
+
+    def test_drawing_code_cannot_read_the_private_side(self):
+        pub, out = os.path.join(self.raw, "p.json"), os.path.join(self.raw, "out"); os.mkdir(out); secret = os.path.join(self.raw, "repos.json")
+        with open(pub, "w", encoding="utf-8") as f: json.dump(self.build(), f)
+        run = lambda way: subprocess.run([sys.executable, "-c", f"import os, pathlib, subprocess, socket, facts; p = {secret!r}; o = {out!r}; {way}"], cwd=HERE, env=publish.drawing_env(pub, out), capture_output=True, text=True).stderr
+        for way in ("open(p)", "open(pathlib.Path(p))", "open(p.encode())", "os.open(p, 0)", "os.listdir(os.path.dirname(p))", "open(os.path.join(os.path.dirname(facts.__file__), 'README.md'))", "open(facts.__file__, 'a')", "open(facts.PUBLISHED, 'w')", "subprocess.run(['git'])", "socket.create_connection(('127.0.0.1', 9))"): self.assertIn("PermissionError", run(way), way)
+        self.assertEqual(run("open(os.path.join(o, 'x.svg'), 'w').close(); open(facts.PUBLISHED).close()"), "")
+
+    def test_drawing_code_gets_no_keys(self):
+        for k in ("GH_TOKEN", "SSH_PRIVATE_KEY", "AWS_ACCESS_KEY_ID", "GOOGLE_APPLICATION_CREDENTIALS"):
+            with mock.patch.dict(os.environ, {k: "made-up"}): self.assertNotIn(k, publish.drawing_env("a", "b"))
+
+    def test_a_rare_language_of_a_project_without_a_card_is_caught(self):
+        self.repos[4]["languages"]["edges"][0]["node"]["name"] = "Zig"; self.save(); p = self.build(); self.assertNotIn("Zig", json.dumps(p)); check = lambda: C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels)
+        self.assertEqual(check(), []); p["languages"][0] = ("Zig", 4); self.assertTrue(check())
+
+    def test_the_median_of_an_even_number(self):
+        with open(os.path.join(self.raw, "repos", "R_0.json"), "w") as f: json.dump({"commits": [], "merged": [["2026-02-10T08:00:00Z", "2026-02-10T09:00:00Z"]] * 7 + [["2026-02-10T06:00:00Z", "2026-02-10T09:00:00Z"]] * 13}, f)
+        self.assertEqual(self.build()["median_hours_to_merge"], 2.0)
+
+    def test_unapproved_line_is_caught(self):
+        p = self.build(); p["named"][0]["line"] = "Something else"; self.assertTrue(C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels))
+
+
+    def test_links(self):
+        self.levels["projects"]["R_2"]["link"] = "https://example.com/full"; p = self.build(); links = {c["name"]: c["link"] for c in p["cards"] + p["named"]}; meta = {"version": 2, "repos": self.repos, "login": "someone"}
+        self.assertEqual(links, {"proj-0": "https://github.com/someone/proj-0", "Full": "https://example.com/full", "Shown": ""}); self.assertEqual(C.shape_test(p, meta, self.levels), [])
+        for bad in ("https://github.com/someone/proj-4", "javascript:alert(1)", 'https://a"b'):
+            q = json.loads(json.dumps(p)); q["cards"][0]["link"] = bad; self.assertTrue(C.shape_test(q, meta, self.levels), bad)
+        q = json.loads(json.dumps(p)); q["profile"]["intro"] = "proj-4"; self.assertTrue(C.shape_test(q, meta, self.levels))
+
+    def test_words_that_are_only_drawn_are_searched_too(self):
+        for key in ("how", "lead", "intro", "place"):
+            for word in ("proj-4", "About thing 4"):
+                self.levels["profile"] = {key: f"Mostly {word} lately."}; self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn("<svg/>")), (key, word))
+
+    def test_escapes_do_not_hide_a_name(self):
+        self.repos[4]["name"] = "my_app & co"; self.save()
+        for text in (r"my\_app &amp; co", "my_app &amp;amp; co", "my_app & co"): self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn(text, "x.md")), text)
+
+    def test_ordinary_words_do_not_stop_the_page(self):
+        self.repos[2]["name"] = "full"; self.repos[4]["name"] = "showcase"; self.repos[5]["name"] = "projects"; self.save(); self.levels["projects"]["R_5"] = {"common_word": True}
+        self.levels["projects"]["R_2"].update(name="Full Boats", line="Built with Next.js, for boats.", link="https://example.com/docs/intro")
+        text = '<a href="https://example.com/docs/intro"><img src="assets/showcase/a.svg" alt="Full Boats: Built with Next.js, for boats."></a> 4 projects'
+        self.assertEqual(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn(text, "x.md")), []); self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn("main.js", "x.md")))
+
+    def test_mistakes_in_the_levels_file_stop_everything(self):
+        for id_, entry in (("R_4", {"level": ""}), ("R_4", {"levle": "hidden"}), ("R_44", {"level": "hidden"}), ("R_4", {"count_from": "1 Feb 2026"}), ("R_4", {"count_from": "2026-2-1"}), ("R_4", {"count_from": "20260201"})):
+            old = self.levels["projects"]; self.levels["projects"] = {**old, id_: entry}; self.assertRaises(ValueError, self.build); self.levels["projects"] = old
+
+    def test_a_wrong_setting_for_the_page_stops_everything(self):
+        for extra in ({"timezon": "Europe/Rome"}, {"profile": {"intr": "x"}}, {"timezone": "Europe/Rome"}): self.assertRaises(ValueError, self.build, **extra)
+
+    def test_the_page_does_not_count_its_own_uploads(self):
+        before = self.build()["totals"]; self.repos.append(repo(50, False, name="Someone")); self.save(); self.assertNotEqual(self.build()["totals"], before)
+        self.levels["send"] = {"repository": "https://github.com/someone/someone.git"}; p = self.build(); self.assertEqual(p["totals"], before); self.assertEqual(C.gate(self.raw, self.levels, TODAY, p, self.drawn("<svg/>")), [])
+
+    def test_private_descriptions_in_any_alphabet_are_found(self):
+        self.repos[4]["description"] = "Тайный склад старых карт"; self.save(); self.levels["profile"] = {"intro": "Тайный склад старых карт."}
+        self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn("<svg/>")))
+
+    def test_a_public_project_the_owner_hid_is_searched_for(self):
+        for text in ("proj-0", "About thing 0"):
+            self.levels["projects"].pop("R_0", None); self.levels["profile"] = {"how": f", like {text}"}; self.assertEqual(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn("<svg/>")), [])
+            self.levels["projects"]["R_0"] = {"level": "hidden"}; self.assertTrue(C.gate(self.raw, self.levels, TODAY, self.build(), self.drawn("<svg/>")), text)
+
+    def test_drafts_count_as_collected_and_missing_releases_stop_everything(self):
+        self.repos[0]["releases"]["nodes"].append({"publishedAt": None, "isDraft": True, "tagName": "next"}); self.repos[0]["releases"]["totalCount"] = 2; self.save(); self.build()
+        self.repos[0]["releases"]["totalCount"] = 3; self.save(); self.assertRaises(ValueError, self.build)
+
+    def test_a_project_that_became_public_is_not_called_private(self):
+        before = self.build()["unnamed"]["projects"]; self.repos[4]["isPrivate"] = False; self.levels["projects"]["R_4"] = {"level": "counted"}; self.save(); p = self.build()
+        self.assertEqual((p["unnamed"]["projects"], p["totals"]["projects"]), (before - 1, 7))
+
+    def test_days_are_counted_in_the_owners_time(self):
+        def put(*stamps):
+            with open(os.path.join(self.raw, "repos", "R_0.json"), "w") as f: json.dump({"commits": [[s, 0] for s in stamps], "merged": []}, f)
+        card = lambda: next(c for c in self.build()["cards"] if c["name"] == "proj-0")
+        put("2026-03-01T05:00:00Z", "2026-02-20T09:00:00Z"); self.assertEqual((card()["commits"], card()["quiet_days"]), (1, 8))  # today is not over, so it does not count
+        base = self.build()["totals"]["active30"]; put("2026-01-29T09:00:00Z"); self.assertEqual(self.build()["totals"]["active30"], base - 1); put("2026-01-30T09:00:00Z"); self.assertEqual(self.build()["totals"]["active30"], base)
+        self.levels["timezone"] = "Australia/Brisbane"; self.levels["profile"] = {"place": "Brisbane"}; self.levels["projects"]["R_0"] = {"count_from": "2026-01-10"}; put("2026-01-09T13:00:00Z", "2026-01-09T15:00:00Z"); self.assertEqual(card()["commits"], 1)
+
+    def test_collector_counts_only_the_owners_merges_and_reuses_only_its_own_version(self):
+        fake = os.path.join(self.raw, "mock.mjs"); to = os.path.join(self.raw, "c")
+        with open(fake, "w") as f: f.write("""globalThis.fetch = async (url, o) => { const q = JSON.parse(o.body).query; if (/\\b(message\\w*|title\\w*|body\\w*|headline|headRef\\w*|baseRef\\w*|path|oid|diff|files|object|url)\\b/i.test(q)) throw new Error("asks too much"); let data; const page = {hasNextPage: false};
+            if (q.includes("viewer{id")) data = {viewer: {id: "U", login: "me"}};
+            else if (q.includes("viewer{repositories")) data = {viewer: {repositories: {pageInfo: page, nodes: [{id: "A", name: "a", isFork: false, pushedAt: "x", releases: {totalCount: 2, pageInfo: {hasNextPage: true, endCursor: "c"}, nodes: [{tagName: "2"}]}}]}}};
+            else if (q.includes("releases(")) data = {node: {releases: {pageInfo: page, nodes: [{tagName: "1"}]}}};
+            else if (q.includes("history(")) { console.log("ASKED"); data = {node: {defaultBranchRef: {target: {history: {pageInfo: page, nodes: [{committedDate: "d", parents: {totalCount: 1}}]}}}}}; }
+            else data = {node: {pullRequests: {pageInfo: page, nodes: [{createdAt: "1", mergedAt: "2", author: {login: "me"}}, {createdAt: "3", mergedAt: "4", author: {login: "dependabot"}}, {createdAt: "5", mergedAt: "6", author: null}]}}};
+            return {status: 200, headers: new Headers(), json: async () => ({data})}; };""")
+        run = lambda: subprocess.run(["node", "--import", "file:///" + fake.replace(os.sep, "/").lstrip("/"), os.path.join(HERE, "collect.mjs"), to], env={**os.environ, "SHOWCASE_TOKEN": "made-up"}, capture_output=True, text=True, check=True).stdout
+        self.assertIn("ASKED", run()); self.assertEqual(json.load(open(os.path.join(to, "repos", "A.json"))), {"commits": [["d", 0]], "merged": [["1", "2"]]})
+        meta = json.load(open(os.path.join(to, "repos.json"))); self.assertEqual(len(meta["repos"][0]["releases"]["nodes"]), 2); self.assertNotIn("ASKED", run())
+        meta["readAllAt"] = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat(); json.dump(meta, open(os.path.join(to, "repos.json"), "w")); self.assertIn("ASKED", run()); meta = json.load(open(os.path.join(to, "repos.json")))
+        meta["version"] = 1; json.dump(meta, open(os.path.join(to, "repos.json"), "w")); self.assertIn("ASKED", run())
+
+
+class WholeRun(unittest.TestCase):
+    """Made-up data from start to finish, into a made-up profile repository."""
+    @classmethod
+    def setUpClass(cls):
+        cls.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); cls.data = os.path.join(cls.t.name, "data"); cls.levels = example.make(cls.data); cls.pub = publish.publish(cls.data, example.DAY); cls.out = os.path.join(cls.data, "out")
+
+    @classmethod
+    def tearDownClass(cls): cls.t.cleanup()
+
+    def test_every_direction_gets_its_turn_and_every_picture_exists(self):
+        code = "import readme, datetime as dt, json; d = dt.date(2026, 12, 30); print(json.dumps([[readme.turn(d + dt.timedelta(days=i)) for i in range(6)], {k: readme.readme(k) for k in 'abc'}]))"
+        r = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=publish.drawing_env(os.path.join(self.data, "published.json"), self.out), capture_output=True, text=True, encoding="utf-8"); turns, pages = json.loads(r.stdout)
+        self.assertEqual(set(turns[:3]), set("abc")); self.assertEqual(turns[:3], turns[3:]); have = set(os.listdir(self.out))
+        for k, t in pages.items():
+            want = set(re.findall(r"assets/showcase/([\w.-]+)", t)); self.assertEqual(want - have, set(), k); self.assertTrue(all(f"{x}-hero.light.svg" in t for x in "abc"))
+            for text in ("Harbour", "https://example.com/harbour", "Quarry", "https://github.com/example/tidepool"): self.assertIn(text, t)
+
+    def test_nothing_private_is_in_any_file(self):
+        for f in os.listdir(self.out):
+            with open(os.path.join(self.out, f), encoding="utf-8") as h: t = h.read().lower()
+            for word in ("gravel", "thicket", "ember ", "sealed", "secret", "internal words", "ex_"): self.assertNotIn(word, t, f)
+
+    def test_words_cannot_become_markup(self):
+        code = "import readme; print(readme.md('[a](javascript:x) <b> `c` *d*'), readme.md('- a'), readme.md('12. a'))"
+        r = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=publish.drawing_env(os.path.join(self.data, "published.json"), self.out), capture_output=True, text=True); self.assertEqual(r.stdout.strip(), r"\[a\]\(javascript:x\) &lt;b&gt; \`c\` \*d\* \- a 12\. a")
+
+    def test_a_quiet_year_still_draws(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            levels = example.make(t); levels["default"] = "hidden"; levels["projects"] = {}
+            for f in os.listdir(os.path.join(t, "raw", "repos")):
+                with open(os.path.join(t, "raw", "repos", f), "w") as h: h.write('{"commits": [], "merged": []}')
+            with open(os.path.join(t, "levels.json"), "w", encoding="utf-8") as h: json.dump(levels, h)
+            self.assertEqual(publish.publish(t, example.DAY)["totals"]["commits"], 0)
+
+    def test_publishing_runs_the_gate_and_keeps_the_old_page(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            levels = example.make(t); levels["profile"]["how"] = ", mostly on gravel"; os.mkdir(os.path.join(t, "out")); open(os.path.join(t, "out", "old.svg"), "w").close()
+            with open(os.path.join(t, "levels.json"), "w", encoding="utf-8") as h: json.dump(levels, h)
+            with mock.patch.object(publish, "draw", lambda p, new: open(os.path.join(new, "x.svg"), "w").close()), self.assertRaisesRegex(SystemExit, "private name"): publish.publish(t, example.DAY)
+            self.assertEqual(os.listdir(os.path.join(t, "out")), ["old.svg"]); self.assertFalse(os.path.exists(os.path.join(t, "published.json")))
+
+    def test_only_a_clean_run_that_was_asked_to_send_sends(self):
+        for code, gate, send, sent in ((0, None, True, 1), (0, None, False, 0), (1, None, True, 0), (0, SystemExit("stopped"), True, 0)):
+            with mock.patch.object(update.subprocess, "run", return_value=mock.Mock(returncode=code)), mock.patch.object(publish, "publish", side_effect=gate), mock.patch.object(update, "put", return_value="sent") as put:
+                try: update.run(self.data, send)
+                except (RuntimeError, SystemExit): self.assertEqual(sent, 0)
+                self.assertEqual(put.call_count, sent)
+
+    def test_one_project_still_draws(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            levels = example.make(t); levels["default"] = "hidden"; levels["projects"] = {f"EX_{i}": {"level": "hidden"} for i in range(1, 5)}; levels["profile"]["tiles"] = []
+            with open(os.path.join(t, "levels.json"), "w", encoding="utf-8") as h: json.dump(levels, h)
+            self.assertEqual(publish.publish(t, example.DAY)["totals"]["projects"], 1)
+
+    def test_sending(self):
+        git = lambda where, *a: subprocess.run(["git", "-C", where, *a], check=True, capture_output=True, text=True).stdout
+        far, seed = os.path.join(self.t.name, "far.git"), os.path.join(self.t.name, "seed"); git(self.t.name, "init", "-q", "--bare", "-b", "main", far); git(self.t.name, "init", "-q", "-b", "main", seed); os.makedirs(os.path.join(seed, "assets", "showcase"))
+        for f in ("other.txt", "assets/showcase/old.svg"): open(os.path.join(seed, f), "w").close()
+        path = os.path.join(self.data, "raw", "repos.json")  # a private project may be called like our own folder
+        with open(path, encoding="utf-8") as f: meta = json.load(f)
+        meta["repos"].append({**meta["repos"][-1], "id": "EX_99", "name": "showcase"})
+        with open(path, "w", encoding="utf-8") as f: json.dump(meta, f)
+        git(seed, "add", "."); git(seed, "-c", "user.name=Robin", "-c", "user.email=r@users.noreply.github.com", "commit", "-q", "-m", "x"); git(seed, "push", "-q", far, "main")
+        self.levels["send"] = {"repository": far, "name": "Robin", "email": "robin@example.com"}; os.environ["GIT_AUTHOR_EMAIL"] = "robin@example.com"; self.addCleanup(os.environ.pop, "GIT_AUTHOR_EMAIL"); send = lambda: update.put(self.data, example.DAY, self.levels)
+        with self.assertRaisesRegex(RuntimeError, "personal email"): send()
+        self.levels["send"]["email"] = "1+robin@users.noreply.github.com"; self.assertEqual(send(), "sent"); self.assertEqual(send(), "nothing changed")
+        names = set(git(far, "ls-tree", "-r", "--name-only", "main").split()); self.assertTrue({"other.txt", "README.md", "assets/showcase/a-hero.light.svg"} <= names); self.assertNotIn("assets/showcase/old.svg", names); self.assertEqual({x for x in names if "showcase/" in x}, set(re.findall(r"assets/showcase/[\w.-]+\.svg", git(far, "show", "main:README.md"))))
+        self.assertEqual(git(far, "log", "-1", "--format=%ae %ce", "main").strip(), "1+robin@users.noreply.github.com 1+robin@users.noreply.github.com")
+        self.assertEqual({n.split("/")[-1][0] for n in names if "-tile-" in n}, {open(os.path.join(self.out, "README.md"), encoding="utf-8").read().split("assets/showcase/")[1][0]})
+        head = git(far, "rev-parse", "main"); hero = os.path.join(self.out, "a-hero.light.svg")
+        with open(hero, encoding="utf-8") as f: good = f.read()
+        with open(hero, "w", encoding="utf-8") as f: f.write("<svg>gravel</svg>")
+        with self.assertRaisesRegex(RuntimeError, "copied files"): send()
+        with open(hero, "w", encoding="utf-8") as f: f.write(good)
+        self.assertEqual(git(far, "rev-parse", "main"), head)
+
+
+if __name__ == "__main__": unittest.main()
