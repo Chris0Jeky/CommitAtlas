@@ -74,12 +74,12 @@ def build(raw, levels, today):
         with open(path, encoding="utf-8") as f: data = json.load(f)  # a missing file stops the run: unknown is not zero
         entry = levels["projects"].get(r["id"], {})
         # Commits made by a timer are not work: leave them out from before the date the owner's config gives.
-        since = entry.get("count_from", ""); data["commits"] = [c for c in data["commits"] if c[0] >= since]
-        weeks = [0] * 52; recent = [0] * 14; n = 0
+        since = entry.get("count_from", ""); data["commits"] = [c for c in data["commits"] if not since or when(c[0]).date().isoformat() >= since]
+        weeks = [0] * 52; recent = [0] * 14; n = 0; last = -1
         for stamp, _ in data["commits"]:
             t = when(stamp); i = day(t.date())
             if 0 <= i < 364:
-                n += 1; days[i] += 1; weeks[i // 7] += 1; hours[i // 7][t.hour] += 1; touched[i].add(r["id"])
+                n += 1; last = max(last, i); days[i] += 1; weeks[i // 7] += 1; hours[i // 7][t.hour] += 1; touched[i].add(r["id"])
                 if i >= 350: recent[i - 350] += 1
         merged = [(when(a), when(b)) for a, b in data["merged"]]
         year = [(a, b) for a, b in merged if 0 <= day(b.date()) < 364]
@@ -89,7 +89,7 @@ def build(raw, levels, today):
         rel_year = [x for x in rel if 0 <= day(x.date()) < 364]
         spans += [(b - a).total_seconds() / 3600 for a, b in year]; lanes += year
         tot.update(commits=n, merged=len(year), week=week, month=month, releases=len(rel_year), projects=1, active=bool(n),
-                   active30=any(weeks[-5:]), private=r["isPrivate"])
+                   active30=last >= 334, private=r["isPrivate"])
         edges = r["languages"]["edges"]
         if edges and n:
             langs[edges[0]["node"]["name"]] += n; users[edges[0]["node"]["name"]] += 1; unnamed_in[edges[0]["node"]["name"]] += lv in ("counted", "named")
@@ -104,7 +104,6 @@ def build(raw, levels, today):
                 "line": entry.get("line") or ("" if r["isPrivate"] else r["description"] or ""), "link": link_of(r, meta["login"], levels)}
         if lv == "named":
             named.append(item); continue
-        last = max((day(when(s).date()) for s, _ in data["commits"]), default=-1)
         item.update(commits=n, merged=len(year), week=week, month=month, weeks=weeks, recent=recent,
                     language=edges[0]["node"]["name"] if edges else None, born=when(r["createdAt"]).date().isoformat(),
                     released=len(rel_year), release_weeks=sorted({day(x.date()) // 7 for x in rel_year}),

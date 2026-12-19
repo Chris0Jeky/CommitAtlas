@@ -165,18 +165,26 @@ class Leaks(unittest.TestCase):
         before = self.build()["unnamed"]["projects"]; self.repos[4]["isPrivate"] = False; self.levels["projects"]["R_4"] = {"level": "counted"}; self.save(); p = self.build()
         self.assertEqual((p["unnamed"]["projects"], p["totals"]["projects"]), (before - 1, 7))
 
+    def test_days_are_counted_in_the_owners_time(self):
+        def put(*stamps):
+            with open(os.path.join(self.raw, "repos", "R_0.json"), "w") as f: json.dump({"commits": [[s, 0] for s in stamps], "merged": []}, f)
+        card = lambda: next(c for c in self.build()["cards"] if c["name"] == "proj-0")
+        put("2026-03-01T05:00:00Z", "2026-02-20T09:00:00Z"); self.assertEqual((card()["commits"], card()["quiet_days"]), (1, 8))  # today is not over, so it does not count
+        base = self.build()["totals"]["active30"]; put("2026-01-29T09:00:00Z"); self.assertEqual(self.build()["totals"]["active30"], base - 1); put("2026-01-30T09:00:00Z"); self.assertEqual(self.build()["totals"]["active30"], base)
+        self.levels["timezone"] = "Australia/Brisbane"; self.levels["projects"]["R_0"] = {"count_from": "2026-01-10"}; put("2026-01-09T13:00:00Z", "2026-01-09T15:00:00Z"); self.assertEqual(card()["commits"], 1)
+
     def test_collector_counts_only_the_owners_merges_and_reuses_only_its_own_version(self):
         mock = os.path.join(self.raw, "mock.mjs"); to = os.path.join(self.raw, "c")
-        with open(mock, "w") as f: f.write("""globalThis.fetch = async (url, o) => { const q = JSON.parse(o.body).query; let data; const page = {hasNextPage: false};
+        with open(mock, "w") as f: f.write("""globalThis.fetch = async (url, o) => { Date.prototype.getUTCDay = () => Number(process.env.MOCK_DAY); const q = JSON.parse(o.body).query; let data; const page = {hasNextPage: false};
             if (q.includes("viewer{id")) data = {viewer: {id: "U", login: "me"}};
             else if (q.includes("viewer{repositories")) data = {viewer: {repositories: {pageInfo: page, nodes: [{id: "A", name: "a", isFork: false, pushedAt: "x", releases: {totalCount: 2, pageInfo: {hasNextPage: true, endCursor: "c"}, nodes: [{tagName: "2"}]}}]}}};
             else if (q.includes("releases(")) data = {node: {releases: {pageInfo: page, nodes: [{tagName: "1"}]}}};
             else if (q.includes("history(")) { console.log("ASKED"); data = {node: {defaultBranchRef: {target: {history: {pageInfo: page, nodes: [{committedDate: "d", parents: {totalCount: 1}}]}}}}}; }
             else data = {node: {pullRequests: {pageInfo: page, nodes: [{createdAt: "1", mergedAt: "2", author: {login: "me"}}, {createdAt: "3", mergedAt: "4", author: {login: "dependabot"}}, {createdAt: "5", mergedAt: "6", author: null}]}}};
             return {status: 200, headers: new Headers(), json: async () => ({data})}; };""")
-        run = lambda: subprocess.run(["node", "--import", "file:///" + mock.replace(os.sep, "/").lstrip("/"), os.path.join(HERE, "collect.mjs"), to], env={**os.environ, "SHOWCASE_TOKEN": "made-up"}, capture_output=True, text=True, check=True).stdout
+        run = lambda day=2: subprocess.run(["node", "--import", "file:///" + mock.replace(os.sep, "/").lstrip("/"), os.path.join(HERE, "collect.mjs"), to], env={**os.environ, "SHOWCASE_TOKEN": "made-up", "MOCK_DAY": str(day)}, capture_output=True, text=True, check=True).stdout
         self.assertIn("ASKED", run()); self.assertEqual(json.load(open(os.path.join(to, "repos", "A.json"))), {"commits": [["d", 0]], "merged": [["1", "2"]]})
-        meta = json.load(open(os.path.join(to, "repos.json"))); self.assertEqual(len(meta["repos"][0]["releases"]["nodes"]), 2); self.assertNotIn("ASKED", run())
+        meta = json.load(open(os.path.join(to, "repos.json"))); self.assertEqual(len(meta["repos"][0]["releases"]["nodes"]), 2); self.assertNotIn("ASKED", run()); self.assertIn("ASKED", run(1))
         meta["version"] = 1; json.dump(meta, open(os.path.join(to, "repos.json"), "w")); self.assertIn("ASKED", run())
 
 

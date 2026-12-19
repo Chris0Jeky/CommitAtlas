@@ -5,9 +5,9 @@ import {copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, w
 import {join} from "node:path";
 
 const VERSION = 2; // raise it when the meaning of a collected number changes, so that nothing old is reused
-// Usage: node collect.mjs FOLDER [resume]. A run writes to FOLDER.new and replaces FOLDER only when nothing failed.
-const final = process.argv[2], resume = process.argv[3] === "resume", dir = resume ? final : `${final}.new`;
-if (!resume) rmSync(dir, {recursive: true, force: true});
+// Usage: node collect.mjs FOLDER. A run writes to FOLDER.new and replaces FOLDER only when nothing failed.
+const final = process.argv[2], dir = `${final}.new`;
+rmSync(dir, {recursive: true, force: true});
 mkdirSync(join(dir, "repos"), {recursive: true});
 const token = process.env.SHOWCASE_TOKEN || execFileSync("gh", ["auth", "token"], {encoding: "utf8"}).trim(); // memory only, sent to api.github.com only
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -25,8 +25,7 @@ async function gql(query, vars = {}, tries = 4) {
 
 let repos = [], cursor = null;
 const me = (await gql(`{viewer{id login}}`)).viewer;
-if (resume) repos = JSON.parse(readFileSync(join(dir, "repos.json"), "utf8")).repos;
-else do {
+do {
   const d = await gql(`query($c:String){viewer{repositories(first:50,after:$c,ownerAffiliations:[OWNER]){pageInfo{hasNextPage endCursor}
     nodes{id name isPrivate isFork isArchived createdAt pushedAt description parent{owner{login}}
       issues{totalCount} closed:issues(states:CLOSED){totalCount} stargazerCount
@@ -35,21 +34,20 @@ else do {
   repos.push(...d.viewer.repositories.nodes);
   cursor = d.viewer.repositories.pageInfo.hasNextPage ? d.viewer.repositories.pageInfo.endCursor : null;
 } while (cursor);
-if (!resume) {
-  for (const r of repos) while (r.releases.pageInfo?.hasNextPage) {
+for (const r of repos) while (r.releases.pageInfo?.hasNextPage) {
     const next = (await gql(`query($id:ID!,$c:String){node(id:$id){... on Repository{releases(first:100,after:$c,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{publishedAt isDraft tagName}}}}}`, {id: r.id, c: r.releases.pageInfo.endCursor})).node.releases;
     r.releases.nodes.push(...next.nodes); r.releases.pageInfo = next.pageInfo;
-  }
-  writeFileSync(join(dir, "repos.json"), JSON.stringify({version: VERSION, collectedAt: new Date().toISOString(), login: me.login, repos}));
 }
+  writeFileSync(join(dir, "repos.json"), JSON.stringify({version: VERSION, collectedAt: new Date().toISOString(), login: me.login, repos}));
 console.log("repos", repos.length);
 
-// A project nobody pushed to since the last complete run still has the same commits and merges.
-const last = !resume && existsSync(join(final, "repos.json")) ? JSON.parse(readFileSync(join(final, "repos.json"), "utf8")) : {};
-const before = new Map(last.version === VERSION ? last.repos.map(r => [r.id, r.pushedAt]) : []);
+// A project nobody pushed to since the last complete run still has the same commits and merges. On Mondays everything
+// is read again, because switching the main branch does not count as a push.
+const last = existsSync(join(final, "repos.json")) ? JSON.parse(readFileSync(join(final, "repos.json"), "utf8")) : {};
+const before = new Map(last.version === VERSION && new Date().getUTCDay() !== 1 ? last.repos.map(r => [r.id, r.pushedAt]) : []);
 for (const r of repos) if (before.get(r.id) === r.pushedAt && existsSync(join(final, "repos", `${r.id}.json`))) copyFileSync(join(final, "repos", `${r.id}.json`), join(dir, "repos", `${r.id}.json`));
 
-const queue = repos.filter(r => !r.isFork); if (resume) queue.reverse();
+const queue = repos.filter(r => !r.isFork);
 async function one(r) {
   const file = join(dir, "repos", `${r.id}.json`);
   if (existsSync(file)) return;
@@ -74,4 +72,4 @@ let done = 0, failed = 0;
 await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const r = queue.shift(); try { await one(r); done++; } catch (e) { failed++; console.log("failed one repository", String(e.message).slice(0, 120)); } if (done % 10 === 0) console.log("done", done, "left", queue.length); } }));
 console.log("finished", done, "failed", failed);
 if (failed) process.exit(1);
-if (!resume) { rmSync(final, {recursive: true, force: true}); renameSync(dir, final); }
+rmSync(final, {recursive: true, force: true}); renameSync(dir, final);
