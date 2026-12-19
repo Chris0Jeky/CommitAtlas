@@ -5,6 +5,19 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Private-work showcase — 2026-12-19, not live
+
+`showcase/` draws a profile on the owner's own machine that can count private work. It collects, reduces
+by the owner's levels, draws three styles that take turns, and must pass a leak gate before anything is
+sent. The contract is `docs/PRIVATE_SHOWCASE.md`. Only made-up data is in this repository.
+
+- Done: the code, 32 leak tests, 5 whole-run tests, an independent review, a cross-vendor review and the
+  fixes for both. A full run on real data passed without sending.
+- Next: the owner's yes to publish. Then merge, retire the old cards and refresh workflow in the profile
+  repository, send once, check the page on GitHub, and schedule the daily run from a pinned clone.
+- Known: one daily update uploads about 4 MB. Make the pictures smaller, or refresh less often.
+- Later: a private "while I was away" summary, a public page per approved project, and impact on the map.
+
 ## Delivery loop scene — 2026-12-17
 
 Issue #149 adds the static-only `delivery-loop` signature scene (`survey`, `none | ambient`, map
