@@ -202,6 +202,7 @@ Read [PRODUCT_DIRECTION.md](docs/PRODUCT_DIRECTION.md) for the concise map and [
 - [Live project state](docs/PROJECT_STATE.md)
 - [Expansion programme](docs/EXPANSION_PLAN.md)
 - [Projection contracts](docs/PROJECTION_CONTRACTS.md)
+- [Showing private work without leaking it](docs/PRIVATE_SHOWCASE.md) (proposed, not shipped)
 - [Developer Signature scene](docs/SIGNATURE_SCENE.md)
 - [Design chassis and evidence ladder](docs/DESIGN_CHASSIS.md)
 - [Competitive research and product gap](docs/RESEARCH.md)
