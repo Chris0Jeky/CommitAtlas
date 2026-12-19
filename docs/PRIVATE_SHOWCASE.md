@@ -60,6 +60,7 @@ receives finished files. It never holds a token that can read a private reposito
   unnamed, or named without a card.
 - A repository forked from an excluded owner is excluded by rule. A re-uploaded copy has no such link, so it must be listed by hand.
 - Commits made by a timer are not work. The owner's config can set the date from which a project's commits count.
+  The profile repository itself is left out, because the daily upload would count as work.
 
 ## The gate
 
@@ -90,6 +91,11 @@ projects and include a reducer that leaks on purpose, so a gate that stops worki
 - **Rhythm.** Activity by hour and by week shows roughly when the owner is awake or away.
 - **History.** Git and caches keep old pictures. Moving a project from `named` to `hidden` stops new
   pictures from naming it and does not erase the old ones.
+- **Arithmetic mistakes.** The gate proves that no private text gets out and that hidden projects change nothing. It does
+  not check sums of projects that are meant to count. The unit tests do that.
+- **The owner's own words.** An approved name or line is published as written, whatever it mentions. A private version
+  number such as `v1.2` is not searched for, because such numbers are everywhere; the swap test covers it.
+- **Local logs.** `status.json` and the run's output stay on the owner's machine and can hold an internal id.
 - **A single project in a quiet week.** If only one private project was active, the group's numbers are its numbers.
 
 ## Before the first publication

@@ -28,7 +28,7 @@ def range_hero(theme):
             b += f'<path d="{A.area(pts, H, W)}" fill="url(#r{i})"/>'; got.append((name, pts, k))
             for w in rel:
                 x = (w + .5) / 52 * W; lamps += f'<circle cx="{n1(x)}" cy="{n1(pts[min(len(pts)-1, round(x/3))][1]-1.5)}" r="2.4"' + (f' class="l" style="animation-delay:-{(w*7+i*3)%40/10}s"' if moving else "") + "/>"
-        b += f'<g fill="{c["lamp"]}">{lamps}</g>' + A.flock(min(60, max(12, round(T["week"] / 25))), 300, 252, 96, 30, c["bird"], moving, size=1.15)
+        b += f'<g fill="{c["lamp"]}">{lamps}</g>' + A.flock(min(60, A.BIRDS), 300, 252, 96, 30, c["bird"], moving, size=1.15)
         placed = []
         for i, (name, pts, k) in enumerate(got):
             wd = measure("cond-500", 18, name); best = None

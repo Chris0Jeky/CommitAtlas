@@ -12,11 +12,12 @@ def _under(p, root): return p == root or p.startswith(root.rstrip(os.sep) + os.s
 
 def _only_published(event, args):
     """Drawing code may read the reduced file, its own code and fonts, and Python itself. It may write only to the output folder.
-    It may not start a program or use the network. This catches mistakes; it is not a sandbox against hostile code."""
+    It may not start a program or use the network. Deleting and renaming are not
+    watched. This catches mistakes; it is not a sandbox against hostile code."""
     if event in ("subprocess.Popen", "socket.connect", "os.system", "os.exec", "os.posix_spawn", "os.startfile"): raise PermissionError("drawing code may not do this")
     if event not in ("open", "os.listdir", "os.scandir") or not isinstance(args[0], (str, bytes, os.PathLike)): return
     p = _real(os.fsdecode(args[0])); writing = event == "open" and bool((args[2] or 0) & (os.O_WRONLY | os.O_RDWR | os.O_CREAT))
-    if _under(p, _OUT) or "__pycache__" in p.split(os.sep): return
+    if _under(p, _OUT) or ("__pycache__" in p.split(os.sep) and any(_under(p, root) for root in (_HERE, *_PYTHON))): return
     if not writing:
         own = _under(p, _HERE) and (p == _HERE or p.endswith(".py") or _under(p, os.path.join(_HERE, "fonts")))
         if p == _PUB or own or any(_under(p, root) for root in _PYTHON): return

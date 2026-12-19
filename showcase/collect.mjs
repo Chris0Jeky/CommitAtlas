@@ -35,16 +35,17 @@ do {
   cursor = d.viewer.repositories.pageInfo.hasNextPage ? d.viewer.repositories.pageInfo.endCursor : null;
 } while (cursor);
 for (const r of repos) while (r.releases.pageInfo?.hasNextPage) {
-    const next = (await gql(`query($id:ID!,$c:String){node(id:$id){... on Repository{releases(first:100,after:$c,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{publishedAt isDraft tagName}}}}}`, {id: r.id, c: r.releases.pageInfo.endCursor})).node.releases;
-    r.releases.nodes.push(...next.nodes); r.releases.pageInfo = next.pageInfo;
+  const next = (await gql(`query($id:ID!,$c:String){node(id:$id){... on Repository{releases(first:100,after:$c,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{publishedAt isDraft tagName}}}}}`, {id: r.id, c: r.releases.pageInfo.endCursor})).node.releases;
+  r.releases.nodes.push(...next.nodes); r.releases.pageInfo = next.pageInfo;
 }
-  writeFileSync(join(dir, "repos.json"), JSON.stringify({version: VERSION, collectedAt: new Date().toISOString(), login: me.login, repos}));
 console.log("repos", repos.length);
 
-// A project nobody pushed to since the last complete run still has the same commits and merges. On Mondays everything
+// A project nobody pushed to since the last complete run still has the same commits and merges. Once a week everything
 // is read again, because switching the main branch does not count as a push.
 const last = existsSync(join(final, "repos.json")) ? JSON.parse(readFileSync(join(final, "repos.json"), "utf8")) : {};
-const before = new Map(last.version === VERSION && new Date().getUTCDay() !== 1 ? last.repos.map(r => [r.id, r.pushedAt]) : []);
+const now = new Date(), reuse = last.version === VERSION && now - Date.parse(last.readAllAt) < 6.5 * 86400e3;
+writeFileSync(join(dir, "repos.json"), JSON.stringify({version: VERSION, collectedAt: now.toISOString(), readAllAt: reuse ? last.readAllAt : now.toISOString(), login: me.login, repos}));
+const before = new Map(reuse ? last.repos.map(r => [r.id, r.pushedAt]) : []);
 for (const r of repos) if (before.get(r.id) === r.pushedAt && existsSync(join(final, "repos", `${r.id}.json`))) copyFileSync(join(final, "repos", `${r.id}.json`), join(dir, "repos", `${r.id}.json`));
 
 const queue = repos.filter(r => !r.isFork);

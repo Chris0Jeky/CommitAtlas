@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); DRAW = ("range.py", "engravin
 
 
 def drawing_env(published, folder):
-    env = {k: v for k, v in os.environ.items() if not re.search("TOKEN|SECRET|PASSWORD|API_?KEY", k, re.I)}
+    env = {k: v for k, v in os.environ.items() if not re.search("TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|_PAT$", k, re.I)}
     return {**env, "SHOWCASE_PUBLISHED": published, "SHOWCASE_OUT": folder, "PYTHONIOENCODING": "utf-8"}
 
 

@@ -5,7 +5,7 @@ counted (adds to totals, no name and no row of its own), named (name + the owner
 card (named, plus its own activity, languages, releases).
 Public repositories are public already and count as card. An unknown private repository takes the default.
 """
-import collections, datetime as dt, json, os
+import collections, datetime as dt, json, os, re, statistics
 from zoneinfo import ZoneInfo
 
 LEVELS = ("excluded", "hidden", "counted", "named", "card")
@@ -21,10 +21,12 @@ def check_levels(meta, levels):
     """Fail closed. Messages never say which project."""
     if levels["default"] not in ("excluded", "hidden", "counted"): raise ValueError("the default level may not show a name")
     if meta.get("version") != 2: raise ValueError("the data was collected by another version")
+    if set(levels) - {"default", "excluded_owners", "projects", "profile", "timezone", "send"} or set(levels.get("profile", {})) - {"intro", "how", "lead", "place", "links", "tiles"}: raise ValueError("levels.json has an unknown setting")
+    if levels.get("timezone", "UTC") != "UTC" and not levels.get("profile", {}).get("place"): raise ValueError("levels.json sets a timezone but no place, so the page would name the wrong one")
     if set(levels["projects"]) - {r["id"] for r in meta["repos"]}: raise ValueError("levels.json lists a project id that GitHub did not return")
     for e in levels["projects"].values():
         if set(e) - {"level", "name", "line", "link", "count_from", "common_word"} or ("level" in e and e["level"] not in LEVELS): raise ValueError("levels.json has an unknown setting or level")
-        if "count_from" in e: dt.date.fromisoformat(e["count_from"])
+        if "count_from" in e and dt.date.fromisoformat(e["count_from"]).isoformat() != e["count_from"]: raise ValueError("a date in levels.json is not written as YYYY-MM-DD")
     for r in meta["repos"]:
         if r["isPrivate"] and level_of(r, levels) in ("named", "card") and not (levels["projects"].get(r["id"], {}).get("name") or "").strip():
             raise ValueError("a named private project has no approved name")
@@ -34,6 +36,8 @@ def level_of(repo, levels):
     parent = (repo.get("parent") or {}).get("owner", {}).get("login")
     if parent in levels["excluded_owners"]:
         return "excluded"
+    if not repo["isPrivate"] and repo["name"].lower() == re.sub(r"(\.git)?/*$", "", levels.get("send", {}).get("repository", "")).split("/")[-1].lower():
+        return "hidden"  # the page itself: its daily upload is not work
     entry = levels["projects"].get(repo["id"], {})
     lv = entry.get("level") or ("card" if not repo["isPrivate"] else levels["default"])
     if lv not in LEVELS:
@@ -92,7 +96,7 @@ def build(raw, levels, today):
                    active30=last >= 334, private=r["isPrivate"])
         edges = r["languages"]["edges"]
         if edges and n:
-            langs[edges[0]["node"]["name"]] += n; users[edges[0]["node"]["name"]] += 1; unnamed_in[edges[0]["node"]["name"]] += lv in ("counted", "named")
+            langs[edges[0]["node"]["name"]] += n; users[edges[0]["node"]["name"]] += 1; unnamed_in[edges[0]["node"]["name"]] += r["isPrivate"] and lv in ("counted", "named")
         if lv == "counted" and not r["isPrivate"]: continue  # a public project without a card: in the totals, not in the private group
         if lv == "counted":
             group["projects"] += 1; group["active"] += bool(n); group["merged"] += len(year); group["commits"] += n
@@ -121,13 +125,13 @@ def build(raw, levels, today):
     ev = sorted([(a, 1) for a, _ in lanes] + [(b, -1) for _, b in lanes]); cur = top = 0
     for _, s in ev:
         cur += s; top = max(top, cur)
-    spans.sort(); per = sorted(len(touched[i]) for i in range(274, 364)); streak = 0
+    per = sorted(len(touched[i]) for i in range(274, 364)); streak = 0
     for v in reversed(days):
         if not v: break
         streak += 1
     return {"schema": "commitatlas.showcase/0", "profile": profile_of(levels), "from": start.isoformat(), "to": end.isoformat(),
             "totals": {k: int(v) for k, v in tot.items()}, "hours": [[rough(x) for x in w] for w in hours],
             "streak": streak, "projects_per_day": per[len(per) // 2], "most_open_at_once": top,
-            "median_hours_to_merge": round(spans[len(spans) // 2], 1) if spans else None,
+            "median_hours_to_merge": round(statistics.median(spans), 1) if spans else None,
             "languages": langs.most_common(8), "cards": sorted(cards, key=lambda c: -c["commits"]), "named": named, "unnamed": group}
 

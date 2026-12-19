@@ -60,6 +60,9 @@ def sky(id_, stops):
     return f'<linearGradient id="{id_}" x1="0" y1="0" x2="0" y2="1">' + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip((0, .38, .7, 1), stops)) + "</linearGradient>"
 
 
+BIRDS = min(80, T["week"], max(12, round(T["week"] / 25)))
+
+
 def hero(theme):
     c = THEME[theme]; H = 540
     small = [x for x in PUBLIC[7:] if x["commits"]]
@@ -79,7 +82,7 @@ def hero(theme):
         peak = max([1] + [max(l[1]) for l in layers]); scale = 170 / math.sqrt(peak)
         labels = []; lamps = ""
         for i, (name, weeks, rel) in enumerate(layers):
-            k = i / (len(layers) - 1); base = 400 + 112 * k ** .85
+            k = i / max(1, len(layers) - 1); base = 400 + 112 * k ** .85
             pts = ridge_points(weeks, base, scale, 11 + i, rough=.7 + .5 * k)
             col = mix(c["far"], c["near"], k ** .8); foot = mix(col, c["sky"][3], .34 * (1 - k))
             defs += f'<linearGradient id="r{i}" gradientUnits="userSpaceOnUse" x1="0" y1="{n1(min(y for _, y in pts))}" x2="0" y2="{H}"><stop offset="0" stop-color="{col}"/><stop offset="1" stop-color="{foot}"/></linearGradient>'
@@ -89,7 +92,7 @@ def hero(theme):
                 lamps += f'<circle cx="{n1(x)}" cy="{n1(y)}" r="2"' + (f' class="l" style="animation-delay:-{(w*7+i*3)%40/10}s"' if moving else "") + "/>"
             labels.append((name, pts, k, base))
         b += f'<g fill="{c["lamp"]}">{lamps}</g>'
-        b += flock(min(80, max(12, round(T["week"] / 25))), 560, 150, 175, 46, c["bird"], moving)
+        b += flock(BIRDS, 560, 150, 175, 46, c["bird"], moving)
         # Names sit on their own slope, at the place where the slope is most exposed and no other name is near.
         placed = []
         for i, (name, pts, k, base) in enumerate(labels):
@@ -119,7 +122,7 @@ def hero(theme):
             b += text("sofia-400", 17.5, ln, 34, y, fill=c["text"]); y += 23
         return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "A year of work as a mountain range",
                    f"Each ridge is one project, its height the commits in each week up to {AS_OF}. {n(T['commits'])} commits and {n(T['merged'])} merged changes in {T['active']} projects. "
-                   f"Lamps mark releases. Each bird stands for about 25 of the {n(T['week'])} changes merged in the last seven days.", CSS if moving else "", defs)
+                   f"Lamps mark releases. " + (f"Each bird stands for about {s(round(T['week'] / BIRDS), 'change')} of the {n(T['week'])} merged in the last seven days." if BIRDS else "") + f"", CSS if moving else "", defs)
     return draw
 
 

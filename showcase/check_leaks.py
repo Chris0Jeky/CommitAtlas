@@ -5,7 +5,7 @@
 2. Shape test: published.json may hold only known fields, and free text only in approved places.
 3. Text scan of the finished files: private names, descriptions, paths, hashes, addresses and key-like strings.
 """
-import copy, datetime as dt, html, json, os, random, re, shutil, tempfile
+import collections, copy, datetime as dt, html, json, os, random, re, shutil, tempfile
 import snapshot
 dump = lambda o: json.dumps(o, sort_keys=True)
 
@@ -20,6 +20,7 @@ def swap(meta, levels, seed, recent):
         old = x["id"]; x["id"] = ids[old] = junk()
         if old in lv2["projects"]: lv2["projects"][x["id"]] = lv2["projects"].pop(old)
         x["name"], x["description"] = junk(), junk()
+        if not x["isPrivate"]: lv2["projects"].setdefault(x["id"], {})["level"] = lv  # it may be silent because of its name
         for rel in x["releases"]["nodes"]: rel["tagName"] = junk()
         if lv in ("hidden", "excluded"):
             silent.add(old); x["languages"]["edges"] = [{"size": 9, "node": {"name": junk()}}]; x["createdAt"] = x["pushedAt"] = "2001-01-01T00:00:00Z"
@@ -60,20 +61,21 @@ def fits(v, want, known):
     if isinstance(want, dict): return isinstance(v, dict) and set(v) <= set(want) and all(fits(v[k], want[k], known) for k in v)
     if isinstance(want, list): return isinstance(v, list) and want[1] in (None, len(v)) and all(fits(x, want[0], known) for x in v)
     kinds = {"int": lambda: isint, "int?": lambda: v is None or isint, "number": lambda: v is None or type(v) in (int, float), "bool": lambda: type(v) is bool, "text": lambda: isinstance(v, str),
-             "const": lambda: v == "commitatlas.showcase/0", "date": lambda: isinstance(v, str) and bool(re.fullmatch(r"\d{4}-\d\d-\d\d", v)), "link": lambda: isinstance(v, str) and (not v or bool(re.fullmatch(r"https://[^\s\"<>()]+", v))), "tag": lambda: v is None or isinstance(v, str),
+             "const": lambda: v == "commitatlas.showcase/0", "date": lambda: isinstance(v, str) and bool(re.fullmatch(r"\d{4}-\d\d-\d\d", v)), "link": lambda: isinstance(v, str) and (not v or bool(re.fullmatch(r"https://[^\s\"<>()\[\]\\]+", v))), "tag": lambda: v is None or isinstance(v, str),
              "language": lambda: v is None or (isinstance(v, str) and v in known),
              "languages": lambda: isinstance(v, (list, tuple)) and all(len(x) == 2 and (x[0] in known or x[0] == "Other") and type(x[1]) is int for x in v)}
     return kinds[want]()
 
 
 def shape_test(pub, meta, levels):
-    bad, ok, known = [], {}, set(); tags = {y["tagName"] for x in meta["repos"] if not x["isPrivate"] for y in x["releases"]["nodes"]}
+    bad, ok, used = [], {}, []; tags = {y["tagName"] for x in meta["repos"] if not x["isPrivate"] for y in x["releases"]["nodes"]}
     for x in meta["repos"]:
         e = levels["projects"].get(x["id"], {}); lv = snapshot.level_of(x, levels)
         if lv in ("named", "card"): ok[(e["name"] if x["isPrivate"] else e.get("name") or x["name"], x["isPrivate"])] = (e.get("line") or ("" if x["isPrivate"] else x["description"] or ""), lv, snapshot.link_of(x, meta["login"], levels))
-        if lv not in ("hidden", "excluded"): known |= {y["node"]["name"] for y in x["languages"]["edges"][:1]}
+        if lv not in ("hidden", "excluded"): used += [(y["node"]["name"], lv == "card") for y in x["languages"]["edges"][:1]]
+    count = collections.Counter(a for a, _ in used); known = {a for a, card in used if card or count[a] >= snapshot.MIN_GROUP}  # a rarer one would describe a project without a card
     if set(pub) != set(SHAPE) or not all(fits(v, SHAPE[k], known) for k, v in pub.items() if not (k == "unnamed" and v is None)): bad.append("shape: a field that is unknown or of the wrong kind")
-    if pub["profile"] != snapshot.profile_of(levels) or any(not re.fullmatch(r"(?:https://|mailto:)[^\s\"<>()]+", b) for _, b in snapshot.profile_of(levels)["links"]): bad.append("shape: words or links on the page that the owner did not write")
+    if pub["profile"] != snapshot.profile_of(levels) or any(not re.fullmatch(r"(?:https://|mailto:)[^\s\"<>()\[\]\\]+", b) for _, b in snapshot.profile_of(levels)["links"]): bad.append("shape: words or links on the page that the owner did not write")
     for where in ("cards", "named"):
         for c in pub[where]:
             want = ok.get((c["name"], c["private"]))
@@ -88,7 +90,7 @@ PATTERNS = {"drive path": r"(?<![A-Za-z])[A-Za-z]:[\\/]{1,2}[A-Za-z]", "home pat
             "file name": r"\b[\w-]+\.(?:py|[jt]sx?|mjs|cs|rs|go|java|cpp|hpp|sql|env|ya?ml|toml|ps1|md|json|html|css|txt|csv|xlsx|docx|pdf|ipynb)\b", "branch name": r"\b(?:feat|fix|chore|codex|claude|docs)/[\w-]+"}
 
 
-norm = lambda t: " ".join(re.findall(r"[a-z0-9]+", t.lower()))
+norm = lambda t: " ".join(re.findall(r"[^\W_]+", t.lower()))
 
 
 def said_by_owner(pub):
@@ -106,13 +108,14 @@ def scan(files, meta, levels, root="", said_words=()):
     def phrases(kind, text):
         """Any four words in a row, or the whole text when it is shorter, unless an approved line says them too."""
         w = norm(text).split(); runs = {" ".join(w[i:i + 4]) for i in range(max(1, len(w) - 3))} - {""}
-        return [(kind, re.compile(r"(?<![a-z0-9])" + re.escape(p).replace(r"\ ", r"[^a-z0-9]+") + r"(?![a-z0-9])", re.I)) for p in runs if not any(p in s for s in said)]
+        return [(kind, re.compile(r"(?<![^\W_])" + re.escape(p).replace(r"\ ", r"[\W_]+") + r"(?![^\W_])", re.I)) for p in runs if not any(p in s for s in said)]
     whole = lambda t: re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", re.I)
     fine = " \n ".join(t for x in meta["repos"] if snapshot.level_of(x, levels) in ("named", "card") for e in [levels["projects"].get(x["id"], {})]
                        for t in (e.get("name") or ("" if x["isPrivate"] else x["name"]), e.get("line") or ("" if x["isPrivate"] else x["description"] or ""), snapshot.link_of(x, meta["login"], levels))) + " ".join(b for _, b in snapshot.profile_of(levels)["links"])
     for x in meta["repos"]:
-        if not x["isPrivate"]: continue
-        e = levels["projects"].get(x["id"], {}); seen = snapshot.level_of(x, levels) in ("named", "card")
+        e = levels["projects"].get(x["id"], {}); withdrawn = e.get("level") in ("hidden", "excluded")  # also a public project the owner took off the page
+        if not x["isPrivate"] and not withdrawn: continue
+        seen = snapshot.level_of(x, levels) in ("named", "card")
         if x["name"].lower() not in shown and not e.get("common_word") and not (seen and whole(x["name"]).search(f'{e["name"]} {e.get("line", "")} {e.get("link", "")}')): words.append(("private name", whole(x["name"])))
         if not seen and e.get("name") and e["name"].lower() not in shown: words.append(("withdrawn name", whole(e["name"])))
         if not seen and e.get("line"): words += phrases("withdrawn line", e["line"])
@@ -126,7 +129,7 @@ def scan(files, meta, levels, root="", said_words=()):
         return [kind for kind, rx in words if any(not (kind in ("file name", "branch name") and m.group() in fine) for s in {t, plain} for m in rx.finditer(s))]
     bad += [f"{kind} in the words on the page" for kind in found(" \n ".join(said_words))] if said_words else []
     for i, f in enumerate(sorted(files)):
-        path = os.path.relpath(f, root) if root else os.path.basename(f); bad += [f"{kind} in the name of file {i + 1}" for kind, rx in words if kind != "file name" and rx.search(path)]
+        path = (os.path.relpath(f, root) if root else os.path.basename(f)).replace(os.sep, "/").replace("assets/showcase/", ""); bad += [f"{kind} in the name of file {i + 1}" for kind, rx in words if kind != "file name" and rx.search(path)]
         if not f.endswith((".svg", ".md")): bad.append("scan: a kind of file the check does not know"); continue
         with open(f, encoding="utf-8") as h: t = h.read()
         t = re.sub(r' (?:d|path)="[MmLlHhVvCcQqZz0-9 .,-]*"', "", t)  # outlines cannot be read here: the swap test and the fresh drawing cover them

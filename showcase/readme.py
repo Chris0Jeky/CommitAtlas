@@ -24,7 +24,8 @@ def picture(name, alt, width, phone=True, root="assets/showcase/"):
 
 def md(t):
     """Plain words in, plain words out: nothing a person types in a description may turn into markup."""
-    return re.sub(r"([\\`*_\[\]()#|~!])", r"\\\1", html.escape(" ".join(t.split()), quote=False))
+    t = re.sub(r"([\\`*_\[\]()#|~!])", r"\\\1", html.escape(" ".join(t.split()), quote=False))
+    return re.sub(r"^(\d*)([-+=.])", r"\1\\\2", t)  # a list or a heading line
 
 
 def tile(k, i, p, root):

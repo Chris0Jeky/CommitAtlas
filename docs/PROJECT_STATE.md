@@ -11,7 +11,7 @@ deployment state, and the live profile outrank this file after any ref or deploy
 by the owner's levels, draws three styles that take turns, and must pass a leak gate before anything is
 sent. The contract is `docs/PRIVATE_SHOWCASE.md`. Only made-up data is in this repository.
 
-- Done: the code, 32 leak tests, 5 whole-run tests, an independent review, a cross-vendor review and the
+- Done: the code, 38 leak tests, 8 whole-run tests, an independent review, a cross-vendor review and the
   fixes for both. A full run on real data passed without sending.
 - Next: the owner's yes to publish. Then merge, retire the old cards and refresh workflow in the profile
   repository, send once, check the page on GitHub, and schedule the daily run from a pinned clone.

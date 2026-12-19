@@ -22,6 +22,7 @@ def put(data, day, levels):
     to = levels["send"]; out = os.path.join(data, "out")
     if not to["email"].endswith("@users.noreply.github.com"): raise RuntimeError("the commit would publish a personal email address")
     with open(os.path.join(data, "raw", "repos.json"), encoding="utf-8") as f: meta = json.load(f)
+    with open(os.path.join(data, "published.json"), encoding="utf-8") as f: words = check_leaks.said_by_owner(json.load(f))
     with open(os.path.join(out, "README.md"), encoding="utf-8") as f: used = sorted(set(re.findall(r"assets/showcase/([\w.-]+\.svg)", f.read())))  # a third of the cards: the rest wait for their day
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         git(t, "clone", "-q", "--depth", "1", "--branch", "main", to["repository"], "page"); clone = os.path.join(t, "page"); pics = os.path.join(clone, "assets", "showcase")
@@ -30,7 +31,7 @@ def put(data, day, levels):
         for f in used: shutil.copy(os.path.join(out, f), pics)
         git(clone, "add", "-A", "--", "README.md", "assets/showcase")
         if not git(clone, "diff", "--cached", "--name-only"): return "nothing changed"
-        if check_leaks.scan([os.path.join(pics, f) for f in used] + [os.path.join(clone, "README.md")], meta, levels, clone): raise RuntimeError("the check of the copied files failed")
+        if check_leaks.scan([os.path.join(pics, f) for f in used] + [os.path.join(clone, "README.md")], meta, levels, clone, words): raise RuntimeError("the check of the copied files failed")
         git(clone, "commit", "-q", "-m", f"chore(profile): showcase up to {day - dt.timedelta(days=1)}")
         if set(git(clone, "log", "-1", "--format=%ae %ce").split()) != {to["email"]}: raise RuntimeError("the commit carries another email address")
         git(clone, "push", "-q", "origin", "main")  # refused if someone else pushed meanwhile; tomorrow's run starts fresh
