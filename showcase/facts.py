@@ -1,0 +1,75 @@
+"""Loads the published data (nothing else) and turns it into the sentences and series the drawings use."""
+import json, os, sys, datetime as dt
+HERE = os.path.dirname(os.path.abspath(__file__))
+_real = lambda p: os.path.normcase(os.path.realpath(p))
+PUBLISHED, OUT = os.environ["SHOWCASE_PUBLISHED"], os.environ["SHOWCASE_OUT"]
+_HERE, _PUB, _OUT = _real(HERE), _real(PUBLISHED), _real(OUT)
+_PYTHON = tuple({_real(p) for p in [sys.prefix, sys.base_prefix, *sys.path] if p and _real(p) != _HERE and _real(p) != _real(os.getcwd())})
+
+
+def _under(p, root): return p == root or p.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def _only_published(event, args):
+    """Drawing code may read the reduced file, its own code and fonts, and Python itself. It may write only to the output folder.
+    It may not start a program or use the network. This catches mistakes; it is not a sandbox against hostile code."""
+    if event in ("subprocess.Popen", "socket.connect", "os.system", "os.exec", "os.posix_spawn", "os.startfile"): raise PermissionError("drawing code may not do this")
+    if event not in ("open", "os.listdir", "os.scandir") or not isinstance(args[0], (str, bytes, os.PathLike)): return
+    p = _real(os.fsdecode(args[0])); writing = event == "open" and bool((args[2] or 0) & (os.O_WRONLY | os.O_RDWR | os.O_CREAT))
+    if _under(p, _OUT) or "__pycache__" in p.split(os.sep): return
+    if not writing:
+        own = _under(p, _HERE) and (p == _HERE or p.endswith(".py") or _under(p, os.path.join(_HERE, "fonts")))
+        if p == _PUB or own or any(_under(p, root) for root in _PYTHON): return
+    raise PermissionError("drawing code may not open this")
+
+
+sys.addaudithook(_only_published)
+with open(PUBLISHED, encoding="utf-8") as _f: P = json.load(_f)
+T, U, WHO = P["totals"], P["unnamed"], P["profile"]
+CARD = {c["name"]: c for c in P["cards"]}
+TILE = [CARD[n] for n in WHO["tiles"] if n in CARD and not CARD[n]["private"]]
+START = dt.date.fromisoformat(P["from"]); END = dt.date.fromisoformat(P["to"])
+n = lambda v: f"{v:,}"
+s = lambda v, word: f"{v:,} {word}" + ("" if v == 1 else "s")
+
+
+def last_change(c):
+    q = c["quiet_days"]
+    return "no change this year" if q is None else "changed yesterday" if q == 0 else f"changed {q + 1} days ago" if q < 60 else f"quiet for {round(q / 30)} months"
+
+
+def month_ticks():
+    """(week position 0..51, short month name) at each month start inside the window."""
+    out, d = [], dt.date(START.year, START.month, 1)
+    while True:
+        d = (d.replace(day=28) + dt.timedelta(days=7)).replace(day=1)
+        if d > END: return out
+        out.append(((d - START).days / 7, d.strftime("%b")))
+
+
+HOURS = [sum(w[h] for w in P["hours"]) for h in range(24)]
+NIGHT = round(100 * sum(HOURS[h] for h in (22, 23, 0, 1, 2, 3, 4, 5)) / max(1, sum(HOURS)))
+BUSIEST = max(range(24), key=lambda h: HOURS[h])
+PUBLIC = [c for c in P["cards"] if not c["private"]]
+OWN = sorted([c for c in P["cards"] if c["private"]], key=lambda c: -c["merged"])  # private projects the owner gave a full card
+UN = f"{U['projects']} {'more ' if OWN or P['named'] else ''}private projects" if U else ""
+
+
+def rest(k):
+    """The private projects a picture does not name: the unnamed group and the full cards after the first k."""
+    more = OWN[k:]; count = (U["projects"] if U else 0) + len(more)
+    return (f"{count} {'more ' if OWN else ''}private project{'' if count == 1 else 's'}", [sum(v) for v in zip(*([U["weeks"]] if U else []), *[c["weeks"] for c in more])], []) if count else None
+
+
+AS_OF = f"{END.day} {END.strftime('%B %Y')}"
+
+
+def write(name, light, dark):
+    """Each drawing is a function of (theme, moving). Writes the four files a README picture needs."""
+    os.makedirs(OUT, exist_ok=True)
+    for theme, f in (("light", light), ("dark", dark)):
+        for moving in (True, False):
+            p = os.path.join(OUT, f"{name}.{theme}{'' if moving else '.still'}.svg")
+            data = f(moving)
+            open(p, "w", encoding="utf-8", newline="\n").write(data)
+        print(name, theme, round(len(data) / 1024), "KB")

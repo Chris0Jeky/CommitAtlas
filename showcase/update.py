@@ -1,0 +1,50 @@
+"""Step 3, once a day: update.py DATA [--send]. Collect, reduce, draw, check, then put the result in the profile repository.
+
+levels.json names the profile repository and the public identity to commit with:
+"send": {"repository": "https://github.com/NAME/NAME", "name": "...", "email": "...@users.noreply.github.com"}.
+Without --send nothing is uploaded. Any problem stops the run and leaves the live page as it was. DATA/status.json says how the last run ended.
+"""
+import datetime as dt, json, os, re, shutil, subprocess, sys, tempfile
+from zoneinfo import ZoneInfo
+import check_leaks, publish
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def git(where, *a):
+    r = subprocess.run(["git", "-C", where, *a], capture_output=True, text=True, encoding="utf-8")
+    if r.returncode: raise RuntimeError(f"git {a[0]} failed")
+    return r.stdout.strip()
+
+
+def put(data, day, levels):
+    """A fresh clone each time, so a failed run leaves nothing behind. Checks exactly what git is about to commit."""
+    to = levels["send"]; out = os.path.join(data, "out")
+    if not to["email"].endswith("@users.noreply.github.com"): raise RuntimeError("the commit would publish a personal email address")
+    with open(os.path.join(data, "raw", "repos.json"), encoding="utf-8") as f: meta = json.load(f)
+    with open(os.path.join(out, "README.md"), encoding="utf-8") as f: used = sorted(set(re.findall(r"assets/showcase/([\w.-]+\.svg)", f.read())))  # a third of the cards: the rest wait for their day
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+        git(t, "clone", "-q", "--depth", "1", "--branch", "main", to["repository"], "page"); clone = os.path.join(t, "page"); pics = os.path.join(clone, "assets", "showcase")
+        for k, v in (("user.name", to["name"]), ("user.email", to["email"]), ("core.autocrlf", "false")): git(clone, "config", k, v)
+        shutil.rmtree(pics, ignore_errors=True); os.makedirs(pics); shutil.copy(os.path.join(out, "README.md"), clone)
+        for f in used: shutil.copy(os.path.join(out, f), pics)
+        git(clone, "add", "-A", "--", "README.md", "assets/showcase")
+        if not git(clone, "diff", "--cached", "--name-only"): return "nothing changed"
+        if check_leaks.scan([os.path.join(pics, f) for f in used] + [os.path.join(clone, "README.md")], meta, levels, clone): raise RuntimeError("the check of the copied files failed")
+        git(clone, "commit", "-q", "-m", f"chore(profile): showcase up to {day - dt.timedelta(days=1)}")
+        git(clone, "push", "-q", "origin", "main")  # refused if someone else pushed meanwhile; tomorrow's run starts fresh
+    return "sent"
+
+
+def run(data, send):
+    with open(os.path.join(data, "levels.json"), encoding="utf-8") as f: levels = json.load(f)
+    if subprocess.run(["node", os.path.join(HERE, "collect.mjs"), os.path.join(data, "raw")]).returncode: raise RuntimeError("collecting failed")
+    day = dt.datetime.now(ZoneInfo(levels.get("timezone", "UTC"))).date(); publish.publish(data, day)
+    return put(data, day, levels) if send else "checked, not sent"
+
+
+if __name__ == "__main__":
+    data = os.path.abspath(sys.argv[1]); status = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+    try: status["result"] = run(data, "--send" in sys.argv[2:])
+    except (Exception, SystemExit) as e: status["failed"] = f"{type(e).__name__}: {e}"[:300]
+    with open(os.path.join(data, "status.json"), "w", encoding="utf-8") as f: json.dump(status, f)
+    print(status); sys.exit("failed" in status)

@@ -1,7 +1,8 @@
 # Showing private work without leaking it
 
-**Status: proposed, 2026-12-19. Nothing here is shipped.** The hosted service and the Action still read
-public evidence only, without credentials. This page is the contract a first implementation must meet.
+**Status: first implementation in [`showcase/`](../showcase/README.md), 2026-12-19.** It runs on the owner's
+machine only. The hosted service and the Action still read public evidence only, without credentials.
+This page is the contract the implementation must meet.
 
 ## The problem
 
@@ -25,7 +26,7 @@ visitors to see how much is being done, without showing code or anything interna
 2. **Reduce** to one small file, `commitatlas.showcase/0`, using the owner's levels. The levels file holds
    private names, so it stays outside every public repository. Projects are keyed by GitHub's id, so a
    rename cannot reset a level.
-3. **Draw.** The renderer reads the reduced file and its fonts. The prototype blocks it from opening the
+3. **Draw.** The renderer reads the reduced file and its fonts. It is blocked from opening the
    collected data, starting a program or using the network. That block catches mistakes, not a hostile
    renderer; a real sandbox is better where one is available.
 
@@ -48,6 +49,7 @@ receives finished files. It never holds a token that can read a private reposito
   No default may show a name.
 - A level applies to one project. Changing it never changes another project's name, line or card. The totals
   and the unnamed group do change, because the project joins or leaves them.
+- A private project has a link only if the owner lists one. The page's own words and links also come from the levels file.
 - The public line is the text in the levels file. The description on GitHub is never copied.
 - An unknown level, a named private project without an approved name, a missing file for a project that is
   counted or shown, or old data stops the run. A new project takes the default.
@@ -89,11 +91,8 @@ projects and include a reducer that leaks on purpose, so a gate that stops worki
   pictures from naming it and does not erase the old ones.
 - **A single project in a quiet week.** If only one private project was active, the group's numbers are its numbers.
 
-## Order of work
+## Before the first publication
 
-1. The owner picks a direction and the levels.
-2. Port the reducer, the gate and the chosen drawings into `packages/`, with synthetic fixtures only.
-3. Two reviews of the private-data path, one from another vendor, before the first publication.
-4. The owner approves the first published set.
+Two reviews of the private-data path, one from another vendor. Then the owner approves the first published set.
 
 The Developer Lens C1 projections (Q-9) are a separate contract and stay off.
