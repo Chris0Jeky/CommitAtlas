@@ -89,7 +89,7 @@ def hero(theme, state={}):
         edges = {}
         for p, f in zip(cells, flow):
             for a, b in zip(p, p[1:]): edges[(a, b)] = edges.get((a, b), 0) + f
-        state.update(spots=spots, quiet=quiet, cells=cells, flow=flow, edges=edges, big=max(flow), lines=[relax(p) for p in cells])
+        state.update(spots=spots, quiet=quiet, cells=cells, flow=flow, edges=edges, big=max([1] + flow), lines=[relax(p) for p in cells])
     S = state; spots, lines = S["spots"], S["lines"]
 
     def draw(moving):
@@ -132,7 +132,7 @@ def fortnight(theme):
     c = THEME[theme]; rows = sorted([x for x in P["cards"] if sum(x["recent"])], key=lambda x: -sum(x["recent"]))[:10]
     rows = [(x["name"], x["recent"]) for x in rows]
     if U: rows.append((UN, U["recent"]))
-    h = 96 + 30 * len(rows) + 14; top = math.sqrt(max(max(r_[1]) for r_ in rows))
+    h = 96 + 30 * len(rows) + 14; top = math.sqrt(max([1] + [max(r_[1]) for r_ in rows]))
 
     def draw(moving):
         b = f'<rect width="{W}" height="{h}" rx="14" fill="{c["bg"]}"/>' + text("bric-700", 25, "The last fourteen days", 34, 46, fill=c["text"])

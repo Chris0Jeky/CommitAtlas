@@ -20,6 +20,11 @@ def rough(v):
 def check_levels(meta, levels):
     """Fail closed. Messages never say which project."""
     if levels["default"] not in ("excluded", "hidden", "counted"): raise ValueError("the default level may not show a name")
+    if meta.get("version") != 2: raise ValueError("the data was collected by another version")
+    if set(levels["projects"]) - {r["id"] for r in meta["repos"]}: raise ValueError("levels.json lists a project id that GitHub did not return")
+    for e in levels["projects"].values():
+        if set(e) - {"level", "name", "line", "link", "count_from", "common_word"} or ("level" in e and e["level"] not in LEVELS): raise ValueError("levels.json has an unknown setting or level")
+        if "count_from" in e: dt.date.fromisoformat(e["count_from"])
     for r in meta["repos"]:
         if r["isPrivate"] and level_of(r, levels) in ("named", "card") and not (levels["projects"].get(r["id"], {}).get("name") or "").strip():
             raise ValueError("a named private project has no approved name")
@@ -80,7 +85,7 @@ def build(raw, levels, today):
         year = [(a, b) for a, b in merged if 0 <= day(b.date()) < 364]
         week = sum(day(b.date()) >= 357 for _, b in year); month = sum(day(b.date()) >= 336 for _, b in year)
         rel = [when(x["publishedAt"]) for x in r["releases"]["nodes"] if x["publishedAt"] and not x["isDraft"]]
-        if len(rel) < r["releases"]["totalCount"] and rel and day(min(rel).date()) >= 0: raise ValueError("more releases than were collected")
+        if len(r["releases"]["nodes"]) < r["releases"]["totalCount"]: raise ValueError("more releases than were collected")
         rel_year = [x for x in rel if 0 <= day(x.date()) < 364]
         spans += [(b - a).total_seconds() / 3600 for a, b in year]; lanes += year
         tot.update(commits=n, merged=len(year), week=week, month=month, releases=len(rel_year), projects=1, active=bool(n),
@@ -88,6 +93,7 @@ def build(raw, levels, today):
         edges = r["languages"]["edges"]
         if edges and n:
             langs[edges[0]["node"]["name"]] += n; users[edges[0]["node"]["name"]] += 1; unnamed_in[edges[0]["node"]["name"]] += lv in ("counted", "named")
+        if lv == "counted" and not r["isPrivate"]: continue  # a public project without a card: in the totals, not in the private group
         if lv == "counted":
             group["projects"] += 1; group["active"] += bool(n); group["merged"] += len(year); group["commits"] += n
             group["month"] += month; group["week"] += week

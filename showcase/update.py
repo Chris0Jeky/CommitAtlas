@@ -11,7 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def git(where, *a):
-    r = subprocess.run(["git", "-C", where, *a], capture_output=True, text=True, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR", "GIT_COMMITTER"))}  # these would win over the identity set below
+    r = subprocess.run(["git", "-C", where, *a], env={**env, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}, stdin=subprocess.DEVNULL, timeout=600, capture_output=True, text=True, encoding="utf-8")
     if r.returncode: raise RuntimeError(f"git {a[0]} failed")
     return r.stdout.strip()
 
@@ -24,20 +25,21 @@ def put(data, day, levels):
     with open(os.path.join(out, "README.md"), encoding="utf-8") as f: used = sorted(set(re.findall(r"assets/showcase/([\w.-]+\.svg)", f.read())))  # a third of the cards: the rest wait for their day
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         git(t, "clone", "-q", "--depth", "1", "--branch", "main", to["repository"], "page"); clone = os.path.join(t, "page"); pics = os.path.join(clone, "assets", "showcase")
-        for k, v in (("user.name", to["name"]), ("user.email", to["email"]), ("core.autocrlf", "false")): git(clone, "config", k, v)
+        for k, v in (("user.name", to["name"]), ("user.email", to["email"]), ("author.email", to["email"]), ("committer.email", to["email"]), ("author.name", to["name"]), ("committer.name", to["name"]), ("core.autocrlf", "false")): git(clone, "config", k, v)
         shutil.rmtree(pics, ignore_errors=True); os.makedirs(pics); shutil.copy(os.path.join(out, "README.md"), clone)
         for f in used: shutil.copy(os.path.join(out, f), pics)
         git(clone, "add", "-A", "--", "README.md", "assets/showcase")
         if not git(clone, "diff", "--cached", "--name-only"): return "nothing changed"
         if check_leaks.scan([os.path.join(pics, f) for f in used] + [os.path.join(clone, "README.md")], meta, levels, clone): raise RuntimeError("the check of the copied files failed")
         git(clone, "commit", "-q", "-m", f"chore(profile): showcase up to {day - dt.timedelta(days=1)}")
+        if set(git(clone, "log", "-1", "--format=%ae %ce").split()) != {to["email"]}: raise RuntimeError("the commit carries another email address")
         git(clone, "push", "-q", "origin", "main")  # refused if someone else pushed meanwhile; tomorrow's run starts fresh
     return "sent"
 
 
 def run(data, send):
     with open(os.path.join(data, "levels.json"), encoding="utf-8") as f: levels = json.load(f)
-    if subprocess.run(["node", os.path.join(HERE, "collect.mjs"), os.path.join(data, "raw")]).returncode: raise RuntimeError("collecting failed")
+    if subprocess.run(["node", os.path.join(HERE, "collect.mjs"), os.path.join(data, "raw")], stdin=subprocess.DEVNULL, timeout=3 * 3600).returncode: raise RuntimeError("collecting failed")
     day = dt.datetime.now(ZoneInfo(levels.get("timezone", "UTC"))).date(); publish.publish(data, day)
     return put(data, day, levels) if send else "checked, not sent"
 
@@ -45,6 +47,6 @@ def run(data, send):
 if __name__ == "__main__":
     data = os.path.abspath(sys.argv[1]); status = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
     try: status["result"] = run(data, "--send" in sys.argv[2:])
-    except (Exception, SystemExit) as e: status["failed"] = f"{type(e).__name__}: {e}"[:300]
+    except (Exception, SystemExit) as e: status["failed"] = f"{type(e).__name__}: {e}"[:600]
     with open(os.path.join(data, "status.json"), "w", encoding="utf-8") as f: json.dump(status, f)
     print(status); sys.exit("failed" in status)

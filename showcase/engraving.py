@@ -69,7 +69,7 @@ def ledger(theme):
     rows = sorted([x for x in P["cards"] if x["merged"]], key=lambda x: -x["merged"])[:11]
     lines = [(x["name"], x["weeks"], x["merged"], x["week"], x["released"]) for x in rows]
     if U: lines = sorted(lines + [(UN, U["weeks"], U["merged"], U["week"], None)], key=lambda l: -l[2])
-    H = 92 + 38 * len(lines) + 30; top = math.sqrt(max(max(l[1]) for l in lines)); x0, x1 = 262, 628
+    H = 92 + 38 * len(lines) + 30; top = math.sqrt(max([1] + [max(l[1]) for l in lines])); x0, x1 = 262, 628
 
     def draw(moving):
         b = f'<rect width="{W}" height="{H}" rx="14" fill="{c["paper"]}"/>' + text("besley-600", 25, "Where the year went", 34, 46, fill=c["ink"])

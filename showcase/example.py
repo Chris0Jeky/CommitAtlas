@@ -22,7 +22,7 @@ def make(folder, day=DAY):
     projects["EX_5"]["link"] = "https://example.com/harbour"; projects["EX_0"] = {"name": "Tidepool"}
     levels = {"default": "counted", "excluded_owners": ["other-org"], "timezone": "UTC", "projects": projects,
               "profile": {"intro": "I’m Robin, and I build small odd things.", "links": [["Website", "https://example.com/"]], "tiles": ["Tidepool", "paper-kite", "slow-radio", "moth-atlas"], "place": "UTC", "how": ", on evenings and weekends", "lead": ""}}
-    for name, data in (("levels.json", levels), (os.path.join("raw", "repos.json"), {"collectedAt": f"{day}T08:00:00Z", "login": "example", "repos": repos})):
+    for name, data in (("levels.json", levels), (os.path.join("raw", "repos.json"), {"version": 2, "collectedAt": f"{day}T08:00:00Z", "login": "example", "repos": repos})):
         with open(os.path.join(folder, name), "w", encoding="utf-8") as f: json.dump(data, f, indent=1, ensure_ascii=False)
     return levels
 

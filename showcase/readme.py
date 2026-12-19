@@ -35,7 +35,7 @@ def tile(k, i, p, root):
 def readme(k, root="assets/showcase/"):
     tiles = "\n".join(f'{tile(k, i, p, root)}' for i, p in enumerate(TILE))
     cards = [tile(k, len(TILE) + i, p, root) for i, p in enumerate(OWN)]; first, later = cards[:6], cards[6:]
-    names = [f'- **{md(c["name"])}**: {md(c["line"])}' for c in P["named"]]
+    names = [f'- **{md(c["name"])}**: {md(c["line"])}' for c in P["named"] if c["private"]]
     opens = [md(c["name"]) for c in OWN if c["link"]]; both = " and ".join([", ".join(opens[:-1])] * (len(opens) > 1) + opens[-1:])
     click = f" {both} {'has a public page' if len(opens) == 1 else 'have public pages'}: click {'its card' if len(opens) == 1 else 'their cards'}." if opens else ""
     own = f"### Private work\n\nThe code of these projects is private.{click}\n\n" + "\n".join(first) if first or names else ""
@@ -45,7 +45,8 @@ def readme(k, root="assets/showcase/"):
     more = "\n\n".join(f'<details><summary>See the same work as {NAME[x]}</summary><br>\n\n{picture(x + "-hero", HERO[x], 846, root=root)}\n\n{picture(f"{x}-{SECOND[x][0]}", SECOND[x][1], 846, root=root)}\n\n</details>' for x in others)
     count = " Private projects are counted" + (", and named only where I chose to." if any(c["private"] for c in P["cards"] + P["named"]) else ", never named.") if T["private"] else ""
     links = " · ".join(f"[{md(a)}]({b})" for a, b in WHO["links"]); words = "".join(x + "\n\n" for x in (md(WHO["intro"]), links) if x)
-    work = f"### Open the work\n\n{tiles}\n\n" if tiles else ""
+    public = "\n".join(f'- [**{md(c["name"])}**]({c["link"]}): {md(c["line"])}' for c in P["named"] if not c["private"])
+    work = "### Open the work\n\n" + "".join(x + "\n\n" for x in (tiles, public) if x) if tiles or public else ""
     return f'''{picture(k + "-hero", HERO[k], 846, root=root)}
 
 {words}{work}{own}{picture(f"{k}-{SECOND[k][0]}", SECOND[k][1], 846, root=root)}

@@ -25,6 +25,7 @@ Make a private folder outside every repository, with a `levels.json`. `example.p
 
 - `default`: the level of a private project you have not listed. It may not show a name.
 - `projects`: by GitHub id, `level` (`excluded`, `hidden`, `counted`, `named` or `card`), and the public `name`, `line` and `link`.
+  `common_word: true` says a private project's own name is an ordinary word, such as "archive", that may appear on the page.
   `count_from` leaves out commits before a date, for example commits made by a timer.
 - `excluded_owners`: forks of these owners' projects are left out.
 - `profile`: the words, links and first cards on the page. `send`: where to put it, and the public identity to commit with.

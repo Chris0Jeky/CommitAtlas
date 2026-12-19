@@ -51,7 +51,8 @@ receives finished files. It never holds a token that can read a private reposito
   and the unnamed group do change, because the project joins or leaves them.
 - A private project has a link only if the owner lists one. The page's own words and links also come from the levels file.
 - The public line is the text in the levels file. The description on GitHub is never copied.
-- An unknown level, a named private project without an approved name, a missing file for a project that is
+- Merged changes are pull requests the owner opened. Those of other people and of bots are left out.
+- An unknown level or setting, a listed project id that GitHub did not return, a named private project without an approved name, a missing file for a project that is
   counted or shown, or old data stops the run. A new project takes the default.
 - A group of fewer than three `counted` projects is folded into the totals and not described as a group.
 - The group's numbers and the activity by hour are rounded to two significant digits.
@@ -75,7 +76,7 @@ Text search alone is not enough, because the drawings turn words into outlines. 
    scan cannot read, is a failure.
 
 Words drawn as outlines cannot be searched. They are covered because the drawing code reads only the
-reduced file, which has passed checks 1 and 2.
+reduced file, which has passed checks 1 and 2, and whose names, lines and page words the scan also reads.
 
 The gate reports the kind of problem and the file, never the private text. Its own tests use made-up
 projects and include a reducer that leaks on purpose, so a gate that stops working fails the suite.

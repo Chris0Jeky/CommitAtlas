@@ -27,7 +27,7 @@ def publish(data, today, levels_file="levels.json"):
         with open(p, "w", encoding="utf-8") as f: json.dump(pub, f)
         os.mkdir(new); draw(p, new)
         bad = check_leaks.gate(raw, levels, today, pub, new)
-        if bad: print("\n".join(bad)); raise SystemExit("stopped: nothing was published")
+        if bad: raise SystemExit("stopped, nothing was published: " + "; ".join(sorted(set(re.sub(r" in (the name of )?file \d+", r" in \1a file", b) for b in bad))))
         out = os.path.join(data, "out"); shutil.rmtree(out, ignore_errors=True); shutil.copytree(new, out)  # old drawings never survive a level change
         with open(os.path.join(data, "published.json"), "w", encoding="utf-8") as f: json.dump(pub, f, indent=1)
     return pub

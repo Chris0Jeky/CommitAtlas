@@ -76,7 +76,7 @@ def hero(theme):
             r = random.Random(3)
             b += f'<g fill="#fff">' + "".join(f'<circle cx="{r.randint(8,W-8)}" cy="{n1(r.random()**1.5*250+6)}" r="{n1(r.uniform(.4,1.1))}" opacity="{r.uniform(.3,.9):.1f}"/>' for _ in range(110)) + "</g>"
         b += f'<circle cx="652" cy="236" r="130" fill="url(#g)"/><circle cx="652" cy="236" r="41" fill="{c["disc"]}"/>'
-        peak = max(max(l[1]) for l in layers); scale = 170 / math.sqrt(peak)
+        peak = max([1] + [max(l[1]) for l in layers]); scale = 170 / math.sqrt(peak)
         labels = []; lamps = ""
         for i, (name, weeks, rel) in enumerate(layers):
             k = i / (len(layers) - 1); base = 400 + 112 * k ** .85
@@ -130,7 +130,7 @@ def day_strip(theme):
     def draw(moving):
         defs = '<linearGradient id="h">' + "".join(f'<stop offset="{o}" stop-color="{col}"/>' for o, col in stops) + f'</linearGradient><linearGradient id="u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141743" stop-opacity=".78"/><stop offset=".75" stop-color="#ffd9b0" stop-opacity=".16"/></linearGradient><clipPath id="k"><rect width="{W}" height="{H}" rx="14"/></clipPath>'
         b = f'<rect width="{W}" height="{H}" fill="url(#h)"/><rect width="{W}" height="{H}" fill="url(#u)"/>'
-        m = max(HOURS); r = random.Random(9)
+        m = max(HOURS) or 1; r = random.Random(9)
         for i in range(90):
             x = r.choice([r.uniform(0, .2), r.uniform(.87, 1)]) * W
             b += f'<circle cx="{n1(x)}" cy="{n1(r.uniform(6, 120))}" r="{n1(r.uniform(.4,1.1))}" fill="#fff" opacity="{r.uniform(.3,.9):.1f}"/>'

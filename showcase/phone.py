@@ -20,7 +20,7 @@ def range_hero(theme):
         if theme == "dark":
             r = random.Random(3); b += '<g fill="#fff">' + "".join(f'<circle cx="{r.randint(6,W-6)}" cy="{n1(r.random()**1.3*330+6)}" r="{n1(r.uniform(.6,1.4))}" opacity="{r.uniform(.3,.9):.1f}"/>' for _ in range(80)) + "</g>"
         b += f'<circle cx="352" cy="300" r="120" fill="url(#g)"/><circle cx="352" cy="300" r="40" fill="{c["disc"]}"/>'
-        scale = 165 / math.sqrt(max(max(l[1]) for l in layers)); got = []; lamps = ""
+        scale = 165 / math.sqrt(max([1] + [max(l[1]) for l in layers])); got = []; lamps = ""
         for i, (name, weeks, rel) in enumerate(layers):
             k = i / max(1, len(layers) - 1); pts = A.ridge_points(weeks, 462 + 150 * k ** .9, scale, 11 + i, W, .7 + .5 * k)
             col = mix(c["far"], c["near"], k ** .8); foot = mix(col, c["sky"][3], .34 * (1 - k))
@@ -54,7 +54,7 @@ def range_day(theme):
 
     def draw(moving):
         defs = '<linearGradient id="h">' + "".join(f'<stop offset="{o}" stop-color="{q}"/>' for o, q in stops) + f'</linearGradient><linearGradient id="u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141743" stop-opacity=".9"/><stop offset=".45" stop-color="#141743" stop-opacity=".62"/><stop offset=".8" stop-color="#ffd9b0" stop-opacity=".16"/></linearGradient><clipPath id="k"><rect width="{W}" height="{H}" rx="14"/></clipPath>'
-        b = f'<rect width="{W}" height="{H}" fill="url(#h)"/><rect width="{W}" height="{H}" fill="url(#u)"/>'; nz = noise(21); ring = HOURS + HOURS[:1]; m = max(HOURS)
+        b = f'<rect width="{W}" height="{H}" fill="url(#h)"/><rect width="{W}" height="{H}" fill="url(#u)"/>'; nz = noise(21); ring = HOURS + HOURS[:1]; m = max(HOURS) or 1
         pts = [(x, H - 40 - interp(ring, min(1, x / W)) / m * 84 - nz(x / 30, 5) * 2.4) for x in range(0, W + 3, 3)]
         b += f'<path d="{A.area(pts, H, W)}" fill="#14132f"/>'
         for h in range(0, 24, 6): b += text("cond-500", 17, f"{h:02d}:00", h / 24 * W + (14 if h == 0 else 0), H - 13, anchor="start" if h == 0 else "middle", fill="#e9e2ff")
@@ -92,7 +92,7 @@ def rings_hero(theme):
 def rings_ledger(theme):
     c = B.THEME[theme]; lines = [(x["name"], x["weeks"], x["merged"], x["week"]) for x in sorted([x for x in P["cards"] if x["merged"]], key=lambda x: -x["merged"])[:8]]
     if U: lines = sorted(lines + [(UN, U["weeks"], U["merged"], U["week"])], key=lambda l: -l[2])
-    H = 100 + 66 * len(lines) + 62; top = math.sqrt(max(max(l[1]) for l in lines))
+    H = 100 + 66 * len(lines) + 62; top = math.sqrt(max([1] + [max(l[1]) for l in lines]))
 
     def draw(moving):
         b = f'<rect width="{W}" height="{H}" rx="14" fill="{c["paper"]}"/>' + text("besley-600", 28, "Where the year went", 24, 50, fill=c["ink"])

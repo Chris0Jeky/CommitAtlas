@@ -5,7 +5,7 @@
 2. Shape test: published.json may hold only known fields, and free text only in approved places.
 3. Text scan of the finished files: private names, descriptions, paths, hashes, addresses and key-like strings.
 """
-import copy, datetime as dt, json, os, random, re, shutil, tempfile
+import copy, datetime as dt, html, json, os, random, re, shutil, tempfile
 import snapshot
 dump = lambda o: json.dumps(o, sort_keys=True)
 
@@ -15,8 +15,9 @@ def swap(meta, levels, seed, recent):
     r = random.Random(seed); junk = lambda: "zq" + "".join(r.choice("bcdfghjklmnpqrstvwxyz") for _ in range(14))
     out = copy.deepcopy(meta); lv2 = copy.deepcopy(levels); silent, ids = set(), {}
     for x in out["repos"]:
-        if not x["isPrivate"]: continue
-        lv = snapshot.level_of(x, levels); old = x["id"]; x["id"] = ids[old] = junk()
+        lv = snapshot.level_of(x, levels)
+        if not x["isPrivate"] and lv not in ("hidden", "excluded"): continue
+        old = x["id"]; x["id"] = ids[old] = junk()
         if old in lv2["projects"]: lv2["projects"][x["id"]] = lv2["projects"].pop(old)
         x["name"], x["description"] = junk(), junk()
         for rel in x["releases"]["nodes"]: rel["tagName"] = junk()
@@ -90,7 +91,12 @@ PATTERNS = {"drive path": r"(?<![A-Za-z])[A-Za-z]:[\\/]{1,2}[A-Za-z]", "home pat
 norm = lambda t: " ".join(re.findall(r"[a-z0-9]+", t.lower()))
 
 
-def scan(files, meta, levels, root=""):
+def said_by_owner(pub):
+    """Every word the page takes from a person. Some are only ever drawn as outlines, so they are searched here."""
+    w = pub["profile"]; return [w["intro"], w["how"], w["lead"], w["place"], *w["tiles"], *sum(w["links"], [])] + [c[k] for c in pub["cards"] + pub["named"] for k in ("name", "line", "link")]
+
+
+def scan(files, meta, levels, root="", said_words=()):
     bad = []; words = []
     if not files: return ["scan: no files to check"]
     shown = {(levels["projects"].get(x["id"], {}).get("name") or x["name"]).lower() for x in meta["repos"] if snapshot.level_of(x, levels) in ("named", "card")}
@@ -102,22 +108,29 @@ def scan(files, meta, levels, root=""):
         w = norm(text).split(); runs = {" ".join(w[i:i + 4]) for i in range(max(1, len(w) - 3))} - {""}
         return [(kind, re.compile(r"(?<![a-z0-9])" + re.escape(p).replace(r"\ ", r"[^a-z0-9]+") + r"(?![a-z0-9])", re.I)) for p in runs if not any(p in s for s in said)]
     whole = lambda t: re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", re.I)
+    fine = " \n ".join(t for x in meta["repos"] if snapshot.level_of(x, levels) in ("named", "card") for e in [levels["projects"].get(x["id"], {})]
+                       for t in (e.get("name") or ("" if x["isPrivate"] else x["name"]), e.get("line") or ("" if x["isPrivate"] else x["description"] or ""), snapshot.link_of(x, meta["login"], levels))) + " ".join(b for _, b in snapshot.profile_of(levels)["links"])
     for x in meta["repos"]:
         if not x["isPrivate"]: continue
         e = levels["projects"].get(x["id"], {}); seen = snapshot.level_of(x, levels) in ("named", "card")
-        if x["name"].lower() not in shown: words.append(("private name", whole(x["name"])))
+        if x["name"].lower() not in shown and not e.get("common_word") and not (seen and whole(x["name"]).search(f'{e["name"]} {e.get("line", "")} {e.get("link", "")}')): words.append(("private name", whole(x["name"])))
         if not seen and e.get("name") and e["name"].lower() not in shown: words.append(("withdrawn name", whole(e["name"])))
         if not seen and e.get("line"): words += phrases("withdrawn line", e["line"])
         if x["description"]: words += phrases("private description", x["description"])
         words += [("private release name", whole(y["tagName"])) for y in x["releases"]["nodes"] if y["tagName"] not in tags and not re.fullmatch(r"v?[\d.]+", y["tagName"])]
         words.append(("private id", re.compile(re.escape(x["id"]))))
     words += [("excluded owner", whole(o)) for o in levels["excluded_owners"]] + [(k, re.compile(v)) for k, v in PATTERNS.items()]
+    def found(t):
+        """Looks at the text as written and as a reader sees it, without the escapes that hide a name from a search."""
+        t = t.replace("assets/showcase/", ""); plain = html.unescape(html.unescape(re.sub(r"\\(?=[^A-Za-z0-9\s])", "", t)))
+        return [kind for kind, rx in words if any(not (kind in ("file name", "branch name") and m.group() in fine) for s in {t, plain} for m in rx.finditer(s))]
+    bad += [f"{kind} in the words on the page" for kind in found(" \n ".join(said_words))] if said_words else []
     for i, f in enumerate(sorted(files)):
         path = os.path.relpath(f, root) if root else os.path.basename(f); bad += [f"{kind} in the name of file {i + 1}" for kind, rx in words if kind != "file name" and rx.search(path)]
         if not f.endswith((".svg", ".md")): bad.append("scan: a kind of file the check does not know"); continue
         with open(f, encoding="utf-8") as h: t = h.read()
         t = re.sub(r' (?:d|path)="[MmLlHhVvCcQqZz0-9 .,-]*"', "", t)  # outlines cannot be read here: the swap test and the fresh drawing cover them
-        bad += [f"{kind} in file {i + 1}" for kind, rx in words if rx.search(t)]
+        bad += [f"{kind} in file {i + 1}" for kind in found(t)]
     return bad
 
 
@@ -126,4 +139,4 @@ def gate(raw, levels, today, pub, folder):
     with open(os.path.join(raw, "repos.json"), encoding="utf-8") as f: meta = json.load(f)
     bad = [] if dump(snapshot.build(raw, levels, today)) == dump(pub) else ["the reduced file is not what the current levels produce"]
     files = [os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs]
-    return bad + swap_test(raw, levels, today) + shape_test(json.loads(dump(pub)), meta, levels) + scan(files, meta, levels, folder)
+    return bad + swap_test(raw, levels, today) + shape_test(json.loads(dump(pub)), meta, levels) + scan(files, meta, levels, folder, said_by_owner(pub))
