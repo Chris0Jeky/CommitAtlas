@@ -17,6 +17,13 @@ export const STORY_SCHEMA_VERSION = 1 as const;
 export const STORY_HISTORY_KIND = "commitatlas-story-history" as const;
 export const MAX_STORY_HISTORY_BYTES = 64 * 1024;
 export const MAX_STORY_EVENTS = 120;
+/**
+ * Output budget for `story.json` and `story.html`, derived from the input cap rather than the
+ * generic 64 KiB text limit. HTML escaping grows owner text at most 6x (`"` to `&quot;`) and JSON
+ * at most 2x, plus bounded per-event markup, so a history within MAX_STORY_HISTORY_BYTES always
+ * fits. A history the reader accepts must never fail the whole generation run on output size.
+ */
+export const MAX_STORY_ARTIFACT_BYTES = 512 * 1024;
 
 export const STORY_EVENT_KINDS = ["milestone", "release", "change", "note"] as const;
 export type StoryEventKind = (typeof STORY_EVENT_KINDS)[number];

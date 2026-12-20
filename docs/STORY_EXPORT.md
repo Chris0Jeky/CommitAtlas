@@ -80,6 +80,14 @@ same config, history and snapshot produce the same bytes.
 fields carry the catalog's existing guarantees (an unknown CI state is labelled as such, never as
 passing). A shape change must bump `schemaVersion`; the golden test below fails on any drift.
 
+### Size
+
+`story.json` and `story.html` have their own 512 KiB output budget instead of the generic 64 KiB
+text-artifact limit. It is derived from the 64 KiB input cap: HTML escaping grows owner text at most
+6× (`"` → `&quot;`), JSON at most 2×, plus bounded per-event markup. So any history the reader
+accepts exports, and a long history cannot fail the other cards in the same run. Real histories
+are a few KiB.
+
 ## Viewer: `story.html`
 
 A complete HTML document with inline CSS from the selected card theme and no JavaScript. Its

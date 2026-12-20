@@ -7,6 +7,9 @@ import path from "node:path";
 import test from "node:test";
 import { calculateContributionMetrics } from "@commit-atlas/core";
 import {
+  MAX_STORY_ARTIFACT_BYTES,
+  MAX_STORY_EVENTS,
+  MAX_STORY_HISTORY_BYTES,
   buildStory,
   generateStaticFromSnapshot,
   parseStaticConfig,
@@ -94,6 +97,35 @@ test("owner history is validated before anything is rendered", () => {
   reject((h) => { h.events = []; }, /commitatlas-story-history v1/);
   assert.throws(() => parseStaticConfig({ ...rawConfig(), story: { repo: "octocat/missing", path: "story.json" } }), /configured project/);
   assert.throws(() => parseStaticConfig({ ...rawConfig(), story: { repo: "octocat/atlas", path: "../story.json" } }), /contained relative path/);
+});
+
+test("any history within the 64 KiB input limit exports without failing generation", async () => {
+  // Escape-heavy owner text is the worst case: `"` is 2 bytes in the input JSON, 6 in the HTML.
+  const quotes = (length) => '"'.repeat(length);
+  const worst = { schemaVersion: 1, kind: "commitatlas-story-history", repo: "octocat/atlas", title: quotes(120), summary: quotes(500), events: [] };
+  for (let index = 0; index < MAX_STORY_EVENTS; index += 1) {
+    const candidate = { date: "2026-01-01", kind: "note", title: quotes(120), detail: quotes(500), url: `https://github.com/octocat/atlas/issues/${index}?q=${"&".repeat(200)}` };
+    if (Buffer.byteLength(JSON.stringify({ ...worst, events: [...worst.events, candidate] }, null, 2)) > MAX_STORY_HISTORY_BYTES) break;
+    worst.events.push(candidate);
+  }
+  const bytes = `${JSON.stringify(worst, null, 2)}\n`;
+  assert.ok(Buffer.byteLength(bytes) <= MAX_STORY_HISTORY_BYTES);
+  assert.ok(worst.events.length > 20);
+  const artifacts = renderStoryArtifacts(snapshot(), config(), parseStoryHistory(worst));
+  for (const body of Object.values(artifacts)) assert.ok(Buffer.byteLength(body) <= MAX_STORY_ARTIFACT_BYTES);
+  assert.ok(Buffer.byteLength(artifacts["story.html"]) > 64 * 1024, "fixture must exceed the generic text limit to prove the story limit applies");
+
+  const root = await mkdtemp(path.join(os.tmpdir(), "commitatlas-story-max-"));
+  try {
+    execFileSync("git", ["init", "-q", root]);
+    await mkdir(path.join(root, ".commitatlas"));
+    await writeFile(path.join(root, ".commitatlas", "story.json"), bytes);
+    execFileSync("git", ["-C", root, "add", ".commitatlas/story.json"]);
+    const result = await generateStaticFromSnapshot({ root, config: config(), snapshot: snapshot() });
+    assert.ok(result.manifest.artifacts.some((artifact) => artifact.path === "story.html"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("unobserved release evidence adds no observed release event", () => {

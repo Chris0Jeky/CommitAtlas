@@ -22,12 +22,17 @@ import { renderDeliveryCard, renderDeliveryEvidence } from "./delivery.js";
 import { assembleStaticPortfolio, renderStaticArtifacts, type StaticSvgArtifacts } from "./render.js";
 import { renderProjectCatalogArtifacts } from "./projects-catalog.js";
 import { loadStaticLensProjection } from "./lens.js";
-import { loadStoryHistory, renderStoryArtifacts } from "./story.js";
+import { loadStoryHistory, MAX_STORY_ARTIFACT_BYTES, renderStoryArtifacts } from "./story.js";
 import { isSceneArtifactName, isSceneStillArtifactName } from "./scene-config.js";
 
 const MAX_ARTIFACT_BYTES = 96 * 1024;
 const MAX_TEXT_ARTIFACT_BYTES = 64 * 1024;
 const MANIFEST_NAME = "manifest.json";
+const STORY_ARTIFACT_NAMES: readonly string[] = ["story.json", "story.html"];
+
+function textArtifactLimit(name: string): number {
+  return STORY_ARTIFACT_NAMES.includes(name) ? MAX_STORY_ARTIFACT_BYTES : MAX_TEXT_ARTIFACT_BYTES;
+}
 /**
  * Filenames CommitAtlas may write inside `outputDir`. `projects.json`, `projects.md`, and
  * `delivery.json` are reserved CommitAtlas-managed names there (see the package README).
@@ -306,7 +311,7 @@ function validateArtifacts(rendered: StaticSvgArtifacts & Record<string, string>
       if (bytes > (isManagedSceneArtifactName(name) ? SCENE_MOTION_BUDGET.bytes : MAX_ARTIFACT_BYTES)) throw new Error(`${name} exceeded the static artifact size limit`);
       if (/<script\b|<foreignObject\b|<image\b/i.test(body)) throw new Error(`${name} contains a forbidden SVG element`);
     } else {
-      if (bytes > MAX_TEXT_ARTIFACT_BYTES) throw new Error(`${name} exceeded the static text artifact size limit`);
+      if (bytes > textArtifactLimit(name)) throw new Error(`${name} exceeded the static text artifact size limit`);
       if (name.endsWith(".html")) {
         if (!body.startsWith("<!doctype html>")) throw new Error(`Renderer returned an invalid ${name} artifact`);
         // The embeddable viewer must stay inert: no script, frame, form, or any subresource load.
@@ -547,7 +552,7 @@ async function previouslyWritten(outputDir: string): Promise<ReadonlyMap<string,
     if (seen.has(artifactPath)) return new Map();
     seen.add(artifactPath);
     const limit = isManagedSceneArtifactName(artifactPath) ? SCENE_MOTION_BUDGET.bytes
-      : artifactPath.endsWith(".svg") ? MAX_ARTIFACT_BYTES : MAX_TEXT_ARTIFACT_BYTES;
+      : artifactPath.endsWith(".svg") ? MAX_ARTIFACT_BYTES : textArtifactLimit(artifactPath);
     if (!artifact || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 0 || artifact.bytes > limit ||
       typeof artifact.sha256 !== "string" || !/^[a-f0-9]{64}$/u.test(artifact.sha256)) continue;
     owned.set(artifactPath, { path: artifactPath, bytes: artifact.bytes, sha256: artifact.sha256 });
