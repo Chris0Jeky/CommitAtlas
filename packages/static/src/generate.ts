@@ -22,11 +22,17 @@ import { renderDeliveryCard, renderDeliveryEvidence } from "./delivery.js";
 import { assembleStaticPortfolio, renderStaticArtifacts, type StaticSvgArtifacts } from "./render.js";
 import { renderProjectCatalogArtifacts } from "./projects-catalog.js";
 import { loadStaticLensProjection } from "./lens.js";
+import { loadStoryHistory, MAX_STORY_ARTIFACT_BYTES, renderStoryArtifacts } from "./story.js";
 import { isSceneArtifactName, isSceneStillArtifactName } from "./scene-config.js";
 
 const MAX_ARTIFACT_BYTES = 96 * 1024;
 const MAX_TEXT_ARTIFACT_BYTES = 64 * 1024;
 const MANIFEST_NAME = "manifest.json";
+const STORY_ARTIFACT_NAMES: readonly string[] = ["story.json", "story.html"];
+
+function textArtifactLimit(name: string): number {
+  return STORY_ARTIFACT_NAMES.includes(name) ? MAX_STORY_ARTIFACT_BYTES : MAX_TEXT_ARTIFACT_BYTES;
+}
 /**
  * Filenames CommitAtlas may write inside `outputDir`. `projects.json`, `projects.md`, and
  * `delivery.json` are reserved CommitAtlas-managed names there (see the package README).
@@ -47,6 +53,8 @@ const MANAGED_ARTIFACT_NAMES = [
   "projects.json",
   "projects.md",
   "delivery.json",
+  "story.json",
+  "story.html",
 ] as const;
 
 export interface GeneratedArtifact {
@@ -128,6 +136,7 @@ export async function generateStaticFromSnapshot(options: {
   readonly dryRun?: boolean;
 }): Promise<GenerateStaticResult> {
   const lens = options.config.lens ? await loadStaticLensProjection(options.root, options.config.lens, options.snapshot) : undefined;
+  const history = options.config.story ? await loadStoryHistory(options.root, options.config.story) : undefined;
   const delivery = options.config.cards.includes("delivery")
     ? validateDeliverySnapshot(options.config, options.snapshot, options.delivery)
     : null;
@@ -150,6 +159,7 @@ export async function generateStaticFromSnapshot(options: {
     const rendered = {
       ...renderStaticArtifacts(options.snapshot, config, lens),
       ...(config.cards.includes("projects") ? renderProjectCatalogArtifacts(options.snapshot, config) : {}),
+      ...(history ? renderStoryArtifacts(options.snapshot, config, history) : {}),
       ...(config.cards.includes("delivery") && delivery ? {
         "delivery.svg": renderDeliveryCard(delivery, {
           theme: config.theme,
@@ -292,7 +302,7 @@ function validateArtifacts(rendered: StaticSvgArtifacts & Record<string, string>
   }).sort(([left], [right]) => left.localeCompare(right));
   if (payloads.length === 0) throw new Error("No static cards were selected");
   for (const [name, body] of payloads) {
-    if ((!/^[a-z0-9-]+\.(svg|json|md)$/.test(name) && !isSceneStillArtifactName(name)) || path.basename(name) !== name) {
+    if ((!/^[a-z0-9-]+\.(svg|json|md|html)$/.test(name) && !isSceneStillArtifactName(name)) || path.basename(name) !== name) {
       throw new Error(`Renderer returned an unsafe ${name} artifact`);
     }
     const bytes = Buffer.byteLength(body, "utf8");
@@ -301,7 +311,19 @@ function validateArtifacts(rendered: StaticSvgArtifacts & Record<string, string>
       if (bytes > (isManagedSceneArtifactName(name) ? SCENE_MOTION_BUDGET.bytes : MAX_ARTIFACT_BYTES)) throw new Error(`${name} exceeded the static artifact size limit`);
       if (/<script\b|<foreignObject\b|<image\b/i.test(body)) throw new Error(`${name} contains a forbidden SVG element`);
     } else {
-      if (bytes > MAX_TEXT_ARTIFACT_BYTES) throw new Error(`${name} exceeded the static text artifact size limit`);
+      if (bytes > textArtifactLimit(name)) throw new Error(`${name} exceeded the static text artifact size limit`);
+      if (name.endsWith(".html")) {
+        if (!body.startsWith("<!doctype html>")) throw new Error(`Renderer returned an invalid ${name} artifact`);
+        // The embeddable viewer must stay inert: no script, frame, form, or any subresource load.
+        // Text content is escaped, so every `<` begins a renderer-written tag; only tags and the
+        // style block are inspected, so ordinary prose such as "url(" cannot trip the check.
+        const tags = body.match(/<[^>]*>/g) ?? [];
+        const styles = [...body.matchAll(/<style>([\s\S]*?)<\/style>/gi)].map((match) => match[1]!).join("\n");
+        if (tags.some((tag) => /^<\/?(script|iframe|object|embed|form|link|img|base|svg|video|audio|source)\b|\s(src|srcset|on[a-z]+)\s*=/i.test(tag))
+          || /url\(|@import|expression\(/i.test(styles)) {
+          throw new Error(`${name} contains a forbidden HTML element or attribute`);
+        }
+      }
       if (name.endsWith(".json")) {
         try { JSON.parse(body); } catch { throw new Error(`${name} is not valid JSON`); }
       }
@@ -530,7 +552,7 @@ async function previouslyWritten(outputDir: string): Promise<ReadonlyMap<string,
     if (seen.has(artifactPath)) return new Map();
     seen.add(artifactPath);
     const limit = isManagedSceneArtifactName(artifactPath) ? SCENE_MOTION_BUDGET.bytes
-      : artifactPath.endsWith(".svg") ? MAX_ARTIFACT_BYTES : MAX_TEXT_ARTIFACT_BYTES;
+      : artifactPath.endsWith(".svg") ? MAX_ARTIFACT_BYTES : textArtifactLimit(artifactPath);
     if (!artifact || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 0 || artifact.bytes > limit ||
       typeof artifact.sha256 !== "string" || !/^[a-f0-9]{64}$/u.test(artifact.sha256)) continue;
     owned.set(artifactPath, { path: artifactPath, bytes: artifact.bytes, sha256: artifact.sha256 });

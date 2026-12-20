@@ -119,7 +119,15 @@ current open work, and top-two repository concentration. It permanently labels t
 `activity flow · not quality or impact`; it does not claim a productivity score, global percentile,
 equivalent headcount, code quality, effort, or delivered user value.
 
-`projects.json`, `projects.md`, and `delivery.json` are reserved CommitAtlas-managed names inside
+Add `"story": { "repo": "<owner>/<repo>", "path": "<tracked history file>" }` to emit an embeddable
+history of one configured project: `story.json` (data, `commitatlas-story` v1) and `story.html`, a
+script-free viewer whose Content-Security-Policy forbids every subresource load. Events are either
+owner-declared in the tracked file or observed in the same snapshot (latest release and push), and
+each says which. See [STORY_EXPORT.md](../../docs/STORY_EXPORT.md) for the input and output shapes
+and how a static page embeds them.
+
+`projects.json`, `projects.md`, `delivery.json`, `story.json`, and `story.html` are reserved
+CommitAtlas-managed names inside
 `outputDir`: a run that selects the corresponding card overwrites whatever sits at those paths, so
 do not keep hand-written files there. Reserving the names does not license deleting them.
 Stale-artifact cleanup requires the previous v1 `manifest.json` in that directory to identify
