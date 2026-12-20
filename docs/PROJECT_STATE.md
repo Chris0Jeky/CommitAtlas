@@ -5,6 +5,18 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Repository story export — 2026-12-20
+
+The static generator's optional `story` config emits `story.json` (`commitatlas-story` v1) and a
+script-free `story.html` viewer for one configured project, through the same render → validate →
+manifest → owned-cleanup path as every other artifact. Input is a tracked, bounded
+`commitatlas-story-history` v1 file; each event is labelled `declared` (owner text) or `observed`
+(latest published release and latest push from the snapshot). The project block is the exact
+catalog v2 entry. The viewer's CSP is `default-src 'none'; style-src 'unsafe-inline'`, and the
+writer rejects HTML with scripts, frames, subresource attributes or style URLs. A golden fixture test
+pins both files. No Action output, hosted route or Studio surface exists yet. See
+`docs/STORY_EXPORT.md`.
+
 ## Delivery loop scene — 2026-12-17
 
 Issue #149 adds the static-only `delivery-loop` signature scene (`survey`, `none | ambient`, map
