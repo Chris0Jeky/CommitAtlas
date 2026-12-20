@@ -135,16 +135,17 @@ Or render your own markup from the data, same origin, no third-party request:
 ```
 
 Check `kind` and `schemaVersion` before reading anything else, and use `textContent` (not
-`innerHTML`) for every string: the export is escaped for its own viewer, not for yours.
+`innerHTML`) for every string: `story.json` carries owner text verbatim, so a title can hold `<`,
+`&` or markup. Only `story.html` escapes that text, for its own markup.
 
 ## Proof
 
 `packages/static/tests/story.test.mjs` renders the synthetic fixture and compares both files byte for
 byte with `expected.story.json` and `expected.story.html` beside it, asserts the v1 key order, checks
-the viewer is inert and escapes hostile text, exercises every input rejection, and runs the full
-`generateStaticFromSnapshot` write/manifest/cleanup path in a temporary Git repository. After an
-intentional, documented shape change, regenerate the golden files with
-`UPDATE_STORY_GOLDEN=1 node --test tests/story.test.mjs` from `packages/static` (after
+the viewer is inert and escapes hostile text while `story.json` keeps it verbatim, exercises every
+input rejection, and runs the full `generateStaticFromSnapshot` write/manifest/cleanup path in a
+temporary Git repository. After an intentional, documented shape change, regenerate the golden
+files with `UPDATE_STORY_GOLDEN=1 node --test tests/story.test.mjs` from `packages/static` (after
 `npm run build`) and review the diff.
 
 ## Not included

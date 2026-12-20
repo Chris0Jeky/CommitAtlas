@@ -78,6 +78,18 @@ test("story.html is a self-contained, inert viewer that escapes owner text", () 
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quotes&quot;/);
   // Only absolute https://github.com links appear, as plain anchors.
   for (const [, href] of html.matchAll(/href="([^"]*)"/g)) assert.match(href, /^https:\/\/github\.com\/octocat\/atlas\//);
+
+});
+
+test("story.json carries owner text verbatim; only story.html escapes it", () => {
+  // docs/STORY_EXPORT.md tells consumers to use textContent because the JSON is not HTML-escaped.
+  const input = JSON.parse(historyBytes);
+  input.events[0].title = `Fish & <b>chips</b> "quoted"`;
+  const artifacts = renderStoryArtifacts(snapshot(), config(), parseStoryHistory(input));
+  const story = JSON.parse(artifacts["story.json"]);
+  assert.equal(story.events.find((event) => event.date === "2025-09-02").title, `Fish & <b>chips</b> "quoted"`);
+  assert.doesNotMatch(artifacts["story.json"], /&amp;|&lt;|&quot;/);
+  assert.match(artifacts["story.html"], /Fish &amp; &lt;b&gt;chips&lt;\/b&gt; &quot;quoted&quot;/);
 });
 
 test("owner history is validated before anything is rendered", () => {
