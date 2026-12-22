@@ -99,13 +99,13 @@ interface VersionTag { readonly tag: RecordedTag; readonly version: string; read
 const VERSION = /^[vV]?((?:0|[1-9]\d{0,3})(?:([._])(?:0|[1-9]\d{0,3})(?:\2(?:0|[1-9]\d{0,3})){0,2})?)$/u;
 /**
  * Whether a tag name looks like a release version (no pre-release suffix), and how weighty it is: 0 major, 1 minor, 2 patch.
- * It may start with the project's own name or the word release, and may then be spelt with underscores: `curl-8_10_0`.
+ * It may start with the project's own name or the word release, and after that, or after a v, it may be spelt with underscores: `curl-8_10_0`.
  * Bare underscores are more often a date than a version.
  */
 export function versionWeight(name: string, project = ""): { version: string; tier: 0 | 1 | 2 } | undefined {
   const lead = [project.toLowerCase(), "release"].find((word) => word !== "" && name.toLowerCase().startsWith(word) && /^[-_]/u.test(name.slice(word.length)));
   const match = VERSION.exec(lead ? name.slice(lead.length + 1) : name);
-  if (!match || (match[2] === "_" && !lead)) return undefined;
+  if (!match || (match[2] === "_" && !lead && !/^v/iu.test(name))) return undefined;
   const version = match[1]!.replaceAll("_", ".");
   const parts = version.split(".").map(Number);
   if (parts.length === 1 && parts[0]! > 99) return undefined;
