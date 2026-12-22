@@ -138,6 +138,9 @@ describe("buildStoryRecording", () => {
     expect(versionWeight("2.3.0")?.tier).toBe(1);
     expect(versionWeight("v2.3.4")?.tier).toBe(2);
     expect(versionWeight("v2.0.0-rc1")).toBeUndefined();
+    expect(versionWeight("curl-8_10_0", "curl")).toEqual({ version: "8.10.0", tier: 1 });
+    expect(versionWeight("release-3.0", "curl")).toEqual({ version: "3.0", tier: 0 });
+    for (const name of ["rc-8_24_0", "tiny-curl-8_4_0", "curl-8_10_0-pre1", "curl8_10_0", "8_10.0"]) expect(versionWeight(name, "curl"), name).toBeUndefined();
   });
 
   it("finds quiet stretches, counting merges as commits, and the return after one", () => {
@@ -149,6 +152,17 @@ describe("buildStoryRecording", () => {
     expect(quiet).toHaveLength(2);
     expect(recording.moments.some((moment) => moment.title === "Work resumes")).toBe(true);
     expect(recording.chapters.map((chapter) => chapter.title)).toContain("The long quiet");
+  });
+
+  it("tells a second move to the same place from the first", () => {
+    // docs/ grows from a tenth of the work to a half, and then to nearly all of it.
+    const stage = (base: number, start: string, docs: number) => Array.from({ length: 300 }, (_, n) =>
+      commit(base + n, plus(start, n), `change ${base + n}`, [n % 10 < docs ? `docs/file${n % 5}.md` : `src/file${n % 9}.ts`]));
+    const titles = build([...stage(0, "2018-01-01", 1), ...stage(1000, "2018-10-28", 5), ...stage(2000, "2019-08-24", 9)], { asOf: "2020-06-18" })
+      .chapters.map((chapter) => chapter.title);
+    expect(titles).toContain("Work moves to docs/");
+    expect(titles).toContain("More work moves to docs/");
+    expect(new Set(titles).size).toBe(titles.length);
   });
 
   it("gives every chapter in a recording a different title and covers the span without gaps", () => {

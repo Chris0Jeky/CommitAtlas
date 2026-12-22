@@ -96,18 +96,23 @@ export function quoteSubject(subject: string): string | undefined {
 }
 
 interface VersionTag { readonly tag: RecordedTag; readonly version: string; readonly tier: 0 | 1 | 2; readonly day: number }
-const VERSION = /^[vV]?((?:0|[1-9]\d{0,3})(?:\.(?:0|[1-9]\d{0,3})){0,3})$/u;
-/** Whether a tag name looks like a release version (no pre-release suffix), and how weighty it is: 0 major, 1 minor, 2 patch. */
-export function versionWeight(name: string): { version: string; tier: 0 | 1 | 2 } | undefined {
-  const match = VERSION.exec(name);
+const VERSION = /^[vV]?((?:0|[1-9]\d{0,3})(?:([._])(?:0|[1-9]\d{0,3})(?:\2(?:0|[1-9]\d{0,3})){0,2})?)$/u;
+/**
+ * Whether a tag name looks like a release version (no pre-release suffix), and how weighty it is: 0 major, 1 minor, 2 patch.
+ * It may start with the project's own name or the word release, and may be spelt with underscores: `curl-8_10_0`.
+ */
+export function versionWeight(name: string, project = ""): { version: string; tier: 0 | 1 | 2 } | undefined {
+  const lead = [project.toLowerCase(), "release"].find((word) => word !== "" && name.toLowerCase().startsWith(word) && /^[-_]/u.test(name.slice(word.length)));
+  const match = VERSION.exec(lead ? name.slice(lead.length + 1) : name);
   if (!match) return undefined;
-  const parts = match[1]!.split(".").map(Number);
+  const version = match[1]!.replaceAll("_", ".");
+  const parts = version.split(".").map(Number);
   if (parts.length === 1 && parts[0]! > 99) return undefined;
   const rest = parts.slice(1);
-  if (parts[0] === 0 && parts[1] === 1 && rest.slice(1).every((part) => part === 0)) return { version: match[1]!, tier: 0 };
-  if (parts[0]! >= 1 && rest.every((part) => part === 0)) return { version: match[1]!, tier: 0 };
-  if (parts.length >= 2 && parts[1]! > 0 && parts.slice(2).every((part) => part === 0)) return { version: match[1]!, tier: 1 };
-  return { version: match[1]!, tier: 2 };
+  if (parts[0] === 0 && parts[1] === 1 && rest.slice(1).every((part) => part === 0)) return { version, tier: 0 };
+  if (parts[0]! >= 1 && rest.every((part) => part === 0)) return { version, tier: 0 };
+  if (parts.length >= 2 && parts[1]! > 0 && parts.slice(2).every((part) => part === 0)) return { version, tier: 1 };
+  return { version, tier: 2 };
 }
 
 /** Variance-minimising cut of `rows` into runs of at least `minLength`, each extra run costing `penalty`. Returns run starts. */
@@ -306,7 +311,7 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
   const span = days;
   const versions: VersionTag[] = [];
   for (const tag of input.tags) {
-    const weight = versionWeight(tag.name);
+    const weight = versionWeight(tag.name, repo.split("/")[1]);
     if (!weight || !SHA.test(tag.sha) || !isRealDate(tag.date)) continue;
     const day = dayOf(tag.date);
     if (day < 0 || day >= days) continue;
@@ -512,8 +517,12 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
     }
     if (shares) before = shares;
     let title: string;
-    if (moved) title = `Work moves to ${placeOf(moved.area)}`;
-    else {
+    if (moved) {
+      const place = placeOf(moved.area);
+      const used = counters.get(place) ?? 0;
+      counters.set(place, used + 1);
+      title = `${["Work", "More work", "Yet more work", "Still more work"][Math.min(used, 3)]} moves to ${place}`;
+    } else {
       const used = counters.get(kind) ?? 0;
       counters.set(kind, used + 1);
       const names = VOCABULARY[kind]!;
