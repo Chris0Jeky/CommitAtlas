@@ -44,7 +44,7 @@ function htmlSecurityPolicy(response) {
 }
 
 test("the built Worker hardens every HTML document, including its not-found page", async () => {
-  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/missing-security-fixture", 404]]) {
+  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/story", 200], ["/story/git/git", 200], ["/story/octocat/nothing", 404], ["/missing-security-fixture", 404]]) {
     const response = await render(path);
     assert.equal(response.status, status, path);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
@@ -1065,6 +1065,25 @@ async function registeredGalleryCount() {
   const findingCount = [...gallery.matchAll(/(?<!function )findingTile\(\)/g)].length;
   return cardCount + sceneCount + findingCount;
 }
+
+test("the stories are served without calling GitHub, and every moment opens a source inside its repository", async () => {
+  const load = (path) => withMockedFetch(() => { throw new Error("stories must not call GitHub"); }, () => request(path));
+  const shelf = await load("/story");
+  assert.equal(shelf.status, 200);
+  const stories = [...new Set([...(await shelf.text()).matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
+  assert.equal(stories.length, 5);
+  for (const path of stories) {
+    const response = await load(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    const repo = path.slice("/story/".length);
+    const moments = /<section\b[^>]*id="moments"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const sources = [...moments.matchAll(/href="(https:[^"]+)"/g)].map((match) => match[1]);
+    assert.ok(sources.length >= 5, path);
+    for (const source of sources) assert.ok(source.startsWith(`https://github.com/${repo}/`), source);
+    assert.match(html, /What this recording does not know/, path);
+  }
+});
 
 test("the gallery lists every registered output without calling GitHub", async () => {
   const load = () => withMockedFetch(() => {
