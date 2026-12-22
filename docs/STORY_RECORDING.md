@@ -43,7 +43,7 @@ Moments (at most 24, in date order; each opens its source on github.com; `observ
 | Mark | Rule |
 | --- | --- |
 | first | the first commit |
-| release | tags that look like versions (no pre-release suffix); x.0.0 and 0.1 before x.y.0; at most 8, never two within 2% of the span, spread in time |
+| release | tags that look like versions (no pre-release suffix), also after the project's own name or `release-`, where `_` may stand for `.` as in `curl-8_10_0`; x.0.0 and 0.1 before x.y.0; at most 8, never two within 2% of the span, spread in time |
 | area | the first commit in a named area that did not exist in the first step; the 4 largest; not a split folder whose subfolder came first |
 | sweep | the commit that changed the most paths after the first 2% of the span, if at least 30 and 10 times the average |
 | busiest | the step with the most commits, if at least 3 and 1.5 times the average |
@@ -66,7 +66,7 @@ Titles come from fixed rules: Landfall (first), The long quiet (almost no commit
 it), The present shore (last), The surge (at least 1.8 times the project's mean pace), Slack water (at
 most 0.35 times). Any other chapter is named after the area whose share of the changes grew most since
 the chapter before, when it grew by 8 points or more ("Work moves to docs/"), and is Steady ground
-otherwise. A repeat takes a qualifier, such as "A second surge". The line under a title states only
+otherwise. A repeat takes a qualifier, such as "A second surge" or "More work moves to docs/". When no such title fits in 60 characters, the chapter is named by its pace. The line under a title states only
 dates, a commit count and shares of change.
 
 ## Without installing anything

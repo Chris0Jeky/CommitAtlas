@@ -74,7 +74,8 @@ export const SOURCE_REPOSITORY = "https://github.com/Chris0Jeky/CommitAtlas";
 export const INDEXABLE_PAGES: readonly string[] = [
   "/", "/studio", "/gallery",
   "/story",
-  "/story/git/git", "/story/d3/d3", "/story/excalidraw/excalidraw", "/story/antirez/kilo", "/story/Chris0Jeky/CommitAtlas",
+  "/story/git/git", "/story/python/cpython", "/story/facebook/react", "/story/curl/curl", "/story/redis/redis", "/story/d3/d3", "/story/jquery/jquery",
+  "/story/excalidraw/excalidraw", "/story/antirez/kilo", "/story/Chris0Jeky/CommitAtlas",
 ];
 
 /** What a shared link shows. Made from the pages themselves by `scripts/story-pictures.mjs`. */

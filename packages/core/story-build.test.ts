@@ -138,6 +138,12 @@ describe("buildStoryRecording", () => {
     expect(versionWeight("2.3.0")?.tier).toBe(1);
     expect(versionWeight("v2.3.4")?.tier).toBe(2);
     expect(versionWeight("v2.0.0-rc1")).toBeUndefined();
+    expect(versionWeight("curl-8_10_0", "curl")).toEqual({ version: "8.10.0", tier: 1 });
+    expect(versionWeight("release-3.0", "curl")).toEqual({ version: "3.0", tier: 0 });
+    expect(versionWeight("v8_10_0")).toEqual({ version: "8.10.0", tier: 1 });
+    const tagged = build(history(), { tags: [{ name: "name-3_0_0", sha: sha(60), date: plus("2020-01-01", 180) }] });
+    expect(tagged.moments.filter((moment) => moment.mark === "release").map((moment) => [moment.title, moment.detail])).toEqual([["Version 3.0.0", "Git tag name-3_0_0."]]);
+    for (const name of ["rc-8_24_0", "tiny-curl-8_4_0", "curl-8_10_0-pre1", "curl8_10_0", "8_10.0", "curl-8_10.0", "2026_12_22"]) expect(versionWeight(name, "curl"), name).toBeUndefined();
   });
 
   it("finds quiet stretches, counting merges as commits, and the return after one", () => {
@@ -149,6 +155,28 @@ describe("buildStoryRecording", () => {
     expect(quiet).toHaveLength(2);
     expect(recording.moments.some((moment) => moment.title === "Work resumes")).toBe(true);
     expect(recording.chapters.map((chapter) => chapter.title)).toContain("The long quiet");
+  });
+
+  it("tells a second move to the same place from the first", () => {
+    // docs/ grows from a tenth of the work to a half, and then to nearly all of it.
+    const stage = (base: number, start: string, docs: number) => Array.from({ length: 300 }, (_, n) =>
+      commit(base + n, plus(start, n), `change ${base + n}`, [n % 10 < docs ? `docs/file${n % 5}.md` : `src/file${n % 9}.ts`]));
+    const titles = build([...stage(0, "2018-01-01", 1), ...stage(1000, "2018-10-28", 5), ...stage(2000, "2019-08-24", 9)], { asOf: "2020-06-18" })
+      .chapters.map((chapter) => chapter.title);
+    expect(titles).toContain("Work moves to docs/");
+    expect(titles).toContain("More work moves to docs/");
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it("keeps every title different and within its limit, however often work moves to a folder with a long name", () => {
+    for (const [folder, third] of [["docs", "Yet more work moves to docs/"], ["a-folder-with-a-rather-long-name-indeed", "Steady ground"]] as const) {
+      const commits = Array.from({ length: 5 }, (_, step) => Array.from({ length: 270 }, (_, n) =>
+        commit(step * 1000 + n, plus("2018-01-01", step * 90 + Math.floor(n / 3)), "change", [n % 10 < 1 + 2 * step ? `${folder}/file${n % 5}.md` : `src/file${n % 9}.ts`]))).flat();
+      const recording = build(commits, { asOf: "2019-03-26" });
+      const titles = recording.chapters.map((chapter) => chapter.title);
+      expect(parseStoryRecording(recording)).toEqual(recording);
+      expect(titles).toEqual(["Landfall", `Work moves to ${folder}/`, `More work moves to ${folder}/`, third, "The present shore"]);
+    }
   });
 
   it("gives every chapter in a recording a different title and covers the span without gaps", () => {
