@@ -8,7 +8,7 @@
  * Run it against a local server after a recording or the scene changes. A drawing from a graphics
  * card is not byte for byte repeatable, so tests check only that the files exist and stay small.
  */
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -75,9 +75,10 @@ try {
       const file = path.join(out, frame.file);
       const box = await page.locator(".isle-scene").boundingBox();
       const clip = frame.clip ? { ...frame.clip, x: box.x + frame.clip.x, y: box.y + frame.clip.y } : box;
-      const { length } = await page.screenshot({ path: file, type: "jpeg", quality: frame.quality ?? 84, clip });
+      const picture = await page.screenshot({ type: "jpeg", quality: frame.quality ?? 84, clip });
       // Bare sea is 11 KB: the page was still drawing, or was reloaded by an edit.
-      if (length < 20_000) throw new Error(`${path.relative(root, file)} came out empty. Take it again.`);
+      if (picture.length < 20_000) throw new Error(`${path.relative(root, file)} came out empty. Take it again.`);
+      await writeFile(file, picture);
       console.log(path.relative(root, file));
       await page.close();
     }

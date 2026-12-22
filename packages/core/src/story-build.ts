@@ -99,12 +99,13 @@ interface VersionTag { readonly tag: RecordedTag; readonly version: string; read
 const VERSION = /^[vV]?((?:0|[1-9]\d{0,3})(?:([._])(?:0|[1-9]\d{0,3})(?:\2(?:0|[1-9]\d{0,3})){0,2})?)$/u;
 /**
  * Whether a tag name looks like a release version (no pre-release suffix), and how weighty it is: 0 major, 1 minor, 2 patch.
- * It may start with the project's own name or the word release, and may be spelt with underscores: `curl-8_10_0`.
+ * It may start with the project's own name or the word release, and may then be spelt with underscores: `curl-8_10_0`.
+ * Bare underscores are more often a date than a version.
  */
 export function versionWeight(name: string, project = ""): { version: string; tier: 0 | 1 | 2 } | undefined {
   const lead = [project.toLowerCase(), "release"].find((word) => word !== "" && name.toLowerCase().startsWith(word) && /^[-_]/u.test(name.slice(word.length)));
   const match = VERSION.exec(lead ? name.slice(lead.length + 1) : name);
-  if (!match) return undefined;
+  if (!match || (match[2] === "_" && !lead)) return undefined;
   const version = match[1]!.replaceAll("_", ".");
   const parts = version.split(".").map(Number);
   if (parts.length === 1 && parts[0]! > 99) return undefined;
@@ -516,13 +517,16 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
       if (areas[area]!.label !== REST && shares[area]! - old[area]! >= MOVE_SHARE && placeOf(area).length <= 40) moved = { area, from: old[area]!, to: shares[area]! };
     }
     if (shares) before = shares;
-    let title: string;
+    let title: string | null = null;
     if (moved) {
       const place = placeOf(moved.area);
-      const used = counters.get(place) ?? 0;
-      counters.set(place, used + 1);
-      title = `${["Work", "More work", "Yet more work", "Still more work"][Math.min(used, 3)]} moves to ${place}`;
-    } else {
+      const used = counters.get(`to ${place}`) ?? 0;
+      counters.set(`to ${place}`, used + 1);
+      const lead = ["Work", "More work", "Yet more work", "Still more work", "Even more work"][used];
+      // A long name does not always leave room to say that this is another move.
+      if (lead && `${lead} moves to ${place}`.length <= 60) title = `${lead} moves to ${place}`;
+    }
+    if (title === null) {
       const used = counters.get(kind) ?? 0;
       counters.set(kind, used + 1);
       const names = VOCABULARY[kind]!;

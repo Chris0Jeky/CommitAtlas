@@ -119,7 +119,8 @@ async function scheduleRetry({ target, attempt, reason, sleep, report }) {
 export const SITEMAP_PATHS = Object.freeze([
   "/", "/studio", "/gallery",
   "/story",
-  "/story/git/git", "/story/d3/d3", "/story/excalidraw/excalidraw", "/story/antirez/kilo", "/story/Chris0Jeky/CommitAtlas",
+  "/story/git/git", "/story/python/cpython", "/story/facebook/react", "/story/curl/curl", "/story/redis/redis", "/story/d3/d3", "/story/jquery/jquery",
+  "/story/excalidraw/excalidraw", "/story/antirez/kilo", "/story/Chris0Jeky/CommitAtlas",
 ]);
 
 /** Undo the five predefined XML entities app/sitemap.xml/route.ts escapes. */

@@ -255,6 +255,7 @@
   .story-shelf img { grid-column: 1; grid-row: 1 / span 4; margin: 3px 0 0; }
   .story-shelf :is(.shelf-name, .shelf-about, .shelf-sum) { grid-column: 2; grid-row: auto; align-self: start; }
   .shelf-name { line-height: 1.1; }
+  .shelf-sum { white-space: normal; }
   .shelf-about { font-size: 14px; line-height: 1.4; }
   .story-sea [data-layout="tall"] { display: block; }
   .story-sea [data-layout="wide"] { display: none; }

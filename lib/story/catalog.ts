@@ -22,7 +22,7 @@ export interface StoryEntry {
 
 export const STORIES: readonly StoryEntry[] = [
   { recording: git as unknown as StoryRecording, about: "The version control system that records everything else here." },
-  { recording: cpython as unknown as StoryRecording, about: "The Python language itself: its interpreter, its library and its manual." },
+  { recording: cpython as unknown as StoryRecording, about: "The interpreter behind the python command, with its library and its manual." },
   { recording: react as unknown as StoryRecording, about: "The JavaScript library that builds a page out of components." },
   { recording: curl as unknown as StoryRecording, about: "The tool and library that move data from one address to another." },
   { recording: redis as unknown as StoryRecording, about: "A database that keeps its data in memory." },
