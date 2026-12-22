@@ -6,13 +6,56 @@ import { buildStoryIsland } from "./island.js";
  * The still image of a story recording: one SVG chart of the island a history makes.
  *
  * Seen from straight above, like a page from a sea atlas redrawn for an instrument panel. It is
- * meant for an `<img>` in a README, so it holds no script, no style sheet, no animation, no filter
- * and no external resource. Every contour is drawn once in `<defs>` and shared with `<use>`.
+ * meant for an `<img>` in a README, so it holds no script, no filter and no external resource. Every
+ * contour is drawn once in `<defs>` and shared with `<use>`.
+ *
+ * With `motion: "grow"` one small style sheet raises the island from its first commit to the shore,
+ * twice, and then rests. The picture under the motion is the still chart, so a reader who prefers no
+ * motion, or a viewer that ignores the style sheet, sees exactly that.
  */
 export type StoryPlateLayout = "wide" | "tall";
 export interface StoryPlateOptions {
   readonly theme?: ThemeName;
   readonly layout?: StoryPlateLayout;
+  readonly motion?: "still" | "grow";
+}
+
+/** Two rounds of 22 seconds: a README picture comes to rest within 45. */
+const GROW_SECONDS = 22;
+const GROW_ROUNDS = 2;
+/** The part of a round, in percent, in which the history passes. Every step of time takes the same share. */
+const GROW_FROM = 6;
+const GROW_TO = 64;
+
+/** Collects what appears when, and writes the one style sheet for it. A still plate gets neither. */
+class Growth {
+  private readonly keys = new Set<number>();
+  constructor(readonly on: boolean, private readonly rings: number, private readonly origin: string) {}
+  /** `markup` appears as the history reaches `ring`; land also swells out from the summit. */
+  at(ring: number, markup: string, land = false): string {
+    if (!this.on) return markup;
+    const share = Math.min(1, Math.max(0, ring / Math.max(1, this.rings)));
+    const key = Math.round((GROW_FROM + share * (GROW_TO - GROW_FROM)) * 10);
+    this.keys.add(key);
+    return `<g class="${land ? "l " : ""}t${key}">${markup}</g>`;
+  }
+  /** Names and other marks that belong to the finished island. */
+  last(markup: string): string { return this.on ? `<g class="n">${markup}</g>` : markup; }
+  /** The hand on the age strip, resting at its far end. */
+  hand(x: number, y: number, width: number, colour: string): string {
+    return this.on ? `<path class="h" d="M${num(x + width)} ${num(y - 4)}v15" stroke="${colour}" stroke-width="2" stroke-linecap="round" style="--w:-${num(width)}px"/>` : "";
+  }
+  style(): string {
+    if (!this.on) return "";
+    const play = `${GROW_SECONDS}s linear ${GROW_ROUNDS}`;
+    const appear = (name: string, until: number) => `@keyframes ${name}{0%,1.5%{opacity:1}4%,${num(until - 2)}%{opacity:0;transform:var(--s,none)}${num(until)}%,to{opacity:1;transform:none}}`;
+    const keys = [...this.keys].sort((a, b) => a - b);
+    return "<style>@media (prefers-reduced-motion:no-preference){" +
+      `.l{--s:scale(.9);transform-origin:${this.origin}}` +
+      keys.map((key) => `.t${key}{animation:t${key} ${play}}`).join("") + `.n{animation:n ${play}}.h{animation:h ${play}}}` +
+      keys.map((key) => appear(`t${key}`, key / 10)).join("") + appear("n", GROW_TO + 4) +
+      `@keyframes h{0%,1.5%{transform:none}4%,${GROW_FROM}%{transform:translateX(var(--w))}${GROW_TO}%,to{transform:none}}</style>`;
+  }
 }
 
 type RGB = readonly [number, number, number];
@@ -316,8 +359,9 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
 
   // ---- cliffs: where many rings lie within a pixel or two of each other ----
   const delta = 1.5 / scale;
-  const cliffStrokes = new Map<number, string[]>();
-  const hachures: string[] = [];
+  interface Cliff { readonly ring: number; readonly d: string }
+  const cliffStrokes = new Map<number, Cliff[]>();
+  const hachures: Cliff[] = [];
   let hachureBudget = 700;
   for (let ring = 1; ring <= rings; ring += 1) {
     const strength: number[] = new Array(STORY_BINS).fill(0);
@@ -348,7 +392,7 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
       const d = splinePath(isFull ? points : [...points], isFull);
       if (!d) continue;
       const list = cliffStrokes.get(strokeWidth) ?? [];
-      list.push(d); cliffStrokes.set(strokeWidth, list);
+      list.push({ ring: ring + top, d }); cliffStrokes.set(strokeWidth, list);
       if (top >= 4 && hachureBudget > 0) {
         const writer: string[] = [];
         for (let index = 0; index < arc.length; index += 2) {
@@ -361,7 +405,7 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
           void bin;
         }
         hachureBudget -= writer.length;
-        hachures.push(writer.join(""));
+        hachures.push({ ring: ring + top, d: writer.join("") });
       }
     }
   }
@@ -487,6 +531,7 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
 
   const defs: string[] = [];
   const body: string[] = [];
+  const growth = new Growth(options.motion === "grow", rings, `${num(ox)}px ${num(oy)}px`);
   const inside: Box = { x0: frame.inset + 6, y0: frame.inset + 6, x1: width - frame.inset - 6, y1: height - frame.inset - 6 };
   defs.push(`<clipPath id="${prefix}c"><rect x="${inside.x0}" y="${inside.y0}" width="${inside.x1 - inside.x0}" height="${inside.y1 - inside.y0}"/></clipPath>`);
   const glowRadius = scale * 1.15;
@@ -522,22 +567,28 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
       defs.push(`<path id="${prefix}${index}" d="${band.path}"/>`);
       const dark = mix(colour, look.shadow, look.dark ? 0.66 : 0.55);
       const light = mix(colour, look.light, look.dark ? 0.34 : 0.55);
-      body.push(`<use href="#${prefix}${index}" x="${num(offset)}" y="${num(offset)}" fill="${hex(dark)}"/>`);
-      body.push(`<use href="#${prefix}${index}" x="${num(-offset * 0.9)}" y="${num(-offset * 0.9)}" fill="${hex(light)}"/>`);
-      body.push(`<use href="#${prefix}${index}" fill="${hex(colour)}" stroke="${darkInk}" stroke-opacity="${band.heavy ? 0.78 : 0.36}" stroke-width="${num((band.heavy ? 1.15 : 0.5) * unit)}"/>`);
+      body.push(growth.at(band.ring, `<use href="#${prefix}${index}" x="${num(offset)}" y="${num(offset)}" fill="${hex(dark)}"/>` +
+        `<use href="#${prefix}${index}" x="${num(-offset * 0.9)}" y="${num(-offset * 0.9)}" fill="${hex(light)}"/>` +
+        `<use href="#${prefix}${index}" fill="${hex(colour)}" stroke="${darkInk}" stroke-opacity="${band.heavy ? 0.78 : 0.36}" stroke-width="${num((band.heavy ? 1.15 : 0.5) * unit)}"/>`, true));
     }
     body.push("</g>");
   }
   // coastline
   if (shoreOutline.length) {
     defs.push(`<path id="${prefix}s" d="${splinePath(shoreOutline, true)}"/>`);
-    body.push(`<use href="#${prefix}s" fill="none" stroke="${hex(mix(look.ramp[0]!, look.light, look.dark ? 0.3 : 0.1))}" stroke-opacity=".55" stroke-width="${num(0.9 * unit)}"/>`);
+    body.push(growth.at(rings, `<use href="#${prefix}s" fill="none" stroke="${hex(mix(look.ramp[0]!, look.light, look.dark ? 0.3 : 0.1))}" stroke-opacity=".55" stroke-width="${num(0.9 * unit)}"/>`));
   }
   // cliffs
   if (cliffStrokes.size) {
     body.push(`<g fill="none" stroke="${darkInk}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".88">`);
-    for (const [strokeWidth, list] of [...cliffStrokes.entries()].sort((a, b) => a[0] - b[0])) body.push(`<path d="${list.join("")}" stroke-width="${num(strokeWidth)}"/>`);
-    if (hachures.length) body.push(`<path d="${hachures.join("")}" stroke-width="${num(0.8 * unit)}" stroke-opacity=".7"/>`);
+    // One path for all the cliffs of one weight; a growing chart needs one for each silence as it ends.
+    const draw = (list: readonly Cliff[], attributes: string) => {
+      const byRing = new Map<number, string>();
+      for (const cliff of list) { const ring = growth.on ? cliff.ring : 0; byRing.set(ring, (byRing.get(ring) ?? "") + cliff.d); }
+      for (const [ring, d] of byRing) body.push(growth.at(ring, `<path d="${d}" ${attributes}/>`));
+    };
+    for (const [strokeWidth, list] of [...cliffStrokes.entries()].sort((a, b) => a[0] - b[0])) draw(list, `stroke-width="${num(strokeWidth)}"`);
+    if (hachures.length) draw(hachures, `stroke-width="${num(0.8 * unit)}" stroke-opacity=".7"`);
     body.push("</g>");
   }
 
@@ -573,7 +624,7 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
       for (const entry of bestList) {
         const colour = ramp(look.ramp, 1 - entry.band.t);
         const luminance = (0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2]) / 255;
-        body.push(`<text x="${num(entry.x)}" y="${num(entry.y + size * 0.36)}" fill="${luminance > 0.42 ? darkInk : hex(look.light)}" stroke="${hex(colour)}">${escapeXml(entry.text)}</text>`);
+        body.push(growth.at(entry.band.ring, `<text x="${num(entry.x)}" y="${num(entry.y + size * 0.36)}" fill="${luminance > 0.42 ? darkInk : hex(look.light)}" stroke="${hex(colour)}">${escapeXml(entry.text)}</text>`));
       }
       body.push("</g>");
     }
@@ -582,10 +633,12 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
   // sea names
   if (names.length) {
     const leaders = names.map((name) => name.leader).filter(Boolean).join("");
-    if (leaders) body.push(`<path d="${leaders}" fill="none" stroke="${look.muted}" stroke-opacity=".45" stroke-width=".6"/>`);
-    body.push(`<g font-family="${SERIF}" font-style="italic" fill="${look.muted}" fill-opacity=".92" letter-spacing="${num(names[0]!.size * 0.14)}">`);
-    for (const name of names) body.push(`<text x="${num(name.x)}" y="${num(name.y)}" font-size="${name.size}"${name.anchor === "start" ? "" : ` text-anchor="${name.anchor}"`}>${escapeXml(name.text)}</text>`);
-    body.push("</g>");
+    const named: string[] = [];
+    if (leaders) named.push(`<path d="${leaders}" fill="none" stroke="${look.muted}" stroke-opacity=".45" stroke-width=".6"/>`);
+    named.push(`<g font-family="${SERIF}" font-style="italic" fill="${look.muted}" fill-opacity=".92" letter-spacing="${num(names[0]!.size * 0.14)}">`);
+    for (const name of names) named.push(`<text x="${num(name.x)}" y="${num(name.y)}" font-size="${name.size}"${name.anchor === "start" ? "" : ` text-anchor="${name.anchor}"`}>${escapeXml(name.text)}</text>`);
+    named.push("</g>");
+    body.push(growth.last(named.join("")));
   }
 
   // markers
@@ -598,13 +651,13 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
   const markerBody: string[] = [];
   for (const entry of chosen) {
     if (!entry.at) continue;
-    markerBody.push(`<use href="#${prefix}${glyph(entry.moment.origin)}" x="${num(entry.at[0])}" y="${num(entry.at[1])}"/>`);
+    markerBody.push(growth.at(storyRingAt(recording, entry.moment.date), `<use href="#${prefix}${glyph(entry.moment.origin)}" x="${num(entry.at[0])}" y="${num(entry.at[1])}"/>`));
   }
   body.push(...markerBody);
   body.push(`<g font-family="${SANS}" font-weight="700" font-size="${num(r * 1.05)}" text-anchor="middle">`);
   for (const entry of chosen) {
     if (!entry.at) continue;
-    body.push(`<text x="${num(entry.at[0])}" y="${num(entry.at[1] + r * 0.37)}" fill="${glyphInk(entry.moment.origin)}">${entry.number}</text>`);
+    body.push(growth.at(storyRingAt(recording, entry.moment.date), `<text x="${num(entry.at[0])}" y="${num(entry.at[1] + r * 0.37)}" fill="${glyphInk(entry.moment.origin)}">${entry.number}</text>`));
   }
   body.push("</g>");
 
@@ -614,16 +667,16 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
   body.push(`<rect x="${nl + 5}" y="${nl + 5}" width="${width - nl * 2 - 10}" height="${height - nl * 2 - 10}" fill="none" stroke="${look.frame}" stroke-opacity=".28" stroke-width=".6"/>`);
 
   // cartouche
-  body.push(...cartouche(recording, look, frame, bands.length, step, chosen));
+  body.push(...cartouche(recording, look, frame, growth, step, chosen));
   // key
   body.push(...keyBlock(chosen, look, frame));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">` +
-    `<title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>` +
+    `<title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>${growth.style()}` +
     `<defs>${defs.join("")}</defs>${body.join("")}</svg>`;
 }
 
-function cartouche(recording: StoryRecording, look: Look, frame: Frame, bandCount: number, step: number, chosen: readonly Chosen[]): string[] {
+function cartouche(recording: StoryRecording, look: Look, frame: Frame, growth: Growth, step: number, chosen: readonly Chosen[]): string[] {
   const out: string[] = [];
   const tall = frame.layout === "tall";
   const repo = clean(recording.repo);
@@ -686,6 +739,7 @@ function cartouche(recording: StoryRecording, look: Look, frame: Frame, bandCoun
     const swatches: string[] = [];
     for (let index = 0; index < cells; index += 1) swatches.push(`<rect x="${num(sx + index * cell)}" y="${num(y)}" width="${num(cell + 0.3)}" height="7" fill="${hex(ramp(look.ramp, 1 - index / (cells - 1)))}"/>`);
     out.push(`<g>${swatches.join("")}</g>`);
+    if (growth.on) out.push(growth.hand(sx, y, stripW, look.text));
     out.push(`<text x="${num(sx)}" y="${num(y + 21)}" font-family="${MONO}" font-size="12" fill="${look.muted}">${escapeXml(sameYear ? formatMonth(recording.span.from) : recording.span.from.slice(0, 4))}</text>`);
     out.push(`<text x="${num(sx + stripW)}" y="${num(y + 21)}" font-family="${MONO}" font-size="12" fill="${look.muted}" text-anchor="end">${escapeXml(sameYear ? formatMonth(recording.span.to) : recording.span.to.slice(0, 4))}</text>`);
   }

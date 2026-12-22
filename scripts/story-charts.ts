@@ -1,5 +1,5 @@
 /**
- * Draws the still charts in public/islands from the tracked recordings: `npm run story:charts`.
+ * Draws the charts in public/islands from the tracked recordings: `npm run story:charts`.
  * `lib/story/catalog.test.ts` fails when a tracked chart is not what this writes.
  */
 import { mkdir, writeFile } from "node:fs/promises";

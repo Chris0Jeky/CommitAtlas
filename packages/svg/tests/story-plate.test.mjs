@@ -160,6 +160,27 @@ test("no script, style, animation, external reference or link ever enters the pl
   }
 });
 
+test("a growing plate is the still one with motion on top, and rests within 45 seconds", () => {
+  for (const layout of Object.keys(LAYOUTS)) for (const input of [recording(), heavy(), oneCommit(), quietTail(), hostile()]) {
+    const still = assertWellFormedXml(renderStoryPlate(input, { layout }));
+    const svg = renderStoryPlate(input, { layout, motion: "grow" });
+    const grown = assertWellFormedXml(svg);
+    const count = (document, name) => document.nodes.filter((node) => node.name === name).length;
+    for (const name of ["use", "text", "circle", "rect"]) assert.equal(count(grown, name), count(still, name), name);
+    assert.equal(count(grown, "style"), 1);
+    assert.equal(count(grown, "script"), 0);
+    const css = textOf(grown.nodes.find((node) => node.name === "style"));
+    assert.ok(!/url\(|@import|infinite/iu.test(css));
+    const outside = css.replace(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]*\{[^{}]*\})*\}/u, "").replace(/@keyframes \w+\{(?:[^{}]*\{[^{}]*\})*\}/gu, "");
+    assert.equal(outside, "", "nothing changes the picture for a reader who prefers no motion");
+    for (const [, seconds, rounds] of css.matchAll(/animation:\w+ (\d+)s linear (\d+)/gu)) assert.ok(seconds * rounds <= 45);
+    for (const node of grown.nodes) for (const name of (node.attrs.class ?? "").split(" ").filter((name) => name && name !== "l")) assert.ok(css.includes(`.${name}{animation:${name} `) && css.includes(`@keyframes ${name}{`), name);
+    for (const [, from, to] of css.matchAll(/4%,([\d.]+)%\{opacity:0[^}]*\}([\d.]+)%/gu)) assert.ok(Number(from) >= 4 && Number(to) > Number(from) && Number(to) < 100, `${from} ${to}`);
+    assert.ok(Buffer.byteLength(svg) <= 100 * KIB, `${Buffer.byteLength(svg)} bytes`);
+  }
+  assert.equal(renderStoryPlate(recording(), { motion: "still" }), renderStoryPlate(recording()));
+});
+
 test("every output stays within 90 KiB and uses one decimal at most", () => {
   for (const theme of THEMES) for (const layout of Object.keys(LAYOUTS)) {
     for (const input of [heavy(), heavy("a-much-longer-owner-name/a-much-longer-repository-name"), steady(), quietTail(), hostile()]) {
