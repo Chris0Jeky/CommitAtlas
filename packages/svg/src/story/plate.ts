@@ -231,7 +231,7 @@ function frameFor(layout: StoryPlateLayout): Frame {
     return {
       layout, width: 900, height: 1200, inset: 22, keyMax: 10, markerR: 10, unit: 1.2,
       island: { x0: 60, y0: 396, x1: 840, y1: 908 },
-      reserved: [{ x0: 30, y0: 30, x1: 870, y1: 338 }, { x0: 30, y0: 930, x1: 870, y1: 1170 }],
+      reserved: [{ x0: 30, y0: 30, x1: 870, y1: 388 }, { x0: 30, y0: 930, x1: 870, y1: 1170 }],
     };
   }
   return {
@@ -763,17 +763,26 @@ function keyBlock(chosen: readonly Chosen[], look: Look, frame: Frame): string[]
       lines.forEach((line, lineIndex) => out.push(`<text x="${num(tx)}" y="${num(y + 17 + lineIndex * 15)}" font-family="${SANS}" font-size="12.5" fill="${look.text}">${escapeXml(line)}</text>`));
     }
   });
-  // legend
-  const kinds = new Set(chosen.map((entry) => entry.moment.origin));
-  const legend: string[] = [];
-  if (kinds.has("observed")) legend.push("filled: read from Git");
-  if (kinds.has("derived")) legend.push("hollow: derived by a rule");
-  if (kinds.has("declared")) legend.push("ringed: written by the owner");
-  if (chosen.some((entry) => entry.at === null)) legend.push("dashed: whole project");
-  if (legend.length && tall) {
-    const ly = 1128;
-    out.push(`<text x="${frame.width / 2}" y="${ly}" font-family="${SANS}" font-size="11" fill="${look.muted}" text-anchor="middle">${escapeXml(legend.join("   ·   "))}</text>`);
-    out.push(`<text x="${frame.width / 2}" y="${ly + 17}" font-family="${SANS}" font-size="11" fill="${look.muted}" fill-opacity=".85" text-anchor="middle">A heavy edge with ticks is a cliff, a long silence. Direction is a place in the file tree, clockwise from the top.</text>`);
+  // legend: tall only (the wide layout draws it in the cartouche column)
+  if (tall) {
+    const kinds = new Set(chosen.map((entry) => entry.moment.origin));
+    const items: { readonly glyph: string; readonly text: string }[] = [];
+    if (kinds.has("observed")) items.push({ glyph: "po", text: "Read from Git" });
+    if (kinds.has("derived")) items.push({ glyph: "pd", text: "Derived by a rule" });
+    if (kinds.has("declared")) items.push({ glyph: "px", text: "Written by the owner" });
+    if (chosen.some((entry) => entry.at === null)) items.push({ glyph: "", text: "Whole project, no place" });
+    const ly = 1122;
+    const size = 11.5;
+    const widths = items.map((item) => 2 * 8 + 8 + measure(item.text, size));
+    const total = widths.reduce((sum, value) => sum + value, 0) + (items.length - 1) * 30;
+    let cursor = frame.width / 2 - total / 2;
+    items.forEach((item, index) => {
+      if (item.glyph) out.push(`<use href="#${item.glyph}" x="${num(cursor + 8)}" y="${ly - 4}" transform="translate(${num(cursor + 8)} ${ly - 4}) scale(.8) translate(${num(-(cursor + 8))} ${num(-(ly - 4))})"/>`);
+      else out.push(`<rect x="${num(cursor + 1)}" y="${ly - 11}" width="13" height="13" rx="3" fill="none" stroke="${look.markerFill}" stroke-width="1.3" stroke-dasharray="3 2"/>`);
+      out.push(`<text x="${num(cursor + 24)}" y="${ly}" font-family="${SANS}" font-size="${size}" fill="${look.muted}">${escapeXml(item.text)}</text>`);
+      cursor += widths[index]! + 30;
+    });
+    out.push(`<text x="${frame.width / 2}" y="${ly + 24}" font-family="${SANS}" font-size="11" fill="${look.muted}" fill-opacity=".85" text-anchor="middle">A heavy edge with ticks is a cliff, a long silence. Direction is a place in the file tree, clockwise from the top.</text>`);
   }
   return out;
 }
