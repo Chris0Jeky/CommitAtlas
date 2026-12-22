@@ -47,8 +47,9 @@ describe("buildStoryRecording", () => {
     expect(() => parseStoryRecording(change("first", { url: "https://github.com/owner/name/issues/new" }))).toThrow(/must open the commit/u);
     expect(() => parseStoryRecording(change("quiet", { url: "https://github.com/owner/name/commits?since=2020-01-01&until=2020-01-02" }))).toThrow(/must open the commit/u);
     expect(() => parseStoryRecording(change("first", { origin: "declared" }))).toThrow(/declared/u);
-    expect(() => parseStoryRecording(change("latest", { mark: "count", id: "count-50000" }))).toThrow(/past the last one/u);
-    expect(() => parseStoryRecording(change("latest", { mark: "count", id: "count-soon" }))).toThrow(/past the last one/u);
+    expect(() => parseStoryRecording(change("latest", { mark: "count", id: "count-50000" }))).toThrow(/before the recording holds/u);
+    expect(() => parseStoryRecording(change("latest", { mark: "count", id: "count-soon" }))).toThrow(/before the recording holds/u);
+    expect(() => parseStoryRecording(change("first", { mark: "count", id: "count-20" }))).toThrow(/before the recording holds/u);
     for (const field of ["title", "quote", "detail"]) {
       expect(() => parseStoryRecording(change("first", { [field]: "Thanks to someone@example.invalid" }))).toThrow(/person or an address/u);
     }
@@ -116,6 +117,8 @@ describe("buildStoryRecording", () => {
     const appeared = recording.moments.filter((moment) => moment.mark === "area").map((moment) => moment.title);
     expect(recording.areas.map((area) => area.label)).toEqual(expect.arrayContaining(["src/", "src/lib/"]));
     expect(appeared).toEqual(["docs/ appears"]);
+    const late = build(Array.from({ length: 60 }, (_, n) => commit(n, plus("2020-01-01", n * 10), "step", [n < 20 ? "README.md" : "src/index.ts"])));
+    expect(late.moments.filter((moment) => moment.mark === "area").map((moment) => moment.title)).toEqual(["src/ appears"]);
   });
 
   it("chooses releases by weight, spread in time, at most eight, with the tag url encoded", () => {

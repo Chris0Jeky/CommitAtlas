@@ -62,10 +62,13 @@ const RecordingSchema = z.object({
     if (index > 0 && moment.date < value.moments[index - 1]!.date) fail("Moments must be in date order");
     if (ids.has(moment.id)) fail("Moment ids must be unique");
     ids.add(moment.id);
-    const words = [moment.title, moment.quote ?? "", moment.detail ?? ""];
+    const words = [moment.url ?? "", moment.title, moment.quote ?? "", moment.detail ?? ""];
     // Any `@` could be a mention or an address.
     if (words.some((value) => value.includes("@"))) fail("A moment must not name a person or an address");
-    if (moment.mark === "count" && !(Number(/^count-(\d+)$/u.exec(moment.id)?.[1]) <= value.commits)) fail("A counted commit is past the last one recorded");
+    if (moment.mark === "count") {
+      const by = value.rings.slice(0, Math.floor((storyDay(moment.date) - storyDay(value.span.from)) / value.stepDays) + 1).reduce((sum, ring) => sum + ring.commits, 0);
+      if (!(Number(/^count-(\d+)$/u.exec(moment.id)?.[1]) <= by)) fail("A counted commit comes before the recording holds that many");
+    }
     if ((moment.origin === "declared") !== (moment.mark === "declared")) fail("Only the owner's words are declared");
     if (moment.url === null) {
       if (moment.origin !== "declared") fail("A moment read from Git must name its source");

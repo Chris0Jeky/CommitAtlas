@@ -44,7 +44,7 @@ Moments (at most 24, in date order; each opens its source on github.com; `observ
 | --- | --- |
 | first | the first commit |
 | release | tags that look like versions (no pre-release suffix); x.0.0 and 0.1 before x.y.0; at most 8, never two within 2% of the span, spread in time |
-| area | the first commit in a named area that did not exist in the first step; the 4 largest; not a folder that was split |
+| area | the first commit in a named area that did not exist in the first step; the 4 largest; not a split folder whose subfolder came first |
 | sweep | the commit that changed the most paths after the first 2% of the span, if at least 30 and 10 times the average |
 | busiest | the step with the most commits, if at least 3 and 1.5 times the average |
 | quiet | up to 2 longest stretches with no commit, merges included, of at least 21 days and 3% of the span |

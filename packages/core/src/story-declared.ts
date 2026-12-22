@@ -44,7 +44,7 @@ export function addDeclaredStory(recording: StoryRecording, input: unknown): Sto
   const written = parsed.data.events.filter((event) => event.origin !== "observed");
   const inside = written.filter((event) => event.date >= recording.span.from && event.date <= recording.span.to
     // A recording names nobody, and any `@` could be a mention or an address, so such an entry is left out and counted.
-    && !`${event.title}${event.detail ?? ""}`.includes("@"));
+    && !`${event.title}${event.detail ?? ""}${event.url ?? ""}`.includes("@"));
   const shown = inside.map((event, index) => ({ event, index }))
     .sort((a, b) => EVENT_KINDS.indexOf(a.event.kind) - EVENT_KINDS.indexOf(b.event.kind) || a.index - b.index)
     .slice(0, MAX_DECLARED_MOMENTS).sort((a, b) => (a.event.date < b.event.date ? -1 : a.event.date > b.event.date ? 1 : a.index - b.index));

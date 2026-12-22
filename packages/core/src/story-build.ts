@@ -338,9 +338,10 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
     });
   }
 
-  // The first commit in a named area that did not exist in the first step. A split folder is left out: its own area
-  // holds only the files directly inside it, and the folder itself is as old as the areas split from it.
-  const lateAreas = areas.map((area, index) => ({ area, index })).filter(({ area }) => area.label !== REST && area.label !== TOP_LEVEL && !split.has(area.label)
+  // The first commit in a named area that did not exist in the first step. A split folder's own area
+  // holds only the files directly inside it, so it is left out when a subfolder came first.
+  const firstUnder = (label: string) => Math.min(...[...firstByKey].filter(([key]) => key.startsWith(label)).map(([, index]) => index));
+  const lateAreas = areas.map((area, index) => ({ area, index })).filter(({ area }) => area.label !== REST && area.label !== TOP_LEVEL && firstUnder(area.label) === firstIndexOf(area.label)
     && dayOf(area.since) >= stepDays).sort((a, b) => b.area.touches - a.area.touches || a.index - b.index).slice(0, 4);
   for (const { area } of lateAreas) {
     const commit = commits[firstIndexOf(area.label)]!;
