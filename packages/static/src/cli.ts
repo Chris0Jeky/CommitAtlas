@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { generateStatic } from "./generate.js";
-import { runRecord } from "./story-record.js";
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   if (argv[0] === "record") {
+    const { runRecord } = await import("./story-record.js");
     process.stdout.write(await runRecord(argv));
     return;
   }
@@ -25,7 +25,7 @@ function parseArguments(argv: readonly string[]): {
   asOf?: string;
   dryRun?: boolean;
 } {
-  if (argv[0] !== "generate") throw new Error("Usage: commitatlas generate [--config PATH] [--output-dir PATH] [--as-of YYYY-MM-DD] [--dry-run] | commitatlas record --repo owner/name --git-dir PATH --out FILE [--as-of YYYY-MM-DD]");
+  if (argv[0] !== "generate") throw new Error("Usage: commitatlas generate [--config PATH] [--output-dir PATH] [--as-of YYYY-MM-DD] [--dry-run] | commitatlas record --repo owner/name --git-dir PATH --out FILE [--as-of YYYY-MM-DD] [--story FILE]");
   const parsed: { configPath?: string; outputDir?: string; asOf?: string; dryRun?: boolean } = {};
   const seen = new Set<string>();
   for (let index = 1; index < argv.length; index += 1) {
