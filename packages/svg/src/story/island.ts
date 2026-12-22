@@ -21,6 +21,8 @@ export interface StoryIsland {
   reach(ring: number, bin: number): number;
   /** The ring at which each cell of a square chart became land; above `rings` it is still sea. */
   field(size: number): Float32Array;
+  /** The same, some rows at a time, so a page can fill a large field without freezing. */
+  fillField(cells: Float32Array, size: number, fromRow: number, toRow: number): void;
   readonly bounds: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
 }
 
@@ -75,9 +77,8 @@ export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings
     left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
   }
 
-  const field = (size: number) => {
-    const cells = new Float32Array(size * size);
-    for (let row = 0; row < size; row += 1) {
+  const fillField = (cells: Float32Array, size: number, fromRow: number, toRow: number) => {
+    for (let row = fromRow; row < Math.min(size, toRow); row += 1) {
       for (let column = 0; column < size; column += 1) {
         const [x, y] = bend.fromChart(((column + 0.5) / size) * 2 - 1, ((row + 0.5) / size) * 2 - 1);
         const distance = Math.hypot(x, y);
@@ -99,10 +100,14 @@ export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings
         cells[row * size + column] = value;
       }
     }
+  };
+  const field = (size: number) => {
+    const cells = new Float32Array(size * size);
+    fillField(cells, size, 0, size);
     return cells;
   };
 
-  return { rings, bins, place, reach, field, bounds: { left, top, right, bottom } };
+  return { rings, bins, place, reach, field, fillField, bounds: { left, top, right, bottom } };
 }
 
 function blurCircle(values: readonly number[], sigma: number): Float64Array {
