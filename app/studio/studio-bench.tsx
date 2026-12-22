@@ -29,13 +29,38 @@ export function StudioThemeSwatches({ value, onChange }: { value: string; onChan
 }
 
 interface StageLabels { login: string; demo: boolean; layout: "wide" | "compact" }
-interface StageShown extends StageLabels { url: string; objectUrl: string }
+/** A picture the stage holds: what it shows, and which Preview run asked for it. */
+interface StageShown extends StageLabels { url: string; objectUrl: string; run: unknown }
+
+/** Fetches a card and resolves once the browser has decoded it, so nothing is labelled before it can be seen. */
+async function loadCard(url: string, signal: AbortSignal): Promise<string> {
+  const response = await fetch(url, { signal, redirect: "error", cache: "no-cache" });
+  if (!response.ok) throw new Error("card request failed");
+  const blob = await response.blob();
+  if (!blob.type.startsWith("image/svg")) throw new Error("not an svg");
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("card did not decode"));
+      image.src = objectUrl;
+    });
+    signal.throwIfAborted();
+    return objectUrl;
+  } catch (error) {
+    URL.revokeObjectURL(objectUrl);
+    throw error;
+  }
+}
 
 /**
  * The framed card on the workbench. `target` is a card route the page has already decided is safe
- * to request. The picture is fetched and decoded first, and the chip, caption and alt text switch
- * together with it, so a label never describes a picture that has not arrived. A live route is
- * requested only for a new Preview run (`run`); otherwise the live picture already held is shown.
+ * to request. The chip, caption and alt text switch together with the picture, so a label never
+ * describes a picture that has not arrived.
+ *
+ * A synthetic card is redrawn whenever the draft changes. A live card is requested exactly once per
+ * Preview run (`run`): leaving for a synthetic draft neither cancels nor repeats that request.
  */
 export function StudioBenchStage({ target, run, note, waiting, retention, children }: {
   target: StageLabels & { url: string };
@@ -48,51 +73,47 @@ export function StudioBenchStage({ target, run, note, waiting, retention, childr
   children?: ReactNode;
 }) {
   const [held, setHeld] = useState<{ demo: StageShown | null; live: StageShown | null; last: StageShown | null }>({ demo: null, live: null, last: null });
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState({ demo: false, live: false });
   const adoptedRun = useRef<unknown>(null);
+  const liveRequest = useRef<AbortController | null>(null);
+  const objectUrls = useRef<{ demo?: string; live?: string }>({});
   const { url, login, demo, layout } = target;
   useEffect(() => {
-    if (!studioStageMayRequest(demo, run, adoptedRun.current)) return;
-    let active = true;
-    let finished = false;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      if (!demo) adoptedRun.current = run;
-      fetch(url, { signal: controller.signal, redirect: "error", cache: "no-cache" })
-        .then((response) => {
-          if (!response.ok) throw new Error("card request failed");
-          return response.blob();
-        })
-        .then((blob) => {
-          if (!active) return;
-          if (!blob.type.startsWith("image/svg")) throw new Error("not an svg");
-          const objectUrl = URL.createObjectURL(blob);
-          const image = new Image();
-          image.onload = () => {
-            if (!active) { URL.revokeObjectURL(objectUrl); return; }
-            finished = true;
-            const next: StageShown = { url, objectUrl, login, demo, layout };
-            setHeld((previous) => {
-              const replaced = demo ? previous.demo : previous.live;
-              if (replaced) URL.revokeObjectURL(replaced.objectUrl);
-              return { demo: demo ? next : previous.demo, live: demo ? previous.live : next, last: next };
-            });
-            setFailed(false);
-          };
-          image.onerror = () => { finished = true; URL.revokeObjectURL(objectUrl); if (active) setFailed(true); };
-          image.src = objectUrl;
-        })
-        .catch(() => { finished = true; if (active) setFailed(true); });
-    }, 160);
+    const urls = objectUrls.current;
     return () => {
-      // A live card abandoned half way belongs to a Preview the person did ask for: let it finish later.
-      if (!demo && !finished && adoptedRun.current === run) adoptedRun.current = null;
-      active = false; clearTimeout(timer); controller.abort();
+      liveRequest.current?.abort();
+      adoptedRun.current = null;
+      for (const objectUrl of Object.values(urls)) URL.revokeObjectURL(objectUrl);
     };
+  }, []);
+  useEffect(() => {
+    if (!studioStageMayRequest(demo, run, adoptedRun.current)) return;
+    const kind = demo ? "demo" : "live";
+    const controller = new AbortController();
+    const load = () => {
+      loadCard(url, controller.signal).then((objectUrl) => {
+        const replaced = objectUrls.current[kind];
+        objectUrls.current[kind] = objectUrl;
+        const next: StageShown = { url, objectUrl, login, demo, layout, run };
+        setHeld((previous) => ({ ...previous, [kind]: next, last: next }));
+        setFailed((previous) => ({ ...previous, [kind]: false }));
+        if (replaced) URL.revokeObjectURL(replaced);
+      }, () => { if (!controller.signal.aborted) setFailed((previous) => ({ ...previous, [kind]: true })); });
+    };
+    if (!demo) {
+      adoptedRun.current = run;
+      liveRequest.current?.abort();
+      liveRequest.current = controller;
+      load();
+      return;
+    }
+    const timer = setTimeout(load, 160);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [url, run, login, demo, layout]);
   const shown = pickStudioStagePicture(target, held, held.last);
   const labels = shown ?? target;
-  const state = studioStageState(labels.demo, studioStageRetention(retention, { newest: shown?.url === url, failed }));
+  const missed = failed[demo ? "demo" : "live"];
+  const state = studioStageState(labels.demo, studioStageRetention(retention, { newest: shown?.url === url && shown.run === run, failed: missed }));
   return (
     <figure className="bench-stage">
       <figcaption className="stage-bar">
@@ -103,9 +124,9 @@ export function StudioBenchStage({ target, run, note, waiting, retention, childr
         {shown
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={shown.objectUrl} alt={`CommitAtlas atlas card for @${shown.login}, ${shown.demo ? "synthetic data" : state.tone === "stale" ? "previous live public data" : "live public data"}`} />
-          : <p className="stage-failed">{failed ? "The card could not be loaded." : "Loading the card…"}</p>}
+          : <p className="stage-failed">{missed ? "The card could not be loaded." : "Loading the card…"}</p>}
       </div>
-      {shown && failed && <p className="stage-failed" role="alert">The newest card could not be loaded. The picture above is the previous one.</p>}
+      {shown && missed && <p className="stage-failed" role="alert">The newest card could not be loaded. The picture above is the previous one.</p>}
       {shown && state.line && <p className="stage-held">{state.line}</p>}
       <p className="stage-note">{note}{waiting && shown?.demo ? " The card above is still synthetic." : ""}</p>
       {children}
