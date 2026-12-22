@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChassisFooter, ConsoleHeader } from "../../../chassis/console";
+import { StoryFilm } from "../../story-film";
 import { StoryKeep } from "../../story-keep";
 import { StoryPlayer } from "../../story-player";
 import { StoryMoments, StoryReading } from "../../story-moments";
 import { STORY_LINKS, StoryShelf } from "../../story-shelf";
 import { findStory } from "@/lib/story/catalog";
 import { STORY_PICTURES, storyPath, storyPictureAlt, storyPicturePath } from "@/lib/story/pictures";
-import { PAGE_ROBOTS, SITE_NAME } from "@/lib/site";
+import { PAGE_ROBOTS, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
 import { storyCount, storyLength } from "@/lib/story/words";
 import "../../story.css";
 
@@ -50,6 +51,7 @@ export default async function StoryPage({ params }: Props) {
           <StoryMoments recording={recording} />
         </section>
 
+        <StoryFilm recording={recording} address={`${SITE_ORIGIN}${storyPath(recording.repo)}`.replace("https://", "")} />
         <StoryKeep recording={recording} />
 
         <section className="shell" aria-labelledby="others-title">

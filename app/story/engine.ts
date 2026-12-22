@@ -1,7 +1,8 @@
 import { STORY_BINS, storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
 import { buildStoryIsland } from "@commit-atlas/svg/story";
-import { buildStoryScore, createStoryCamera, smooth, storyChapterAt, storyCommitsBy, storyDateAt, type StoryScore } from "@/lib/story/score";
+import { buildStoryScore, createStoryCamera, rewindShot, smooth, storyChapterAt, storyCommitsBy, storyDateAt, type StoryScore } from "@/lib/story/score";
 import { storyCount, storyDayText } from "@/lib/story/words";
+import { placeStoryNames, storyNameSpots, type StoryNameSpot } from "./names";
 import { createRelief, type Relief } from "./relief";
 
 /**
@@ -36,7 +37,7 @@ export class StoryEngine {
   private readonly rings: number;
   private readonly spots: readonly (readonly [number, number])[];
   private readonly seen: readonly number[];
-  private readonly areas: readonly { bin: number; ring: number; width: number }[];
+  private readonly areas: readonly StoryNameSpot[];
   private mode: StoryMode = "cover";
   private at: number;
   private speed = 1;
@@ -76,9 +77,7 @@ export class StoryEngine {
       const ring = storyRingAt(recording, moment.date);
       return this.island.place(ring, moment.bin === null ? (index * 47) % STORY_BINS : moment.bin + 0.5);
     });
-    this.areas = recording.areas.map((area) => ({
-      bin: (area.from + area.to) / 2, ring: storyRingAt(recording, area.since), width: 0,
-    }));
+    this.areas = storyNameSpots(recording);
   }
 
   /** Resolves true once the relief is drawn, false when this browser cannot draw it. */
@@ -256,7 +255,8 @@ export class StoryEngine {
   private draw(ring: number): void {
     const relief = this.relief!;
     const { scene, pins, names, date, commits, slider, timeline } = this.parts;
-    const shot = this.camera(this.rewind > 0 ? this.score.seconds * smooth(this.rewind / REWIND) : this.at);
+    const shot = this.rewind > 0
+      ? rewindShot(this.camera(0), this.camera(this.score.seconds), smooth(this.rewind / REWIND)) : this.camera(this.at);
     const resting = this.mode === "cover" || this.mode === "ended";
     const wide = scene.clientWidth >= 900;
     // On a phone the title is above the island on the cover and the caption is below it in the story.
@@ -290,32 +290,12 @@ export class StoryEngine {
     slider.setAttribute("aria-valuetext", words);
   }
 
-  /** Area names sit just off the coast; a smaller area gives way to a larger one. */
   private label(relief: Relief, names: readonly HTMLElement[], ring: number, scene: HTMLElement): void {
-    const taken: { left: number; right: number; top: number }[] = [];
-    const order = this.recording.areas.map((_, index) => index)
-      .sort((a, b) => this.recording.areas[b]!.touches - this.recording.areas[a]!.touches);
-    const most = scene.clientWidth >= 900 ? 8 : 5;
-    order.forEach((index, rank) => {
-      const name = names[index];
-      const area = this.areas[index]!;
-      if (!name) return;
-      let shown = rank < most && ring > area.ring + 0.2 && ring > this.rings * 0.04;
-      if (shown) {
-        const [x, y] = this.island.place(ring, area.bin);
-        const length = Math.hypot(x, y) || 1;
-        const push = 1 + 0.13 / Math.max(0.25, length);
-        const spot = relief.project(x * push, y * push, 0);
-        const half = area.width / 2 + 6;
-        const left = spot.left - half; const right = spot.left + half;
-        shown = !spot.hidden && left > 4 && right < scene.clientWidth - 4
-          && !taken.some((other) => Math.abs(other.top - spot.top) < 17 && left < other.right && right > other.left);
-        if (shown) {
-          taken.push({ left, right, top: spot.top });
-          name.style.transform = `translate(${(spot.left - area.width / 2).toFixed(1)}px,${(spot.top - 8).toFixed(1)}px)`;
-        }
-      }
-      name.style.opacity = shown ? "1" : "0";
+    const placed = placeStoryNames(this.island, this.areas, relief, ring, { width: scene.clientWidth, line: 17, most: scene.clientWidth >= 900 ? 8 : 5 });
+    names.forEach((name, index) => {
+      const spot = placed.get(index);
+      if (spot) name.style.transform = `translate(${spot.left.toFixed(1)}px,${(spot.top - 8).toFixed(1)}px)`;
+      name.style.opacity = spot ? "1" : "0";
     });
   }
 
