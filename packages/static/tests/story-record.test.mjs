@@ -120,6 +120,21 @@ test("a path that is not a repository fails without a stack", async () => {
   } finally { await remove(dir); }
 });
 
+test("a merge with a later clock than every other commit sets the default last day", async () => {
+  const dir = await makeRepo("late-merge");
+  try {
+    await commit(dir, "2023-01-01", "Begin", ["a.txt"]);
+    git(dir, ["switch", "-q", "-c", "side"]);
+    await commit(dir, "2023-01-02", "Side", ["b.txt"]);
+    git(dir, ["switch", "-q", "main"]);
+    git(dir, ["merge", "-q", "--no-ff", "-m", "Merge side", "side"], "2023-03-01");
+    await commit(dir, "2023-01-05", "After, by a slow clock", ["c.txt"]);
+    const recording = await recordStory({ repo: "owner/name", gitDir: dir, out: "x" });
+    assert.equal(recording.span.to, "2023-03-01");
+    assert.equal(recording.merges, 1);
+  } finally { await remove(dir); }
+});
+
 test("as-of before the newest commit is refused", async () => {
   const dir = await threeYears();
   try {

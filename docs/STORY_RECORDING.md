@@ -7,7 +7,8 @@ a cliff. The contract is `packages/core/src/story.ts`; the validator is `parseSt
 
 It is read from a full clone, never from the GitHub API, so it costs no rate limit, and the page that
 plays it makes no request. It holds dates, paths, commit subjects and counts. It never holds an author,
-committer, email, co-author or `@` mention.
+committer, email, co-author or `@` mention. A quoted commit subject is kept word for word, so it can still
+contain a name its author wrote there.
 
 ## Make one from your own clone
 
@@ -79,7 +80,8 @@ git -c log.showRoot=true log --no-show-signature --no-relative --no-renames --na
 The page reads `history.txt` in the browser and sends it nowhere. `packages/core/src/story-history.ts`
 parses it and calls the same builder, so both ways make the same recording, except that this one ends on the day of the last commit: a file cannot
 prove how long the silence after it was. A log with a commit missing or repeated is refused. The file holds hashes,
-dates, tags, subjects and paths, and no person.
+dates, tags, subjects and paths, and no author or email. An opened file is taken at its word: the checks bound its
+form and its links, and the page says that nothing in it was compared with GitHub.
 
 ## The owner's words
 

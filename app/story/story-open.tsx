@@ -114,6 +114,7 @@ export function StoryOpen({ command }: { command: string }) {
           <Suspense fallback={<p className="shell story-lead">Opening the recording</p>}>
             <StoryPlayer key={opened.poster} recording={opened.recording} poster={opened.poster} />
           </Suspense>
+          <p className="shell story-unchecked">Drawn from the file you opened. Nothing in it was compared with GitHub, so follow a source to check it.</p>
           <p className="shell story-files">Save it: {opened.files.map((item) => <a key={item.file} href={item.url} download={item.file}>{item.label}</a>)}</p>
           {!opened.recording.moments.some((moment) => moment.origin === "declared") && (
             <p className="shell story-words">

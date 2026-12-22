@@ -10,7 +10,7 @@ import { STORY_CHARTS, storyMarkdown, storyPath, storyPicturePath } from "./pict
 const tracked = (path: string) => new URL(`../../public${path}`, import.meta.url);
 
 for (const { recording, about } of STORIES) {
-  test(`${recording.repo}: the recording is valid and holds no person`, () => {
+  test(`${recording.repo}: the recording is valid and holds no author or address`, () => {
     assert.deepEqual(parseStoryRecording(structuredClone(recording)), recording);
     assert.ok(about.length > 0);
     assert.doesNotMatch(JSON.stringify(recording), /[\w.+-]+@[\w-]+\.[a-z]{2,}|"(?:author|committer|email)"/iu);
