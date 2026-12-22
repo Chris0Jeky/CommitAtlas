@@ -1,5 +1,6 @@
 import { STORY_BINS, storyDate, storyDay, storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
 import type { StoryIsland } from "@commit-atlas/svg/story";
+import { storyDayText } from "./words";
 
 /**
  * The pace of a story: which moment of history is on screen at each second of playback.
@@ -27,14 +28,21 @@ export interface StoryScore {
   cueAt(seconds: number): StoryCue | null;
 }
 
-/** Dark water before the first commit. */
-const OPENING = 1.2;
-/** Rest on the finished shore before the scene offers to play again. */
-const CLOSING = 3;
-const TRAVEL = 34;
-const READING = 58;
+export interface StoryPace {
+  /** Dark water before the first commit. */
+  readonly opening: number;
+  /** Rest on the finished shore before the scene offers to play again. */
+  readonly closing: number;
+  /** Seconds for the whole calendar, between moments. */
+  readonly travel: number;
+  /** Seconds at most for all the moments together, and at least for each. */
+  readonly reading: number;
+  readonly least: number;
+}
 
-export function buildStoryScore(recording: StoryRecording): StoryScore {
+const PAGE_PACE: StoryPace = { opening: 1.2, closing: 3, travel: 34, reading: 58, least: 2 };
+
+export function buildStoryScore(recording: StoryRecording, pace: StoryPace = PAGE_PACE): StoryScore {
   const rings = recording.rings.length;
   const busiest = Math.max(1, ...recording.rings.map((ring) => ring.commits));
   const cost = [0];
@@ -54,19 +62,19 @@ export function buildStoryScore(recording: StoryRecording): StoryScore {
     const words = `${moment.title} ${moment.quote ?? ""} ${moment.detail ?? ""}`.split(/\s+/u).length;
     return Math.min(6, 2 + words / 5);
   });
-  const squeeze = Math.min(1, READING / rests.reduce((sum, value) => sum + value, 0));
+  const squeeze = Math.min(1, pace.reading / rests.reduce((sum, value) => sum + value, 0));
 
   // Knots: playback time against ring. Between two knots the ring eases from one to the other.
-  const knots: { at: number; ring: number }[] = [{ at: 0, ring: 0 }, { at: OPENING, ring: 0 }];
+  const knots: { at: number; ring: number }[] = [{ at: 0, ring: 0 }, { at: pace.opening, ring: 0 }];
   const cues: StoryCue[] = [];
-  let clock = OPENING; let ring = 0;
+  let clock = pace.opening; let ring = 0;
   recording.moments.forEach((moment, index) => {
     const target = Math.max(ring, storyRingAt(recording, moment.date));
-    const travel = ((costAt(target) - costAt(ring)) / whole) * TRAVEL;
+    const travel = ((costAt(target) - costAt(ring)) / whole) * pace.travel;
     clock += target > ring ? Math.max(0.5, travel) : 0.25;
     knots.push({ at: clock, ring: target });
     const start = clock;
-    clock += Math.max(2, rests[index]! * squeeze);
+    clock += Math.max(pace.least, rests[index]! * squeeze);
     // The first land rises while the first day is being read, but never past the next moment's own day.
     const next = recording.moments[index + 1];
     ring = target < 0.9 && target === storyRingAt(recording, recording.moments[0]!.date)
@@ -75,10 +83,10 @@ export function buildStoryScore(recording: StoryRecording): StoryScore {
     cues.push({ moment: index, ring: target, start, end: clock });
   });
   if (ring < rings) {
-    clock += Math.max(1, ((whole - costAt(ring)) / whole) * TRAVEL);
+    clock += Math.max(1, ((whole - costAt(ring)) / whole) * pace.travel);
     knots.push({ at: clock, ring: rings });
   }
-  const seconds = clock + CLOSING;
+  const seconds = clock + pace.closing;
   knots.push({ at: seconds, ring: rings });
 
   const ringAt = (at: number) => {
@@ -98,7 +106,7 @@ export function buildStoryScore(recording: StoryRecording): StoryScore {
     cues,
     ringAt,
     secondsAt(target) {
-      if (target >= rings) return seconds - CLOSING;
+      if (target >= rings) return seconds - pace.closing;
       let low = 0; let high = seconds;
       for (let step = 0; step < 40; step += 1) { const middle = (low + high) / 2; if (ringAt(middle) >= target) high = middle; else low = middle; }
       return high;
@@ -161,6 +169,21 @@ export function createStoryCamera(recording: StoryRecording, island: StoryIsland
   };
 }
 
+/**
+ * The camera while the finished island winds back to the first commit; `up` runs from 1 to 0. It goes
+ * straight from the last shot to the first, the short way round, and draws near late, so that it never
+ * stands too close to land that has not sunk yet.
+ */
+export function rewindShot(first: StoryShot, last: StoryShot, up: number): StoryShot {
+  const part = Math.sqrt(Math.min(1, Math.max(0, up)));
+  const mix = (from: number, to: number) => from + (to - from) * part;
+  const round = Math.atan2(Math.sin(first.turn - last.turn), Math.cos(first.turn - last.turn));
+  return {
+    turn: last.turn + round * (1 - part), tilt: mix(first.tilt, last.tilt), distance: mix(first.distance, last.distance),
+    x: mix(first.x, last.x), y: mix(first.y, last.y),
+  };
+}
+
 export function smooth(value: number): number {
   const part = Math.min(1, Math.max(0, value));
   return part * part * (3 - 2 * part);
@@ -170,6 +193,25 @@ export function smooth(value: number): number {
 export function storyDateAt(recording: Pick<StoryRecording, "span" | "stepDays">, ring: number): string {
   const day = Math.floor(storyDay(recording.span.from) + ring * recording.stepDays);
   return storyDate(Math.min(storyDay(recording.span.to), day));
+}
+
+/**
+ * Dates for a timeline, as fractions of its width: years for a long history, months for a short one,
+ * thinned to about six. The last step of time is drawn whole even when it is not over, so a date is
+ * placed by its ring and never by its share of the days recorded.
+ */
+export function storyDateMarks(recording: StoryRecording, room: { readonly from: number; readonly to: number }): readonly { text: string; at: number }[] {
+  const [year, month] = recording.span.from.split("-").map(Number) as [number, number];
+  const monthly = storyDay(recording.span.to) - storyDay(recording.span.from) < 799;
+  const marks: { text: string; at: number }[] = [];
+  for (let step = 1; step < 400; step += 1) {
+    const day = new Date(monthly ? Date.UTC(year, month - 1 + step, 1) : Date.UTC(year + step, 0, 1)).toISOString().slice(0, 10);
+    if (day > recording.span.to) break;
+    const at = storyRingAt(recording, day) / recording.rings.length;
+    if (at >= room.from && at <= room.to) marks.push({ at, text: monthly ? storyDayText(day).slice(2) : day.slice(0, 4) });
+  }
+  const every = Math.max(1, Math.ceil(marks.length / 6));
+  return marks.filter((_, index) => index % every === 0);
 }
 
 /**

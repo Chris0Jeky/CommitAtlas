@@ -58,6 +58,7 @@ test("the built Worker hardens every HTML document, including its not-found page
     assert.deepEqual(policy.get("style-src"), ["'self'", "'unsafe-inline'"]);
     assert.deepEqual(policy.get("font-src"), ["'self'"]);
     assert.deepEqual(policy.get("img-src"), ["'self'", "data:", "blob:"]);
+    assert.deepEqual(policy.get("media-src"), ["'self'", "blob:"], "a film made in the browser plays from a blob");
     assert.deepEqual(policy.get("connect-src"), ["'self'", "https://pulseboard-observatory.commit-atlas.workers.dev"]);
     await response.text();
   }

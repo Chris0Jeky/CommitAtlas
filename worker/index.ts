@@ -27,7 +27,8 @@ interface ExecutionContext {
 // Production HTML has inline Vinext hydration/pre-paint scripts and inline
 // React/SDK styles. This is a bounded source allowlist, not a nonce-based XSS
 // boundary. Keep eval and event-handler attributes disabled. Fonts and scripts
-// are bundled locally; Studio decodes fetched SVGs through blob: image URLs.
+// are bundled locally; Studio decodes fetched SVGs through blob: image URLs, and a
+// story film made in the browser is played back from a blob: media URL.
 const HTML_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'none'",
@@ -39,6 +40,7 @@ const HTML_CONTENT_SECURITY_POLICY = [
   "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
   "font-src 'self'",
   "connect-src 'self' https://pulseboard-observatory.commit-atlas.workers.dev",
   "worker-src 'none'",

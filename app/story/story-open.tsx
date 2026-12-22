@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "rea
 import type { StoryRecording } from "@commit-atlas/core/story";
 import { storySlug } from "@/lib/story/pictures";
 import { StoryCopy } from "./story-copy";
+import { StoryFilm } from "./story-film";
 import { StoryMoments, StoryReading } from "./story-moments";
 
 const StoryPlayer = lazy(async () => ({ default: (await import("./story-player")).StoryPlayer }));
@@ -124,6 +125,7 @@ export function StoryOpen({ command }: { command: string }) {
               <span>Open the <code>story.json</code> that CommitAtlas writes for this repository. Its entries join the moments, marked as written by the owner.</span>
             </p>
           )}
+          <StoryFilm key={`film-${opened.poster}`} recording={opened.recording} />
           {problem && <p className="shell story-problem" role="alert">{problem}</p>}
           <StoryReading recording={opened.recording} />
           <section className="story-moments shell" aria-labelledby="own-moments">
