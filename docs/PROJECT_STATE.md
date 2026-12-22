@@ -9,7 +9,7 @@ deployment state, and the live profile outrank this file after any ref or deploy
 
 `/story` and `/story/<owner>/<name>` play a repository's Git history as an island: summit = first commit,
 shore = last day recorded, contour = a step of time, direction = a place in the file tree, silence = a
-cliff. Five recordings of public repositories (git/git, d3/d3, excalidraw/excalidraw, antirez/kilo and this
+cliff. Ten recordings of public repositories (git, cpython, react, curl, redis, d3, jquery, excalidraw, kilo and this
 one, all as of 2026-12-22) are tracked in `lib/story/recordings/`, made from full clones by `commitatlas
 record`; the pages call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
 `declared`, and each one from Git opens its source.
