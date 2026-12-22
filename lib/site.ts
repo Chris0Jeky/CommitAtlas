@@ -77,6 +77,11 @@ export const INDEXABLE_PAGES: readonly string[] = [
   "/story/git/git", "/story/d3/d3", "/story/excalidraw/excalidraw", "/story/antirez/kilo", "/story/Chris0Jeky/CommitAtlas",
 ];
 
+/** What a shared link shows. Made from the pages themselves by `scripts/story-pictures.mjs`. */
+export function sharePicture(page: "home" | "studio" | "gallery" | "stories", alt: string) {
+  return { url: `/share/${page}.jpg`, width: 1200, height: 630, alt };
+}
+
 /** Absolute URL for a site-relative path, with no chance of a double slash. */
 export function absoluteUrl(path: string): string {
   return new URL(path, SITE_ORIGIN).href;

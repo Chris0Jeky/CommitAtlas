@@ -5,16 +5,22 @@ import { StorySea } from "./story-sea";
 import { STORY_LINKS, StoryShelf } from "./story-shelf";
 import { STORY_HISTORY_COMMAND } from "@commit-atlas/core/story-history";
 import { placeStoryArchipelago } from "@commit-atlas/svg/story";
-import { PAGE_ROBOTS } from "@/lib/site";
+import { PAGE_ROBOTS, SITE_NAME, sharePicture } from "@/lib/site";
 import { STORIES } from "@/lib/story/catalog";
 import { storySeaAlt } from "@/lib/story/pictures";
 import "./story.css";
 
+const title = "Every project is an island";
+const description = "Watch a project's real Git history rise out of the sea as an island. Pick one and press play.";
+const picture = sharePicture("stories", storySeaAlt(STORIES.map(({ recording }) => recording)));
+
 export const metadata: Metadata = {
   title: "Stories",
-  description: "Watch a project's real Git history rise out of the sea as an island. Pick one and press play.",
+  description,
   robots: PAGE_ROBOTS,
   alternates: { canonical: "/story" },
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_GB", url: "/story", title, description, images: [picture] },
+  twitter: { card: "summary_large_image", title, description, images: [picture] },
 };
 
 export default function StoriesPage() {

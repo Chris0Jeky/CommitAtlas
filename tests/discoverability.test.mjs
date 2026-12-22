@@ -170,22 +170,49 @@ test("the Studio page has its own canonical URL, title, and social identity", as
   assert.doesNotMatch(html, /application\/ld\+json/);
 });
 
-test("declared social-image dimensions match the served og.png file", async () => {
+/** Width and height from a JPEG's frame header. */
+function jpegSize(bytes) {
+  assert.equal(bytes.readUInt16BE(0), 0xffd8, "not a JPEG");
+  for (let at = 2; at < bytes.length; at += 2 + bytes.readUInt16BE(at + 2)) {
+    const mark = bytes.readUInt16BE(at);
+    if (mark >= 0xffc0 && mark <= 0xffc2) return { width: String(bytes.readUInt16BE(at + 7)), height: String(bytes.readUInt16BE(at + 5)) };
+  }
+  throw new Error("the JPEG has no frame header");
+}
+
+test("a shared link shows the page's own picture, at the size it declares", async () => {
   // A wrong pair ships a cropped unfurl and rots silently: the Studio page
   // once declared 1731x909 for a 1200x630 file.
-  const ogBytes = readFileSync(new URL("../public/og.png", import.meta.url));
-  const width = String(ogBytes.readUInt32BE(16));
-  const height = String(ogBytes.readUInt32BE(20));
-  for (const path of ["/", "/studio", "/gallery"]) {
+  for (const [path, file] of [["/", "/share/home.jpg"], ["/studio", "/share/studio.jpg"], ["/gallery", "/share/gallery.jpg"], ["/story", "/share/stories.jpg"],
+    ["/story/git/git", "/islands/git--git-share.jpg"], ["/story/git/git?at=first", "/islands/git--git/first.jpg"]]) {
+    const { width, height } = jpegSize(readFileSync(new URL(`../public${file}`, import.meta.url)));
     const html = await (await request(path)).text();
     const image = /<meta[^>]+property="og:image"[^>]+content="([^"]*)"/.exec(html);
     assert.ok(image, `${path} is missing an og:image`);
-    assert.ok(image[1].endsWith("/og.png"), `${path} og:image is not the shared file: ${image[1]}`);
+    assert.ok(image[1].endsWith(file), `${path} og:image is not ${file}: ${image[1]}`);
     const renderedWidth = /<meta[^>]+property="og:image:width"[^>]+content="([^"]*)"/.exec(html);
     const renderedHeight = /<meta[^>]+property="og:image:height"[^>]+content="([^"]*)"/.exec(html);
     assert.ok(renderedWidth && renderedHeight, `${path} og:image is missing rendered dimensions`);
-    assert.equal(renderedWidth[1], width, `${path} og:image:width does not match public/og.png`);
-    assert.equal(renderedHeight[1], height, `${path} og:image:height does not match public/og.png`);
+    assert.equal(renderedWidth[1], width, `${path} og:image:width does not match ${file}`);
+    assert.equal(renderedHeight[1], height, `${path} og:image:height does not match ${file}`);
+  }
+});
+
+test("a link to a moment names that moment, and search engines are sent to the one story", async () => {
+  const read = async (path) => {
+    const html = await (await request(path)).text();
+    const meta = (name) => new RegExp(`<meta[^>]+property="${name}"[^>]+content="([^"]*)"`).exec(html)?.[1];
+    return { html, title: meta("og:title"), url: meta("og:url"), canonical: /<link[^>]+rel="canonical"[^>]+href="([^"]*)"/.exec(html)?.[1] };
+  };
+  const first = await read("/story/git/git?at=first");
+  assert.equal(first.title, "git/git, 7 Apr 2005: The first commit");
+  assert.ok(first.url.endsWith("/story/git/git?at=first"), first.url);
+  assert.ok(first.canonical.endsWith("/story/git/git"), first.canonical);
+  assert.match(first.html, /<h2>The first commit<\/h2>/, "the moment's words arrive before any script runs");
+  for (const path of ["/story/git/git", "/story/git/git?at=nothing", "/story/git/git?at=first&at=latest"]) {
+    const whole = await read(path);
+    assert.equal(whole.title, "The story of git/git", path);
+    assert.ok(whole.url.endsWith("/story/git/git"), path);
   }
 });
 

@@ -109,7 +109,7 @@ Open these public examples:
 - [Health JSON](https://commit-atlas.commit-atlas.workers.dev/api/v1/health)
 - [Profile JSON](https://commit-atlas.commit-atlas.workers.dev/api/v1/profile?user=octocat&demo=true)
 - [Project JSON](https://commit-atlas.commit-atlas.workers.dev/api/v1/projects?owner=octocat&repos=Hello-World,Spoon-Knife&states=Hello-World:active,Spoon-Knife:maintenance&demo=true)
-- [Social image](https://commit-atlas.commit-atlas.workers.dev/og.png)
+- [Social image](https://commit-atlas.commit-atlas.workers.dev/share/home.jpg)
 
 Each SVG should identify itself accessibly and contain no buttons or scripts. Individual project
 actions belong in the HTML Studio dashboard.
