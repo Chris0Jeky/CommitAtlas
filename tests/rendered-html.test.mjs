@@ -1174,3 +1174,9 @@ test("the gallery lists every registered output without calling GitHub", async (
   assert.deepEqual(htmlSecurityPolicy(cached), htmlSecurityPolicy(first));
   assert.equal(await cached.text(), "");
 });
+
+test("the home page shows the island before it explains itself", async () => {
+  const html = await (await render("/")).text();
+  const order = ['id="hero-title"', 'class="hero-story"', 'class="lede"'].map((mark) => html.indexOf(mark));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order));
+});

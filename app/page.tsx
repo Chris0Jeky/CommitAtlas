@@ -74,6 +74,9 @@ export default function Home() {
                 Your GitHub work,<br />
                 <em>mapped clearly.</em>
               </h1>
+            </div>
+            <HeroStory />
+            <div className="hero-rest">
               <p className="lede">
                 Explore a clearly labelled synthetic example, then generate your own portfolio from
                 public GitHub evidence. CommitAtlas ships hosted SVG cards and scenes, ten static card
@@ -88,7 +91,6 @@ export default function Home() {
                 <a className="button button-secondary" href="#cards">Explore the system</a>
               </div>
             </div>
-            <HeroStory />
           </section>
 
           <CapabilityStatus />

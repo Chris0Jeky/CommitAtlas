@@ -454,10 +454,12 @@ button, input, select, textarea { font: inherit; }
 .hero-story small { color: var(--muted); font-size: 15px; }
 .hero-story i { color: var(--chrome); font-style: normal; }
 @media (min-width: 1080px) {
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: center; gap: 48px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: start; column-gap: 48px; }
+  .hero-copy { align-self: end; }
+  .hero-story { grid-area: 1 / 2 / span 2; align-self: center; }
   .hero h1 { font-size: clamp(42px, 4.7vw, 70px); }
 }
-@media (max-width: 1079px) { .hero-story { max-width: 640px; margin-top: 40px; } }
+@media (max-width: 1079px) { .hero-story { max-width: 640px; margin-top: 26px; } }
 
 /* ============================================================================
    PRODUCT BOUNDARY — shipped surfaces before explanatory design work
