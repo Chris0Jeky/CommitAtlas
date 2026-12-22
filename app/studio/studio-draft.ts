@@ -29,7 +29,7 @@ export function studioFieldIssues(
   isRepository: (name: string) => boolean,
 ): StudioFieldIssue[] {
   const issues: StudioFieldIssue[] = [];
-  if (!isValidStudioOwner(draft.handle)) {
+  if (!isValidStudioOwner(draft.handle.trim())) {
     issues.push({
       fieldId: STUDIO_HANDLE_FIELD_ID,
       message: "Enter a GitHub handle: letters, numbers and single hyphens, up to 39 characters.",

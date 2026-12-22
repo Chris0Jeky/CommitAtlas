@@ -17,6 +17,10 @@ test("a valid draft has no issues and blank projects are ignored", () => {
   assert.deepEqual(studioFieldIssues({ handle: "octocat", projects: [project(1, "Hello-World"), project(2, "  ", "../x")] }, isRepository), []);
 });
 
+test("a handle with spaces around it is accepted, as Preview trims it", () => {
+  assert.deepEqual(studioFieldIssues({ handle: " octocat ", projects: [] }, isRepository), []);
+});
+
 test("an empty or malformed handle is reported on the handle field", () => {
   for (const handle of ["", "   ", "-bad", "two--hyphens-", "a".repeat(40), "has space"]) {
     const [issue] = studioFieldIssues({ handle, projects: [] }, isRepository);
