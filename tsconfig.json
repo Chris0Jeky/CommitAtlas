@@ -21,6 +21,7 @@
       "@commit-atlas/static": ["./packages/static/src/index.ts"],
       "@commit-atlas/core/lens": ["./packages/core/src/lens-projection.ts"],
       "@commit-atlas/core/story": ["./packages/core/src/story.ts"],
+      "@commit-atlas/core/story-build": ["./packages/core/src/story-build.ts"],
       "@commit-atlas/core/story-recording": ["./packages/core/src/story-recording.ts"],
       "@commit-atlas/svg/story": ["./packages/svg/src/story/index.ts"]
     }
