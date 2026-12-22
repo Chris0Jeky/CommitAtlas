@@ -23,6 +23,9 @@
 .isle-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 500ms ease; }
 .isle[data-drawn="flat"] .isle-poster { opacity: 1; }
 .isle[data-drawn="flat"] :is(.isle-title, .isle-start, .isle-overlay, canvas) { display: none; }
+/* The chart is the finished island: a clock and buttons that cannot move would only argue with a moment's own date. */
+.isle[data-drawn="flat"] :is(.isle-buttons, .isle-clock) { display: none; }
+.isle[data-drawn="flat"] .isle-deck { grid-template-columns: minmax(0, 1fr); }
 @media (scripting: none) { .isle-poster { opacity: 1; } .isle :is(.isle-title, .isle-start, .isle-deck) { display: none; } }
 
 .isle-overlay { position: absolute; inset: 0; pointer-events: none; }
@@ -212,15 +215,15 @@
 .story-sea + section { margin-top: 32px; }
 .story-fleet { margin-top: 56px; }
 .story-fleet img { display: block; width: 100%; height: auto; margin-top: 24px; background: #080d12; }
-.story-shelf { margin-top: 26px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 26px; }
-.story-shelf a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; color: var(--ink); }
-.story-shelf img { grid-column: 1 / -1; width: 100%; height: auto; margin-bottom: 11px; background: #05070a; outline: 1px solid var(--line); outline-offset: -1px; transition: outline-color 200ms ease; }
+.story-shelf { margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 34px 26px; }
+.story-shelf a { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px 16px; color: var(--ink); }
+.story-shelf img { width: 100%; height: auto; margin-bottom: 11px; background: #05070a; outline: 1px solid var(--line); outline-offset: -1px; transition: outline-color 200ms ease; }
 .story-shelf a:hover img, .story-shelf a:focus-visible img { outline-color: var(--chrome); }
 .shelf-name { font-size: 22px; letter-spacing: -0.035em; }
 .shelf-name small { color: var(--muted); font-size: 15px; letter-spacing: -0.01em; }
 .shelf-name strong { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; font-size: 26px; }
-.shelf-sum { grid-column: 2; grid-row: 2; align-self: end; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.shelf-about { grid-column: 1 / -1; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.shelf-sum { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shelf-about { color: var(--muted); font-size: 15px; line-height: 1.5; }
 
 @media (max-width: 900px) {
   .story-read dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -246,7 +249,13 @@
   .isle-caption .isle-between { padding-top: 30px; }
   .isle-caption h2 { font-size: 20px; }
   .isle-caption blockquote { font-size: 16px; }
-  .story-shelf { grid-template-columns: minmax(0, 1fr); }
+  /* Ten islands one above the other would be a long way to scroll: on a phone each is a row. */
+  .story-shelf { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .story-shelf a { grid-template-columns: 136px minmax(0, 1fr); align-content: start; }
+  .story-shelf img { grid-column: 1; grid-row: 1 / span 4; margin: 3px 0 0; }
+  .story-shelf :is(.shelf-name, .shelf-about, .shelf-sum) { grid-column: 2; grid-row: auto; align-self: start; }
+  .shelf-name { line-height: 1.1; }
+  .shelf-about { font-size: 14px; line-height: 1.4; }
   .story-sea [data-layout="tall"] { display: block; }
   .story-sea [data-layout="wide"] { display: none; }
   .story-read, .story-moments, .story-keep, .story-film { margin-top: 52px; }

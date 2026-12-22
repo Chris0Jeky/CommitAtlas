@@ -75,7 +75,9 @@ try {
       const file = path.join(out, frame.file);
       const box = await page.locator(".isle-scene").boundingBox();
       const clip = frame.clip ? { ...frame.clip, x: box.x + frame.clip.x, y: box.y + frame.clip.y } : box;
-      await page.screenshot({ path: file, type: "jpeg", quality: frame.quality ?? 84, clip });
+      const { length } = await page.screenshot({ path: file, type: "jpeg", quality: frame.quality ?? 84, clip });
+      // Bare sea is 11 KB: the page was still drawing, or was reloaded by an edit.
+      if (length < 20_000) throw new Error(`${path.relative(root, file)} came out empty. Take it again.`);
       console.log(path.relative(root, file));
       await page.close();
     }
