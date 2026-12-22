@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { buildStoryRecording, stringifyStoryRecording, type RecordedCommit, type RecordedTag } from "@commit-atlas/core/story-build";
+import { addDeclaredStory } from "@commit-atlas/core/story-declared";
 import { MAX_STORY_RECORDING_BYTES, type StoryRecording } from "@commit-atlas/core/story";
 
 /**
@@ -16,13 +17,16 @@ const MAX_TOKEN_BYTES = 4 * 1024 * 1024;
 const MAX_COMMITS = 5_000_000;
 const MAX_FILE_CHANGES = 40_000_000;
 const MAX_STDERR = 4096;
-const USAGE = "Usage: commitatlas record --repo owner/name --git-dir PATH --out FILE [--as-of YYYY-MM-DD]";
+const MAX_STORY_FILE_BYTES = 512 * 1024;
+const USAGE = "Usage: commitatlas record --repo owner/name --git-dir PATH --out FILE [--as-of YYYY-MM-DD] [--story FILE]";
 
 export interface RecordOptions {
   readonly repo: string;
   readonly gitDir: string;
   readonly out: string;
   readonly asOf?: string;
+  /** A `commitatlas-story` export (or the history file behind it) whose entries join the moments as the owner's words. */
+  readonly story?: string;
 }
 
 export function parseRecordArguments(argv: readonly string[]): RecordOptions {
@@ -30,7 +34,7 @@ export function parseRecordArguments(argv: readonly string[]): RecordOptions {
   const values = new Map<string, string>();
   for (let index = 1; index < argv.length; index += 1) {
     const key = argv[index]!;
-    if (!["--repo", "--git-dir", "--out", "--as-of"].includes(key)) throw new Error(`Unknown argument: ${key}`);
+    if (!["--repo", "--git-dir", "--out", "--as-of", "--story"].includes(key)) throw new Error(`Unknown argument: ${key}`);
     if (values.has(key)) throw new Error(`Duplicate argument: ${key}`);
     const value = argv[index + 1];
     if (!value || value.startsWith("--")) throw new Error(`Missing value for ${key}`);
@@ -40,7 +44,8 @@ export function parseRecordArguments(argv: readonly string[]): RecordOptions {
   for (const key of ["--repo", "--git-dir", "--out"]) if (!values.has(key)) throw new Error(`Missing ${key}. ${USAGE}`);
   const asOf = values.get("--as-of");
   if (asOf !== undefined && !/^\d{4}-\d{2}-\d{2}$/u.test(asOf)) throw new Error("Expected --as-of as YYYY-MM-DD");
-  return { repo: values.get("--repo")!, gitDir: values.get("--git-dir")!, out: values.get("--out")!, ...(asOf ? { asOf } : {}) };
+  const story = values.get("--story");
+  return { repo: values.get("--repo")!, gitDir: values.get("--git-dir")!, out: values.get("--out")!, ...(asOf ? { asOf } : {}), ...(story ? { story } : {}) };
 }
 
 /** Splits a byte stream at NUL and hands each token over as text. Memory stays bounded by one token. */
@@ -213,7 +218,13 @@ export async function recordStory(options: RecordOptions): Promise<StoryRecordin
   tags.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   // A clock can be wrong, so the newest commit is not always the one with the latest date.
   const latest = commits.reduce((day, commit) => (commit.date > day ? commit.date : day), headDate);
-  return buildStoryRecording({ repo, head, commits, merges: [...mergeDates.values()], tags, asOf: options.asOf ?? latest });
+  const recording = buildStoryRecording({ repo, head, commits, merges: [...mergeDates.values()], tags, asOf: options.asOf ?? latest });
+  if (options.story === undefined) return recording;
+  const text = await readFile(options.story, "utf8");
+  if (Buffer.byteLength(text, "utf8") > MAX_STORY_FILE_BYTES) throw new Error("The --story file is too large");
+  let written: unknown;
+  try { written = JSON.parse(text); } catch { throw new Error("The --story file is not JSON"); }
+  return addDeclaredStory(recording, written);
 }
 
 export async function writeStoryRecording(options: RecordOptions): Promise<{ recording: StoryRecording; bytes: number }> {

@@ -28,6 +28,11 @@
       "import": "./dist/story-build.js",
       "default": "./dist/story-build.js"
     },
+    "./story-declared": {
+      "types": "./dist/story-declared.d.ts",
+      "import": "./dist/story-declared.js",
+      "default": "./dist/story-declared.js"
+    },
     "./story-history": {
       "types": "./dist/story-history.d.ts",
       "import": "./dist/story-history.js",

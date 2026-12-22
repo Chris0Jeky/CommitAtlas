@@ -267,10 +267,8 @@ export class StoryEngine {
     const held = cue ? this.recording.moments[cue.moment]!.date : day;
     const words = storyDayText(held);
     if (date.textContent !== words) date.textContent = words;
-    // Commits are recorded per step, so inside a step the count is only a lower bound and says so.
-    const inside = ring % 1 > 0 && (this.recording.rings[Math.floor(ring)]?.commits ?? 0) > 0;
-    const known = storyCommitsBy(this.recording, ring);
-    const count = inside ? `${storyCount(Math.max(1, known))}+` : storyCount(known);
+    const { least, exact } = storyCommitsBy(this.recording, ring);
+    const count = exact ? storyCount(least) : `${storyCount(least)}+`;
     if (commits.textContent !== count) commits.textContent = count;
     slider.value = String(ring);
     slider.setAttribute("aria-valuetext", words);

@@ -69,10 +69,20 @@ test("the camera is a pure function of the second and stays above the water", ()
   }
 });
 
-test("commit counts are whole completed steps and dates stay inside the recording", () => {
-  assert.equal(storyCommitsBy(three, 0.99), 0);
-  assert.equal(storyCommitsBy(three, 3.5), 5);
-  assert.equal(storyCommitsBy(three, 10), 102);
+test("a commit count is the least the recording can prove, and says when it is not exact", () => {
+  assert.deepEqual(storyCommitsBy(three, 0.99), { least: 0, exact: false });
+  assert.deepEqual(storyCommitsBy(three, 1), { least: 5, exact: true });
+  assert.deepEqual(storyCommitsBy(three, 3.5), { least: 5, exact: false });
+  assert.deepEqual(storyCommitsBy(three, 2.5), { least: 5, exact: true });
+  assert.deepEqual(storyCommitsBy(three, 10), { least: 102, exact: true });
+  const marked = recording([
+    { ...moment("first", "2026-01-01"), mark: "first" }, { ...moment("count-100", "2026-02-28"), mark: "count" },
+  ]);
+  assert.deepEqual(storyCommitsBy(marked, 0), { least: 1, exact: false });
+  assert.deepEqual(storyCommitsBy(marked, storyRingAt(marked, "2026-02-28")), { least: 100, exact: false });
+});
+
+test("dates stay inside the recording", () => {
   assert.equal(storyDateAt(three, 0), "2026-01-01");
   assert.equal(storyDateAt(three, 10), "2026-03-11");
   assert.equal(storyChapterAt(three, "2026-01-31"), 0);

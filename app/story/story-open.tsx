@@ -36,15 +36,17 @@ export function StoryOpen({ command }: { command: string }) {
     try {
       if (file.size > MOST_BYTES) throw new Error("That file is too large to open in a browser. The record command in this repository reads any size.");
       const text = await file.text();
-      const [{ parseStoryRecording }, { readStoryHistory }, { stringifyStoryRecording }, { renderStoryPlate }] = await Promise.all([
-        import("@commit-atlas/core/story-recording"), import("@commit-atlas/core/story-history"),
+      const [{ parseStoryRecording }, { addDeclaredStory, isDeclaredStory }, { readStoryHistory }, { stringifyStoryRecording }, { renderStoryPlate }] = await Promise.all([
+        import("@commit-atlas/core/story-recording"), import("@commit-atlas/core/story-declared"), import("@commit-atlas/core/story-history"),
         import("@commit-atlas/core/story-build"), import("@commit-atlas/svg/story"),
       ]);
       let recording: StoryRecording;
       if (text.trimStart().startsWith("{")) {
         let value: unknown;
         try { value = JSON.parse(text); } catch { throw new Error("That file is not a history or a story recording."); }
-        recording = parseStoryRecording(value);
+        if (!isDeclaredStory(value)) recording = parseStoryRecording(value);
+        else if (opened) recording = addDeclaredStory(opened.recording, value);
+        else throw new Error("That file holds the owner's words. Open the history first, then add them to it.");
       } else {
         const repo = name.trim().replace(/^https:\/\/github\.com\//u, "").replace(/(?:\.git)?\/?$/u, "");
         if (!NAME.test(repo)) throw new Error("Write the repository as owner/name first, so that every moment can open its source.");
@@ -99,7 +101,7 @@ export function StoryOpen({ command }: { command: string }) {
               <label className="story-button">{reading ? "Raising the island" : "Open history.txt"}<input type="file" accept=".txt,.json,text/plain,application/json" disabled={reading} onChange={(event) => { void open(event.target.files?.[0]); event.target.value = ""; }} /></label>
               <span>or drop it here. A saved recording works too.</span>
             </div>
-            {problem && <p className="story-problem" role="alert">{problem}</p>}
+            {problem && !opened && <p className="story-problem" role="alert">{problem}</p>}
           </li>
         </ol>
       </section>
@@ -109,6 +111,13 @@ export function StoryOpen({ command }: { command: string }) {
             <StoryPlayer key={opened.poster} recording={opened.recording} poster={opened.poster} />
           </Suspense>
           <p className="shell story-files">Save it: {opened.files.map((item) => <a key={item.file} href={item.url} download={item.file}>{item.label}</a>)}</p>
+          {!opened.recording.moments.some((moment) => moment.origin === "declared") && (
+            <p className="shell story-words">
+              <label className="story-button">Add your own words<input type="file" accept=".json,application/json" disabled={reading} onChange={(event) => { void open(event.target.files?.[0]); event.target.value = ""; }} /></label>
+              <span>Open the <code>story.json</code> that CommitAtlas writes for this repository. Its entries join the moments, marked as written by the owner.</span>
+            </p>
+          )}
+          {problem && <p className="shell story-problem" role="alert">{problem}</p>}
           <StoryReading recording={opened.recording} />
           <section className="story-moments shell" aria-labelledby="own-moments">
             <h2 id="own-moments">The moments, <em>with their sources</em></h2>

@@ -133,7 +133,7 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
         <div className="isle-timeline" ref={timeline}>
           <div className="isle-chapters" aria-hidden="true">
             {recording.chapters.map((item, index) => (
-              <span key={item.from} data-now={!cover && index === now.chapter} style={{ left: place(item.from), width: `calc(${place(index === recording.chapters.length - 1 ? recording.span.to : item.to)} - ${place(item.from)})` }}>{item.title}</span>
+              <span key={item.from} data-now={!cover && index === now.chapter} data-late={storyRingAt(recording, item.from) > rings * 0.6 || undefined} style={{ left: place(item.from), width: `calc(${place(index === recording.chapters.length - 1 ? recording.span.to : item.to)} - ${place(item.from)})` }}>{item.title}</span>
             ))}
           </div>
           <div className="isle-bars" aria-hidden="true">

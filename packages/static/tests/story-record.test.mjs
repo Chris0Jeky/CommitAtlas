@@ -148,6 +148,12 @@ test("commitatlas record runs from the command line and rejects unknown argument
     assert.equal(good.status, 0, good.stderr);
     assert.equal(JSON.parse(good.stdout).commits, 6);
     parseStoryRecording(JSON.parse(await readFile(file, "utf8")));
+    const story = path.join(out, "story.json");
+    await writeFile(story, JSON.stringify({ schemaVersion: 1, kind: "commitatlas-story", repo: "owner/name", events: [{ date: "2023-06-01", kind: "note", title: "In my own words", origin: "declared" }] }));
+    const told = spawnSync(process.execPath, [cli, "record", "--repo", "owner/name", "--git-dir", dir, "--out", file, "--as-of", "2023-07-01", "--story", story], { encoding: "utf8", timeout: 60_000, windowsHide: true });
+    assert.equal(told.status, 0, told.stderr);
+    const declared = parseStoryRecording(JSON.parse(await readFile(file, "utf8"))).moments.filter((moment) => moment.origin === "declared");
+    assert.deepEqual(declared.map((moment) => [moment.title, moment.url]), [["In my own words", null]]);
     const bad = spawnSync(process.execPath, [cli, "record", "--repo", "owner/name", "--git-dir", dir, "--out", file, "--bogus", "1"], { encoding: "utf8", timeout: 60_000, windowsHide: true });
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /Unknown argument: --bogus/u);

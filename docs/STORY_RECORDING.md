@@ -14,7 +14,7 @@ committer, email, co-author or `@` mention.
 ```text
 git clone https://github.com/owner/name.git      # a full clone; a shallow one is refused
 npm run build --workspace packages/static
-commitatlas record --repo owner/name --git-dir ./name --out name.json [--as-of YYYY-MM-DD]
+commitatlas record --repo owner/name --git-dir ./name --out name.json [--as-of YYYY-MM-DD] [--story story.json]
 ```
 
 `--as-of` is the last day recorded and defaults to the latest commit day in the history. Silence after the last
@@ -79,6 +79,21 @@ git log --no-show-signature --no-renames --name-only --decorate=full --decorate-
 The page reads `history.txt` in the browser and sends it nowhere. `packages/core/src/story-history.ts`
 parses it and calls the same builder, so both ways make the same recording. The file holds hashes,
 dates, tags, subjects and paths, and no person.
+
+## The owner's words
+
+`--story FILE` (or "Add your own words" on the page, once an island is open) adds the entries of a
+`commitatlas-story` export, or of the `commitatlas-story-history` file behind it
+([STORY_EXPORT.md](./STORY_EXPORT.md)). They become moments with the origin `declared` and are shown as
+"Written by the owner". `packages/core/src/story-declared.ts` holds the rules:
+
+- The story must name the same repository, and a source must be inside it. An entry without one is shown
+  without a link. Entries the export marks `observed` are left out: Git already tells them.
+- At most 12 are shown, milestones first, then releases, changes and notes. Entries outside the recorded
+  days are not shown. The recording says how many were added and how many were left out.
+- An entry that opens the same commit or release as a moment from Git takes its place, except for the
+  first and the latest commit. If the 24 moments are full, counts, areas and silences give way first.
+- Rings, areas, chapters and counts never change: the owner's words are not evidence of work.
 
 ## Limitations
 

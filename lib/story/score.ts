@@ -169,11 +169,22 @@ export function storyDateAt(recording: Pick<StoryRecording, "span" | "stepDays">
   return storyDate(Math.min(storyDay(recording.span.to), day));
 }
 
-/** Commits in the steps completed by this ring. Never interpolated: a step counts once it is over. */
-export function storyCommitsBy(recording: Pick<StoryRecording, "rings">, ring: number): number {
-  let sum = 0;
-  for (let index = 0; index < Math.floor(ring); index += 1) sum += recording.rings[index]!.commits;
-  return sum;
+/**
+ * Commits by this ring. A step's commits count once it is over, never spread across it, so inside a
+ * step the number is the least it can be: the finished steps, or the first or hundredth commit
+ * where that one has been passed.
+ */
+export function storyCommitsBy(recording: StoryRecording, ring: number): { least: number; exact: boolean } {
+  let known = 0;
+  for (let index = 0; index < Math.floor(ring); index += 1) known += recording.rings[index]!.commits;
+  let least = known;
+  for (const moment of recording.moments) {
+    if (storyRingAt(recording, moment.date) > ring + 1e-6) continue;
+    if (moment.mark === "first") least = Math.max(least, 1);
+    if (moment.mark === "count") least = Math.max(least, Number(/^count-(\d+)$/u.exec(moment.id)?.[1] ?? 0));
+  }
+  const inside = ring % 1 > 0 && (recording.rings[Math.floor(ring)]?.commits ?? 0) > 0;
+  return { least, exact: !inside && least === known };
 }
 
 export function storyChapterAt(recording: Pick<StoryRecording, "chapters">, date: string): number {
