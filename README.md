@@ -18,8 +18,8 @@ Source-backed GitHub analytics, README graphics, project-health views, and a liv
 
 <a href="https://commit-atlas.commit-atlas.workers.dev/story/git/git">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="public/islands/git--git-light.svg">
-    <img src="public/islands/git--git.svg" alt="The history of git/git drawn as an island: the summit is the first commit in 2005, each contour is a step of time, and the shore is December 2026." width="900">
+    <source media="(prefers-color-scheme: light)" srcset="public/islands/git--git-grow-light.svg">
+    <img src="public/islands/git--git-grow.svg" alt="The history of git/git drawn as an island: the summit is the first commit in 2005, each contour is a step of time, and the shore is December 2026." width="900">
   </picture>
 </a>
 
