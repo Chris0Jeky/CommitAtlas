@@ -17,6 +17,16 @@
       "types": "./dist/lens-projection.d.ts",
       "import": "./dist/lens-projection.js",
       "default": "./dist/lens-projection.js"
+    },
+    "./story": {
+      "types": "./dist/story.d.ts",
+      "import": "./dist/story.js",
+      "default": "./dist/story.js"
+    },
+    "./story-recording": {
+      "types": "./dist/story-recording.d.ts",
+      "import": "./dist/story-recording.js",
+      "default": "./dist/story-recording.js"
     }
   },
   "scripts": {

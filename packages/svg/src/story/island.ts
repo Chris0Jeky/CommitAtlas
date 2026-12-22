@@ -1,0 +1,167 @@
+import { STORY_BINS, type StoryRecording } from "@commit-atlas/core/story";
+
+/**
+ * The island a project's history makes.
+ *
+ * The summit is the first commit and the shore is the last day recorded. Every step of history adds
+ * a ring of land. Direction is a place in the file tree, and the width of the ring there grows with
+ * the number of file changes in that place during that step. A quiet step adds no land, so a long
+ * silence is a cliff and a steady project is an even slope.
+ *
+ * One rendering liberty, stated wherever the island is explained: the plane is bent slightly so the
+ * coast reads as land rather than as a radar chart. The bend never folds, so ring order, ring
+ * nesting and each area's place around the summit survive it.
+ */
+export interface StoryIsland {
+  readonly rings: number;
+  readonly bins: number;
+  /** Chart position of a direction (in bins, fractional allowed) on the shore as it stood at `ring`. */
+  place(ring: number, bin: number): readonly [number, number];
+  /** Unbent distance from the summit to the shore at `ring`, in chart units. */
+  reach(ring: number, bin: number): number;
+  /** The ring at which each cell of a square chart became land; above `rings` it is still sea. */
+  field(size: number): Float32Array;
+  readonly bounds: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+}
+
+const TAU = Math.PI * 2;
+/** Land never quite reaches the chart's edge, so water always surrounds it. */
+const REACH = 0.8;
+
+export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings">): StoryIsland {
+  const bins = STORY_BINS;
+  const rings = recording.rings.length;
+  const radius: Float64Array[] = [new Float64Array(bins)];
+  for (const ring of recording.rings) {
+    const previous = radius[radius.length - 1]!;
+    const next = Float64Array.from(previous);
+    if (ring.touches.length === bins) {
+      const mean = ring.touches.reduce((sum, value) => sum + value, 0) / bins;
+      if (mean > 0) {
+        const near = blurCircle(ring.touches, 2.2);
+        const wide = blurCircle(ring.touches, 10);
+        for (let bin = 0; bin < bins; bin += 1) next[bin]! += (0.34 * near[bin]! + 0.4 * wide[bin]! + 0.26 * mean) ** 0.55;
+      }
+    }
+    radius.push(next);
+  }
+  const longest = Math.max(...radius[rings]!) || 1;
+  for (const ring of radius) for (let bin = 0; bin < bins; bin += 1) ring[bin]! *= REACH / longest;
+
+  const bend = createBend(recording.repo);
+  const along = (ring: Float64Array, bin: number) => {
+    const wrapped = ((bin % bins) + bins) % bins;
+    const index = Math.floor(wrapped);
+    const step = wrapped - index;
+    const ease = step * step * (3 - 2 * step);
+    return ring[index % bins]! * (1 - ease) + ring[(index + 1) % bins]! * ease;
+  };
+  const reach = (ring: number, bin: number) => {
+    const clamped = Math.min(rings, Math.max(0, ring));
+    const low = Math.min(rings, Math.floor(clamped));
+    const high = Math.min(rings, low + 1);
+    const start = along(radius[low]!, bin);
+    return start + (along(radius[high]!, bin) - start) * (clamped - low);
+  };
+  const place = (ring: number, bin: number): readonly [number, number] => {
+    const angle = (bin / bins) * TAU;
+    const distance = reach(ring, bin);
+    return bend.toChart(Math.sin(angle) * distance, -Math.cos(angle) * distance);
+  };
+
+  let left = 0; let right = 0; let top = 0; let bottom = 0;
+  for (let bin = 0; bin < bins; bin += 1) {
+    const [x, y] = place(rings, bin);
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+
+  const field = (size: number) => {
+    const cells = new Float32Array(size * size);
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const [x, y] = bend.fromChart(((column + 0.5) / size) * 2 - 1, ((row + 0.5) / size) * 2 - 1);
+        const distance = Math.hypot(x, y);
+        const bin = ((Math.atan2(x, -y) / TAU) * bins + bins) % bins;
+        const shore = along(radius[rings]!, bin);
+        let value: number;
+        if (distance >= shore) {
+          value = rings + (distance - shore) * rings;
+        } else {
+          let low = 0; let high = rings;
+          while (high - low > 1) {
+            const middle = (low + high) >> 1;
+            if (along(radius[middle]!, bin) <= distance) low = middle; else high = middle;
+          }
+          const inner = along(radius[low]!, bin);
+          const outer = along(radius[high]!, bin);
+          value = low + (outer > inner ? (distance - inner) / (outer - inner) : 1);
+        }
+        cells[row * size + column] = value;
+      }
+    }
+    return cells;
+  };
+
+  return { rings, bins, place, reach, field, bounds: { left, top, right, bottom } };
+}
+
+function blurCircle(values: readonly number[], sigma: number): Float64Array {
+  const size = values.length;
+  const span = Math.ceil(sigma * 3);
+  const weights: number[] = [];
+  let total = 0;
+  for (let offset = -span; offset <= span; offset += 1) {
+    const weight = Math.exp(-(offset * offset) / (2 * sigma * sigma));
+    weights.push(weight);
+    total += weight;
+  }
+  return Float64Array.from({ length: size }, (_, index) => {
+    let sum = 0;
+    for (let offset = -span; offset <= span; offset += 1) sum += values[(index + offset + size) % size]! * weights[offset + span]!;
+    return sum / total;
+  });
+}
+
+/** A gentle, seeded, fold-free bend of the plane. `toChart` inverts `fromChart` by fixed-point iteration. */
+function createBend(repo: string) {
+  let seed = 7;
+  for (const character of repo.toLowerCase()) seed = (Math.imul(seed, 31) + character.codePointAt(0)!) % 9973;
+  const offset = (x: number, y: number): readonly [number, number] => {
+    const distance = Math.hypot(x, y);
+    const strength = Math.min(1, distance / 0.5);
+    const gate = strength * strength * (3 - 2 * strength);
+    return [
+      gate * (0.15 * noise(x * 1.6 + 3.1, y * 1.6 + seed) + 0.03 * noise(x * 4.3 + seed, y * 4.3 + 1.3)),
+      gate * (0.15 * noise(x * 1.6 + seed, y * 1.6 + 9.7) + 0.03 * noise(x * 4.3 + 7.7, y * 4.3 + seed)),
+    ];
+  };
+  return {
+    fromChart(x: number, y: number): readonly [number, number] {
+      const [dx, dy] = offset(x, y);
+      return [x + dx, y + dy];
+    },
+    toChart(x: number, y: number): readonly [number, number] {
+      let cx = x; let cy = y;
+      for (let step = 0; step < 24; step += 1) {
+        const [dx, dy] = offset(cx, cy);
+        cx = x - dx; cy = y - dy;
+      }
+      return [cx, cy];
+    },
+  };
+}
+
+function lattice(i: number, j: number): number {
+  let hash = Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263);
+  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+}
+
+function noise(x: number, y: number): number {
+  const i = Math.floor(x); const j = Math.floor(y);
+  const ease = (value: number) => value * value * value * (value * (value * 6 - 15) + 10);
+  const u = ease(x - i); const v = ease(y - j);
+  const top = lattice(i, j) + (lattice(i + 1, j) - lattice(i, j)) * u;
+  const bottom = lattice(i, j + 1) + (lattice(i + 1, j + 1) - lattice(i, j + 1)) * u;
+  return (top + (bottom - top) * v) * 2 - 1;
+}
