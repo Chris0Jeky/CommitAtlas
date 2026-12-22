@@ -4,12 +4,15 @@ import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "rea
 import type { StoryRecording } from "@commit-atlas/core/story";
 import { storySlug } from "@/lib/story/pictures";
 import { StoryCopy } from "./story-copy";
+import { StoryFleet } from "./story-fleet";
 import { StoryFilm } from "./story-film";
 import { StoryMoments, StoryReading } from "./story-moments";
 
 const StoryPlayer = lazy(async () => ({ default: (await import("./story-player")).StoryPlayer }));
 /** The history of a very large project is a few hundred megabytes of text; past this a browser cannot hold it. */
 const MOST_BYTES = 400 * 1024 * 1024;
+/** As many as `renderStoryArchipelago` places. */
+const MOST_ISLANDS = 12;
 const NAME = /^(?!-)[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/u;
 
 interface Opened { readonly recording: StoryRecording; readonly poster: string; readonly files: readonly { label: string; url: string; file: string }[] }
@@ -17,6 +20,7 @@ interface Opened { readonly recording: StoryRecording; readonly poster: string; 
 /** Raises an island from a file on the reader's own computer. The file is read here and never leaves the page. */
 export function StoryOpen({ command }: { command: string }) {
   const [opened, setOpened] = useState<Opened | null>(null);
+  const [fleet, setFleet] = useState<readonly StoryRecording[]>([]);
   const [name, setName] = useState("");
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -69,6 +73,8 @@ export function StoryOpen({ command }: { command: string }) {
         save("Growing chart, light", "-grow-light.svg", "image/svg+xml", chart({ theme: "paper", layout: "wide", motion: "grow" })),
         save("The recording", ".json", "application/json", stringifyStoryRecording(recording)),
       ];
+      // The same project opened again takes the place of its older self.
+      setFleet((known) => [...known.filter(({ repo }) => repo.toLowerCase() !== recording.repo.toLowerCase()), recording].slice(-MOST_ISLANDS));
       setOpened({ recording, poster: files[0]!.url, files });
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That file could not be read.");
@@ -125,6 +131,7 @@ export function StoryOpen({ command }: { command: string }) {
               <span>Open the <code>story.json</code> that CommitAtlas writes for this repository. Its entries join the moments, marked as written by the owner.</span>
             </p>
           )}
+          <StoryFleet recordings={fleet} most={MOST_ISLANDS} onClear={() => setFleet([])} />
           <StoryFilm key={`film-${opened.poster}`} recording={opened.recording} />
           {problem && <p className="shell story-problem" role="alert">{problem}</p>}
           <StoryReading recording={opened.recording} />

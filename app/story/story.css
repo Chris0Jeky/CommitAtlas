@@ -196,6 +196,18 @@
 .story-intro { padding: clamp(36px, 7vh, 76px) 0 clamp(26px, 4vh, 44px); }
 .story-intro h1 { font-size: clamp(42px, 6.6vw, 88px); line-height: 0.96; letter-spacing: -0.06em; }
 .story-intro p { max-width: 56ch; margin: 20px 0 0; color: var(--muted); font-size: clamp(16px, 1.4vw, 19px); line-height: 1.55; }
+.story-sea > div { position: relative; }
+.story-sea img { display: block; width: 100%; height: auto; background: #080d12; }
+.story-sea [data-layout] { position: absolute; inset: 0; }
+.story-sea [data-layout="tall"] { display: none; }
+.story-sea a { position: absolute; border-radius: 50%; border: 1px solid transparent; transition: border-color 200ms ease; }
+.story-sea a:hover { border-color: var(--chrome); }
+.story-sea-hold { margin: 4px 0 0; }
+.story-sea-hold button { min-height: 44px; padding: 0; border: 0; color: var(--muted); background: transparent; font-size: 15px; text-decoration: underline; text-decoration-color: var(--chrome); text-underline-offset: 4px; cursor: pointer; }
+.story-sea-hold button:hover { color: var(--ink); }
+.story-sea + section { margin-top: 32px; }
+.story-fleet { margin-top: 56px; }
+.story-fleet img { display: block; width: 100%; height: auto; margin-top: 24px; background: #080d12; }
 .story-shelf { margin-top: 26px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 26px; }
 .story-shelf a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; color: var(--ink); }
 .story-shelf img { grid-column: 1 / -1; width: 100%; height: auto; margin-bottom: 11px; background: #05070a; outline: 1px solid var(--line); outline-offset: -1px; transition: outline-color 200ms ease; }
@@ -231,6 +243,8 @@
   .isle-caption h2 { font-size: 20px; }
   .isle-caption blockquote { font-size: 16px; }
   .story-shelf { grid-template-columns: minmax(0, 1fr); }
+  .story-sea [data-layout="tall"] { display: block; }
+  .story-sea [data-layout="wide"] { display: none; }
   .story-read, .story-moments, .story-keep, .story-film { margin-top: 52px; }
   .story-keep-row, .story-own, .story-film:not([data-stage="idle"]) { grid-template-columns: minmax(0, 1fr); }
 }

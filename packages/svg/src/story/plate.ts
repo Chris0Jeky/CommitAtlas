@@ -29,7 +29,7 @@ const GROW_FROM = 6;
 const GROW_TO = 64;
 
 /** Collects what appears when, and writes the one style sheet for it. A still plate gets neither. */
-class Growth {
+export class Growth {
   private readonly keys = new Set<number>();
   constructor(readonly on: boolean, private readonly rings: number, private readonly origin: string) {}
   /** `markup` appears as the history reaches `ring`; land also swells out from the summit. */
@@ -59,13 +59,13 @@ class Growth {
   }
 }
 
-type RGB = readonly [number, number, number];
-type Pt = readonly [number, number];
+export type RGB = readonly [number, number, number];
+export type Pt = readonly [number, number];
 interface Box { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
 
-const SERIF = "Georgia,'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',serif";
-const SANS = "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
-const MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace";
+export const SERIF = "Georgia,'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',serif";
+export const SANS = "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
+export const MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -74,7 +74,7 @@ const RAMP: readonly RGB[] = [[18, 69, 69], [51, 120, 97], [168, 176, 92], [237,
 /** The same walk through the same hues, deepened so it keeps its depth on a pale ground. */
 const RAMP_PAPER: readonly RGB[] = [[14, 58, 62], [30, 106, 86], [128, 144, 44], [214, 146, 34], [196, 70, 34], [246, 214, 160]];
 
-interface Look {
+export interface Look {
   readonly dark: boolean;
   readonly sea: string;
   readonly glow: RGB;
@@ -92,7 +92,7 @@ interface Look {
   readonly markerEdge: string;
 }
 
-function lookFor(name: ThemeName): Look {
+export function lookFor(name: ThemeName): Look {
   const theme = themes[name] ?? themes.ember;
   const dark = theme.scheme === "dark";
   if (!dark) {
@@ -113,20 +113,20 @@ function lookFor(name: ThemeName): Look {
 
 // ---- small helpers -------------------------------------------------------------------------
 
-const num = (value: number): string => {
+export const num = (value: number): string => {
   const text = (Math.round(value * 10) / 10).toFixed(1);
   const trimmed = text.endsWith(".0") ? text.slice(0, -2) : text;
   return trimmed === "-0" ? "0" : trimmed;
 };
-const hex = (rgb: RGB): string => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
-const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-function ramp(colors: readonly RGB[], u: number): RGB {
+export const hex = (rgb: RGB): string => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
+export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export function ramp(colors: readonly RGB[], u: number): RGB {
   const scaled = Math.min(1, Math.max(0, u)) * (colors.length - 1);
   const low = Math.min(colors.length - 2, Math.floor(scaled));
   return mix(colors[low]!, colors[low + 1]!, scaled - low);
 }
 // eslint-disable-next-line no-control-regex
-const clean = (value: unknown): string => String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim();
+export const clean = (value: unknown): string => String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim();
 
 function charWidth(character: string): number {
   const code = character.codePointAt(0) ?? 0;
@@ -138,12 +138,12 @@ function charWidth(character: string): number {
   if (character !== character.toLowerCase() && character === character.toUpperCase()) return 0.64;
   return 0.52;
 }
-function measure(value: string, size: number, tracking = 0): number {
+export function measure(value: string, size: number, tracking = 0): number {
   let width = 0; let count = 0;
   for (const character of value) { width += charWidth(character); count += 1; }
   return (width + tracking * count) * size;
 }
-function truncate(value: string, maxWidth: number, size: number, tracking = 0): string {
+export function truncate(value: string, maxWidth: number, size: number, tracking = 0): string {
   if (measure(value, size, tracking) <= maxWidth) return value;
   const characters = Array.from(value);
   while (characters.length > 1 && measure(`${characters.join("")}…`, size, tracking) > maxWidth) characters.pop();
@@ -174,7 +174,7 @@ function finish(lines: string[], rest: string, maxWidth: number, size: number): 
   return lines;
 }
 
-function formatDate(date: string): string {
+export function formatDate(date: string): string {
   if (!DATE_PATTERN.test(date)) return clean(date).slice(0, 12);
   const month = Number(date.slice(5, 7));
   return `${Number(date.slice(8, 10))} ${MONTHS[month - 1] ?? "?"} ${date.slice(0, 4)}`;
@@ -190,7 +190,7 @@ function formatSpan(recording: StoryRecording): string {
   if (days < 700) { const months = Math.max(1, Math.round(days / 30.44)); return `${months} ${months === 1 ? "month" : "months"}`; }
   return `${(Math.round((days / 365.25) * 10) / 10).toFixed(1)} years`;
 }
-const group = (value: number): string => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+export const group = (value: number): string => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 /** Closed or open smooth curve through control points, as quadratic B-spline segments (one `t` per point). */
 class PathWriter {
@@ -217,7 +217,7 @@ class PathWriter {
   close(): void { this.out += "z"; }
   toString(): string { return this.out; }
 }
-function splinePath(points: readonly Pt[], closed: boolean): string {
+export function splinePath(points: readonly Pt[], closed: boolean): string {
   const writer = new PathWriter();
   const count = points.length;
   const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -241,7 +241,7 @@ function splinePath(points: readonly Pt[], closed: boolean): string {
   return writer.toString();
 }
 
-function blurCircle(values: readonly number[], sigma: number): number[] {
+export function blurCircle(values: readonly number[], sigma: number): number[] {
   const size = values.length;
   const span = Math.ceil(sigma * 3);
   const weights: number[] = [];
