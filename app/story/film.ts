@@ -56,17 +56,17 @@ export async function filmStory(options: {
     throw new Error("This browser cannot draw the scene, so there is nothing to film.");
   }
   // A phone may turn its screen off after 30 seconds, just before the end. Asking is free and may be refused.
-  const awake = await navigator.wakeLock?.request("screen").catch(() => null);
+  const awake = navigator.wakeLock?.request("screen").catch(() => null);
   try {
     relief.resize(width, height, 1);
-    await document.fonts.ready;
+    await Promise.race([document.fonts.ready, new Promise((done) => { signal.addEventListener("abort", done, { once: true }); })]);
     const draw = director({ ...options, pen, relief, sheet, film, island, sans: getComputedStyle(document.body).fontFamily });
     draw(0, 0);
     // Stop may have been pressed while the fonts were awaited.
     if (signal.aborted) return null;
     return await record({ canvas, kind, whole: film.seconds, draw, signal, progress });
   } finally {
-    void awake?.release().catch(() => undefined);
+    void awake?.then((lock) => lock?.release()).catch(() => undefined);
     relief.dispose();
   }
 }
@@ -96,8 +96,10 @@ async function record({ canvas, kind, whole, draw, signal, progress }: {
         last = time;
         taken += gap;
         at += Math.min(0.1, gap);
-        try { draw(Math.min(whole, at), Math.min(0.1, gap)); } catch (error) { reject(error); return; }
-        progress(Math.min(whole, at), whole);
+        try {
+          draw(Math.min(whole, at), Math.min(0.1, gap));
+          progress(Math.min(whole, at), whole);
+        } catch (error) { reject(error); return; }
         if (at >= whole + 0.2) { cancelAnimationFrame(frame); stop(); }
       };
       // A hidden page draws nothing, so the film waits with it.
