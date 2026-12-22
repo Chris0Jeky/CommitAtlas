@@ -32,7 +32,7 @@ const RecordingSchema = z.object({
   moments: z.array(z.object({
     id: z.string().regex(/^[a-z0-9-]{1,60}$/u), date, until: date.optional(), mark: z.enum(STORY_MARKS),
     origin: z.enum(["observed", "derived", "declared"]), title: text(140), quote: text(200).optional(), detail: text(300).optional(),
-    url: z.string().max(500), bin: z.number().int().min(0).max(STORY_BINS - 1).nullable(),
+    url: z.string().max(500).nullable(), bin: z.number().int().min(0).max(STORY_BINS - 1).nullable(),
   }).strict()).min(1).max(MAX_STORY_MOMENTS),
   chapters: z.array(z.object({ from: date, to: date, title: text(60), line: text(200), commits: count }).strict())
     .min(1).max(MAX_STORY_CHAPTERS),
@@ -55,6 +55,10 @@ const RecordingSchema = z.object({
     if (index > 0 && moment.date < value.moments[index - 1]!.date) fail("Moments must be in date order");
     if (ids.has(moment.id)) fail("Moment ids must be unique");
     ids.add(moment.id);
+    if (moment.url === null) {
+      if (moment.origin !== "declared") fail("A moment read from Git must name its source");
+      continue;
+    }
     let canonical = "";
     try { canonical = new URL(moment.url).toString(); } catch { /* reported below */ }
     if (canonical !== moment.url || !(moment.url === prefix || moment.url.startsWith(`${prefix}/`))) fail("Moment sources must be inside the repository on github.com");

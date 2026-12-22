@@ -152,7 +152,7 @@ export function createStoryCamera(recording: StoryRecording, island: StoryIsland
     return {
       turn: from.turn + (to.turn - from.turn) * ease,
       tilt: 0.5 + 0.2 * grown + 0.1 * finale,
-      distance: 1.1 + 1.75 * grown + 0.12 * finale,
+      distance: 0.72 + 2.13 * grown + 0.12 * finale,
       x: middleX * grown, y: middleY * grown,
     };
   };

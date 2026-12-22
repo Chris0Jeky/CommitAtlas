@@ -30,6 +30,7 @@ export const STORY_ORIGIN_WORDS: Readonly<Record<StoryMoment["origin"], string>>
 };
 
 export function storySourceWords(moment: StoryMoment): string {
+  if (moment.url === null) return "No source given";
   if (/\/commit\/[0-9a-f]+$/u.test(moment.url)) return "Open the commit";
   if (moment.url.includes("/releases/tag/")) return "Open the release";
   if (moment.url.includes("/commits")) return "Open these commits";

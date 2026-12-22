@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChassisFooter, ConsoleHeader } from "../../../chassis/console";
 import { StoryPlayer } from "../../story-player";
+import { StoryMoments, StoryReading } from "../../story-moments";
 import { STORY_LINKS, StoryShelf } from "../../story-shelf";
 import { findStory, storyPath } from "@/lib/story/catalog";
 import { PAGE_ROBOTS } from "@/lib/site";
-import { STORY_ORIGIN_WORDS, storyCount, storyDayText, storyLength, storyMomentAnchor, storyMomentsIn, storySourceWords } from "@/lib/story/words";
+import { storyCount, storyLength } from "@/lib/story/words";
 import "../../story.css";
 
 type Props = { params: Promise<{ owner: string; repo: string }> };
@@ -34,43 +35,12 @@ export default async function StoryPage({ params }: Props) {
       <main className="story-page">
         <StoryPlayer key={recording.repo} recording={recording} poster={poster} />
 
-        <section className="story-read shell" aria-labelledby="read-title">
-          <h2 id="read-title">How to read <em>the island</em></h2>
-          <dl>
-            <div><dt>The summit</dt><dd>is the first commit. The shore is the last day recorded, {storyDayText(recording.span.to)}.</dd></div>
-            <div><dt>Each contour</dt><dd>is {recording.stepDays === 1 ? "one day" : `${recording.stepDays} days`} of history. Wide bands mean many files changed.</dd></div>
-            <div><dt>Direction</dt><dd>is a place in the file tree. The coast bulges where the work went.</dd></div>
-            <div><dt>A cliff</dt><dd>is silence: time passed and no file changed.</dd></div>
-          </dl>
-        </section>
+        <StoryReading recording={recording} />
 
         <section className="story-moments shell" id="moments" aria-labelledby="moments-title">
           <h2 id="moments-title">The moments, <em>with their sources</em></h2>
           <p className="story-lead">{about} Everything below comes from its Git history up to commit <code>{recording.head.slice(0, 10)}</code>.</p>
-          <ol className="story-chapters">
-            {recording.chapters.map((chapter) => (
-              <li key={chapter.from}>
-                <div className="story-chapter"><h3>{chapter.title}</h3><p>{chapter.line}</p></div>
-                <ol>
-                  {storyMomentsIn(recording, chapter).map((moment) => (
-                    <li key={moment.id} data-origin={moment.origin}>
-                      <time dateTime={moment.date}>{storyDayText(moment.date)}</time>
-                      <div>
-                        <h4><a href={`#${storyMomentAnchor(moment)}`}>{moment.title}</a></h4>
-                        {moment.quote && <blockquote>{moment.quote}</blockquote>}
-                        {moment.detail && <p>{moment.detail}</p>}
-                        <p className="story-source"><span>{STORY_ORIGIN_WORDS[moment.origin]}</span> <a href={moment.url} target="_blank" rel="noreferrer">{storySourceWords(moment)} <span aria-hidden="true">↗</span></a></p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            ))}
-          </ol>
-          <details className="story-limits">
-            <summary>What this recording does not know</summary>
-            <ul>{recording.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
-          </details>
+          <StoryMoments recording={recording} />
         </section>
 
         <section className="shell" aria-labelledby="others-title">

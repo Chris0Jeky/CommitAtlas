@@ -78,7 +78,7 @@ void main(){
   float heavy=(1.-smoothstep(.8,1.8,abs(fract(k-.5)-.5)/fk))*smoothstep(1.,.35,fk);
   c*=1.-.26*line-.40*heavy;
   float fresh=smoothstep(1.8/rings,0.,now-t);
-  c+=fresh*vec3(.62,.80,.30)*.42;
+  c+=fresh*vec3(.62,.80,.30)*.42*smoothstep(.0,.22,now);
   o=vec4(pow(c,vec3(.94)),1.);
 }`;
 

@@ -63,7 +63,7 @@ test("the camera is a pure function of the second and stays above the water", ()
   for (let at = 0; at <= score.seconds; at += 0.05) {
     const next = shot(at);
     assert.deepEqual(next, shot(at));
-    assert.ok(next.tilt > 0.4 && next.tilt < 1.2 && next.distance > 1);
+    assert.ok(next.tilt > 0.4 && next.tilt < 1.2 && next.distance > 0.7);
     assert.ok(Math.abs(next.turn - last.turn) < 0.2, `jump at ${at}`);
     last = next;
   }

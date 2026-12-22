@@ -55,8 +55,8 @@ export interface StoryMoment {
   /** The commit subject, exactly as written, when the moment is a commit. */
   readonly quote?: string;
   readonly detail?: string;
-  /** Where to check it. Always inside this repository on github.com. */
-  readonly url: string;
+  /** Where to check it, inside this repository on github.com. Null only when an owner declared a moment without a source. */
+  readonly url: string | null;
   /** Direction on the island, or null when the moment belongs to the whole project. */
   readonly bin: number | null;
 }

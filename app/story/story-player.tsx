@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { storyDay, storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
 import { storyRampColour } from "@/lib/story/ramp";
 import {
-  STORY_ORIGIN_WORDS, storyCount, storyDayText, storyLength, storyMomentAnchor, storySourceWords,
+  STORY_ORIGIN_WORDS, storyCount, storyDayText, storyLength, storyMomentAnchor,
 } from "@/lib/story/words";
 import { StoryEngine, type StoryNow } from "./engine";
+import { StorySource } from "./story-moments";
 
 const SPEEDS = [1, 2, 0.5] as const;
 
@@ -113,7 +114,7 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
               <h2>{moment.title}</h2>
               {moment.quote && <blockquote>{moment.quote}</blockquote>}
               {moment.detail && <p className="isle-detail">{moment.detail}</p>}
-              <p className="isle-source" data-origin={moment.origin}><span>{STORY_ORIGIN_WORDS[moment.origin]}</span><a href={moment.url} target="_blank" rel="noreferrer">{storySourceWords(moment)} <span aria-hidden="true">↗</span></a></p>
+              <p className="isle-source" data-origin={moment.origin}><span>{STORY_ORIGIN_WORDS[moment.origin]}</span><StorySource moment={moment} /></p>
             </article>
           ) : !cover && now.mode !== "ended" && (
             <article key={chapter.title} className="isle-between"><p>{chapter.line}</p></article>
