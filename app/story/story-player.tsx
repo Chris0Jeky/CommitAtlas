@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
 import { storyRampColour } from "@/lib/story/ramp";
-import { storyDateMarks } from "@/lib/story/score";
+import { storyChapterAt, storyDateMarks } from "@/lib/story/score";
+import { storyMomentPath } from "@/lib/story/pictures";
 import {
-  STORY_ORIGIN_WORDS, storyCount, storyDayText, storyLength, storyMomentAnchor,
+  STORY_ORIGIN_WORDS, storyCount, storyDayText, storyLength, storyMomentAnchor, storyMomentTitle,
 } from "@/lib/story/words";
 import { StoryEngine, type StoryNow } from "./engine";
 import { StorySource } from "./story-moments";
+import { StoryShare } from "./story-share";
 
 const SPEEDS = [1, 2, 0.5] as const;
 
@@ -16,7 +18,13 @@ const SPEEDS = [1, 2, 0.5] as const;
  * The playable scene. The server sends the finished chart, the words and the timeline, so the page
  * is complete before any script runs; the relief replaces the chart when the browser can draw it.
  */
-export function StoryPlayer({ recording, poster }: { recording: StoryRecording; poster: string }) {
+export function StoryPlayer({ recording, poster, start, shared = false }: {
+  recording: StoryRecording; poster: string;
+  /** The moment to open at, when a link names one. */
+  start?: number | undefined;
+  /** This site has a page for the story, so a moment has a link to share. */
+  shared?: boolean;
+}) {
   const scene = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -26,7 +34,8 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
   const timeline = useRef<HTMLDivElement>(null);
   const engine = useRef<StoryEngine | null>(null);
   const [drawn, setDrawn] = useState<"waiting" | "live" | "flat">("waiting");
-  const [now, setNow] = useState<StoryNow>({ mode: "cover", cue: null, chapter: recording.chapters.length - 1 });
+  const [now, setNow] = useState<StoryNow>(() => start === undefined ? { mode: "cover", cue: null, chapter: recording.chapters.length - 1 }
+    : { mode: "paused", cue: start, chapter: storyChapterAt(recording, recording.moments[start]!.date) });
   const [speed, setSpeed] = useState<number>(1);
 
   useEffect(() => {
@@ -49,7 +58,7 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
       running.show(index);
       parts.scene.scrollIntoView({ block: "nearest" });
     };
-    void running.start().then((live) => {
+    void running.start(start).then((live) => {
       if (engine.current !== running) return;
       ready = live;
       setDrawn(live ? "live" : "flat");
@@ -70,7 +79,7 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
       engine.current = null;
       running.dispose();
     };
-  }, [recording]);
+  }, [recording, start]);
 
   const keys = useCallback((event: KeyboardEvent<HTMLElement>) => {
     const running = engine.current;
@@ -130,7 +139,9 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
               <h2>{moment.title}</h2>
               {moment.quote && <blockquote>{moment.quote}</blockquote>}
               {moment.detail && <p className="isle-detail">{moment.detail}</p>}
-              <p className="isle-source" data-origin={moment.origin}><span>{STORY_ORIGIN_WORDS[moment.origin]}</span><StorySource moment={moment} /></p>
+              <p className="isle-source" data-origin={moment.origin}><span>{STORY_ORIGIN_WORDS[moment.origin]}</span><StorySource moment={moment} />
+                {shared && <StoryShare path={storyMomentPath(recording.repo, moment)} title={storyMomentTitle(recording.repo, moment)} onShare={() => engine.current?.pause()} />}
+              </p>
             </article>
           ) : !cover && now.mode !== "ended" && (
             <article key={chapter.title} className="isle-between"><p>{chapter.line}</p></article>

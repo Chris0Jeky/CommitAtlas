@@ -22,6 +22,9 @@ every island, breadth is the logarithm of the commits, and a place in the sea me
 same for the histories opened on one visit.
 `npm run story:charts` redraws the charts (`test:story` fails when a tracked chart is not what its
 recording draws); `scripts/story-pictures.mjs` retakes the pictures and needs a browser with WebGL.
+`/story/<owner>/<name>?at=<moment id>` opens a story at one moment, and "Share this moment" hands on that link. A preview
+of it shows the island as it stood that day (`public/islands/<owner>--<name>/<id>.jpg`). The other pages' previews are
+`public/share/*.jpg`, from the same script (`--only pages`).
 "Make a film" records the story in the reader's browser with `MediaRecorder`, about 33 seconds, 1080 x 1350 or 1920 x
 1080, 7 to 9 MB; nothing is uploaded. `lib/story/film.ts` holds its pace and its choice of at most seven moments.
 Without WebGL the page shows the chart in place of the scene. "Raise your own" reads one `git log` file in
