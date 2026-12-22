@@ -1242,20 +1242,21 @@ button, input, select, textarea { font: inherit; }
 
 .studio-bench {
   display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-  grid-template-rows: repeat(6, auto) 1fr;
-  grid-template-areas: "head stage" "handle stage" "source stage" "themes stage" "action stage" "note stage" "spare stage";
+  /* Left to right: gutter, handle, Preview, gutter, then the card. DOM order is the reading order on
+     every width: head, handle, Preview, themes, card, source, note. */
+  grid-template-columns: 24px minmax(150px, 1fr) 128px 24px minmax(0, 4.5fr);
+  grid-template-rows: repeat(5, auto) 1fr;
   border: 1px solid var(--line);
   background: var(--fascia);
 }
-.studio-bench > :not(.bench-stage) { min-width: 0; padding-inline: 24px; }
-.bench-head { grid-area: head; padding-top: 24px; }
+.studio-bench > * { min-width: 0; }
+.bench-head { grid-column: 2 / 4; grid-row: 1; padding-top: 24px; }
 .bench-head .eyebrow { margin-bottom: 14px; }
 .bench-head h1 { margin: 0; font-size: clamp(30px, 2.6vw, 38px); font-weight: 620; line-height: 1; letter-spacing: -0.055em; }
 .bench-head h1 em { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; color: var(--chrome); }
 .bench-head > p:last-child { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 
-.bench-handle { grid-area: handle; margin-top: 22px; }
+.bench-handle { grid-column: 2; grid-row: 2; margin-top: 22px; }
 .bench-handle .field-label { margin: 0 0 8px; line-height: 14px; }
 .field-error { margin: 8px 0 0; color: var(--fail-ink); font-size: 13px; line-height: 1.45; }
 .field-error::before { content: "× "; font-weight: 700; }
@@ -1263,7 +1264,7 @@ button, input, select, textarea { font: inherit; }
 .project-fields .field-error { font: 400 12px/1.4 var(--font-geist-sans), system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 
 .bench-source, .bench-themes { margin: 18px 0 0; border: 0; }
-.bench-source { grid-area: source; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+.bench-source { grid-column: 2 / 4; grid-row: 4; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
 .bench-source legend, .bench-themes legend, .bench-options legend { padding: 0; margin: 0 0 8px; color: var(--muted); font: 500 11px/14px var(--font-geist-mono), monospace; letter-spacing: 0.12em; text-transform: uppercase; }
 .bench-source legend { grid-column: 1 / -1; margin-bottom: 1px; }
 .bench-source label, .bench-themes label, .bench-options label { position: relative; cursor: pointer; }
@@ -1274,7 +1275,7 @@ button, input, select, textarea { font: inherit; }
 .bench-source p { grid-column: 1 / -1; margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .bench-source input:focus-visible + span, .bench-themes input:focus-visible + span, .bench-options input:focus-visible + span { outline: 2px solid var(--cool-ink); outline-offset: 2px; }
 
-.bench-themes { grid-area: themes; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.bench-themes { grid-column: 2 / 4; grid-row: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .bench-themes legend { grid-column: 1 / -1; }
 .theme-swatch { min-height: 64px; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2%, transparent); }
 .theme-swatch i { position: relative; display: block; height: 32px; border: 1px solid var(--sw-border); background: var(--sw-bg); }
@@ -1285,15 +1286,16 @@ button, input, select, textarea { font: inherit; }
 .bench-themes input:checked + .theme-swatch { border-color: var(--chrome); background: color-mix(in srgb, var(--chrome) 9%, transparent); }
 .bench-themes input:checked + .theme-swatch strong { color: var(--ink); }
 
-.bench-action { grid-area: action; margin-top: 20px; }
-.bench-action .preview-button { margin-top: 0; }
-.bench-note { grid-area: note; margin-block: 14px 24px; }
+.bench-action { grid-column: 3; grid-row: 2; align-self: start; margin: 44px 0 0 10px; }
+.bench-action .preview-button { min-height: 48px; margin-top: 0; padding: 0 12px; justify-content: center; white-space: nowrap; }
+.bench-action .preview-button > span { display: none; }
+.bench-note { grid-column: 2 / 4; grid-row: 5; margin-block: 14px 24px; }
 .bench-note .studio-notice { margin: 0; }
 .restore-button { width: 100%; min-height: 44px; margin-top: 8px; padding: 0 12px; border: 1px dashed color-mix(in srgb, var(--chrome) 55%, transparent); color: var(--ink); background: transparent; font: 500 12px/1.2 var(--font-geist-mono), monospace; letter-spacing: 0.04em; cursor: pointer; }
 .restore-button:hover:not(:disabled) { background: color-mix(in srgb, var(--chrome) 9%, transparent); }
 .restore-button:disabled { cursor: wait; opacity: 0.6; }
 
-.bench-stage { grid-area: stage; min-width: 0; margin: 0; padding: 20px 24px 22px; display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--hairline); }
+.bench-stage { grid-column: 5; grid-row: 1 / -1; min-width: 0; margin: 0; padding: 20px 24px 22px; display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--hairline); }
 .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .stage-title { color: var(--muted); font: 500 11px/1.4 var(--font-geist-mono), monospace; letter-spacing: 0.12em; text-transform: uppercase; }
 .stage-canvas { position: relative; flex: 1 1 auto; min-height: 160px; padding: 22px; display: grid; place-items: center; border: 1px solid var(--line); background-color: var(--plate); background-image: linear-gradient(var(--hairline) 1px, transparent 1px), linear-gradient(90deg, var(--hairline) 1px, transparent 1px); background-size: 21px 21px; }
@@ -1308,6 +1310,7 @@ button, input, select, textarea { font: inherit; }
 .bench-options { display: flex; flex-wrap: wrap; gap: 12px 28px; padding-top: 4px; }
 .bench-options fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .bench-options legend { width: 100%; }
+.options-hint { flex-basis: 100%; max-width: 340px; margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .bench-options span { min-width: 72px; }
 
 .studio-more, .studio-preview-panel { margin-top: 28px; }
@@ -1335,29 +1338,23 @@ button, input, select, textarea { font: inherit; }
 .studio-card-preview.is-previous .card-preview-media { opacity: 0.82; }
 
 @media (max-width: 900px) {
-  .studio-bench {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: none;
-    grid-template-areas: "head head" "handle action" "themes themes" "stage stage" "source source" "note note";
-  }
-  .studio-bench > :not(.bench-stage) { padding-inline: 16px; }
+  .studio-bench { grid-template-columns: 16px minmax(0, 1fr) 128px 16px; grid-template-rows: none; }
+  .bench-source { grid-row: 5; }
+  .bench-note { grid-row: 6; }
   .bench-head { padding-top: 18px; }
   .bench-head .eyebrow { margin-bottom: 8px; }
   .bench-head h1 { font-size: 30px; }
   .bench-handle { margin-top: 16px; }
-  .bench-action { align-self: start; margin-top: 38px; padding-left: 0; }
-  .bench-action .preview-button { width: auto; min-width: 120px; min-height: 48px; gap: 12px; white-space: nowrap; }
+  .bench-action { margin-top: 38px; }
   .bench-themes { margin-top: 14px; }
   .bench-source { margin-top: 20px; }
   .bench-note { margin-block: 14px 18px; }
-  .bench-stage { margin-top: 18px; padding: 14px 16px 16px; border-left: 0; border-top: 1px solid var(--hairline); }
+  .bench-stage { grid-column: 1 / -1; grid-row: 4; margin-top: 18px; padding: 14px 16px 16px; border-left: 0; border-top: 1px solid var(--hairline); }
   .stage-canvas { padding: 14px; }
 }
 @media (max-width: 560px) {
   .bench-head .eyebrow, .bench-head > p:last-child { display: none; }
   .bench-head { padding-top: 16px; }
-  .bench-action .preview-button { min-width: 0; padding: 0 16px; }
-  .bench-action .preview-button > span { display: none; }
   .bench-stage { gap: 10px; }
   .stage-canvas { padding: 12px; min-height: 120px; }
   .studio-preview-panel { padding: 20px 14px; }

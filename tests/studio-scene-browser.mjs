@@ -272,13 +272,13 @@ try {
   await page.getByRole("checkbox", { name: "Profile", exact: true }).check();
   await cardLoaded("profile"); assert.equal(await copyProfile(), true);
   scenarios.push("deselection and reselection cannot revive a disposed request's image approval");
-  await page.getByRole("radio", { name: /Compact.*Mobile friendly/ }).check();
+  await page.getByRole("radio", { name: "Compact" }).check();
   await runPreview();
   for (const id of cards) await cardLoaded(id);
   assert.equal(await cardPanel("atlas").locator("img").evaluate(image => image.naturalWidth), 480);
   assert.match(await cardPanel("atlas").locator("footer a").getAttribute("href"), /layout=compact/);
   assert.match(await markdown.inputValue(), /layout=compact/);
-  await page.getByRole("radio", { name: /Wide.*README hero/ }).check();
+  await page.getByRole("radio", { name: "Wide" }).check();
   await runPreview();
   for (const id of cards) await cardLoaded(id);
   for (const id of ["evidence-coverage", "activity-terrain", "lifecycle-map"])

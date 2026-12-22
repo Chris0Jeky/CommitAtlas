@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   resolveStudioStage,
+  studioDraftMatchesPreview,
+  studioMotionHint,
+  studioPreviewRetention,
+  studioRetainedNote,
+  studioStageMayRequest,
   studioDraftFromPreview,
   studioFieldIssues,
   studioProjectFieldId,
@@ -75,4 +80,48 @@ test("the card note never calls a draft confirmed", () => {
   for (const basis of ["draft", "preview", "live-waiting", "invalid-draft"] as const) {
     assert.doesNotMatch(studioStageNote(basis, false), /[\u2013\u2014]/);
   }
+});
+
+test("the big card starts a live request only for a new Preview run", () => {
+  const first = {}; const second = {};
+  assert.equal(studioStageMayRequest(true, null, null), true, "synthetic is always free");
+  assert.equal(studioStageMayRequest(false, first, first), false, "back to Live with no new run keeps the picture");
+  assert.equal(studioStageMayRequest(false, null, null), false);
+  assert.equal(studioStageMayRequest(false, second, first), true, "a finished Preview run may show its live card");
+});
+
+test("a failed board does not make current cards look previous", () => {
+  assert.equal(studioPreviewRetention("k1", "k1", "k1-without-projects", false), "current");
+  assert.equal(studioPreviewRetention("k2", "k1", "k1-without-projects", false), "moved-on");
+  assert.equal(studioPreviewRetention("k1", "k1", "k1-without-projects", true), "unconfirmed");
+  assert.equal(studioPreviewRetention("s", null, "s", false), "current");
+});
+
+test("the retained note says what is true for each case", () => {
+  assert.equal(studioRetainedNote("current", false, "octocat"), null);
+  assert.match(studioRetainedNote("moved-on", false, "octocat") ?? "", /Your draft is different/);
+  const loading = studioRetainedNote("unconfirmed", true, "octocat") ?? "";
+  const failed = studioRetainedNote("unconfirmed", false, "octocat") ?? "";
+  assert.match(loading, /Refreshing @octocat/);
+  assert.match(failed, /did not finish/);
+  for (const text of [loading, failed]) assert.doesNotMatch(text, /draft is different/);
+});
+
+const link = { repo: "Hello-World", lifecycle: "active", workflow: "", docs: "", install: "", download: "" };
+const settings = (projects = [link]) => ({ owner: "octocat", demo: true, theme: "ember", motion: "subtle", layout: "wide", pack: "survey", scenes: [] as string[], projects });
+
+test("Restore counts link edits as a change and ignores blank rows and whitespace", () => {
+  assert.equal(studioDraftMatchesPreview(settings(), settings()), true);
+  assert.equal(studioDraftMatchesPreview({ ...settings(), owner: " octocat " }, settings()), true);
+  assert.equal(studioDraftMatchesPreview(settings([link, { ...link, repo: "  " }]), settings()), true);
+  for (const field of ["docs", "install", "download"] as const) {
+    assert.equal(studioDraftMatchesPreview(settings([{ ...link, [field]: "https://example.com" }]), settings()), false, field);
+  }
+  assert.equal(studioDraftMatchesPreview({ ...settings(), scenes: ["lifecycle-map"] }, settings()), false);
+});
+
+test("each motion choice has its own plain line", () => {
+  const lines = ["subtle", "ambient", "none"].map(studioMotionHint);
+  assert.equal(new Set(lines).size, 3);
+  for (const line of lines) assert.doesNotMatch(line, /[\u2013\u2014]/);
 });

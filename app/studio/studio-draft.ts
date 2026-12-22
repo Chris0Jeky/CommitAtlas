@@ -112,10 +112,78 @@ export function resolveStudioStage<Project extends { repo: string; lifecycle: st
 /** One plain line under the large card saying what it is and what the person can do next. */
 export function studioStageNote(basis: StudioStageBasis, previewed: boolean): string {
   if (basis === "live-waiting") {
-    return "Live data loads when you press Preview. This card is the last preview.";
+    return "Live data loads only when you press Preview.";
   }
-  if (basis === "invalid-draft") return "A field needs a valid value before this card updates. It shows the last preview.";
+  if (basis === "invalid-draft") return "A field needs a valid value before this card updates.";
   return previewed
     ? "Matches the last preview."
     : "Synthetic draft. Press Preview to check it before copying Markdown.";
+}
+
+export type StudioRetention = "current" | "moved-on" | "unconfirmed";
+
+/**
+ * Whether the cards on screen still describe the draft. It compares against the key the last
+ * successful run was requested with, not the stored configuration: a board that failed removes its
+ * projects from the stored configuration, which would otherwise mark a fully current run as old.
+ * "unconfirmed" is the same settings with a refresh that has not (or not yet) confirmed them.
+ */
+export function studioPreviewRetention(
+  currentKey: string,
+  validatedKey: string | null,
+  previewKey: string,
+  refreshUnresolved: boolean,
+): StudioRetention {
+  if (currentKey !== (validatedKey ?? previewKey)) return "moved-on";
+  return refreshUnresolved ? "unconfirmed" : "current";
+}
+
+export function studioRetainedNote(retention: StudioRetention, loading: boolean, owner: string): string | null {
+  if (retention === "moved-on") {
+    return `These cards show the previous preview for @${owner}. Your draft is different, so they do not describe it yet.`;
+  }
+  if (retention === "unconfirmed") {
+    return loading
+      ? `Refreshing @${owner}. These cards stay as the last confirmed run until it finishes.`
+      : `The latest refresh of these settings did not finish. These cards are the last confirmed run for @${owner}.`;
+  }
+  return null;
+}
+
+type MatchProject = { repo: string; lifecycle: string; workflow: string; docs: string; install: string; download: string };
+export interface StudioComparableDraft {
+  owner: string;
+  demo: boolean;
+  theme: string;
+  motion: string;
+  layout: string;
+  pack: string;
+  scenes: readonly string[];
+  projects: readonly MatchProject[];
+}
+
+/** True when the draft equals the preview settings, links included, so Restore has nothing to undo. */
+export function studioDraftMatchesPreview(draft: StudioComparableDraft, preview: StudioComparableDraft): boolean {
+  const normal = (value: StudioComparableDraft) => JSON.stringify({
+    owner: value.owner.trim(), demo: value.demo, theme: value.theme, motion: value.motion, layout: value.layout,
+    pack: value.pack, scenes: [...value.scenes].sort(),
+    projects: value.projects.filter((project) => project.repo.trim()).map((project) => [
+      project.repo.trim(), project.lifecycle, project.workflow.trim(), project.docs.trim(), project.install.trim(), project.download.trim(),
+    ]),
+  });
+  return normal(draft) === normal(preview);
+}
+
+/**
+ * The big card may start a live request only as the result of a new Preview run. `run` is the token
+ * of the newest successful run; `adoptedRun` the one the card last adopted. Synthetic is always free.
+ */
+export function studioStageMayRequest(demo: boolean, run: unknown, adoptedRun: unknown): boolean {
+  return demo || run !== adoptedRun;
+}
+
+export function studioMotionHint(motion: string): string {
+  if (motion === "ambient") return "Adds a slow looping texture. It loops here and stops after 45 seconds in a README.";
+  if (motion === "none") return "No animation at all. Best for a static export.";
+  return "One short entrance animation, then the card holds still.";
 }

@@ -58,6 +58,10 @@ import {
   studioFieldIssues,
   studioFieldMessageId,
   studioProjectFieldId,
+  studioDraftMatchesPreview,
+  studioMotionHint,
+  studioPreviewRetention,
+  studioRetainedNote,
   studioStageNote,
   STUDIO_HANDLE_FIELD_ID,
 } from "./studio-draft";
@@ -186,7 +190,10 @@ function focusStudioField(fieldId: string | undefined) {
   globalThis.setTimeout(() => {
     if (typeof document === "undefined") return;
     const field = document.getElementById(fieldId);
-    if (field) field.focus();
+    if (!field) return;
+    // A group the person closed by hand must not swallow the focus: open every panel around the field.
+    for (let panel = field.closest("details"); panel; panel = panel.parentElement?.closest("details") ?? null) panel.open = true;
+    field.focus();
   }, 0);
 }
 
@@ -291,7 +298,9 @@ export default function StudioClient() {
   // The gallery keeps rendering the last validated payload, so it is labelled
   // retained whenever the configuration moved on *or* the newest run for this
   // configuration has not confirmed it yet.
-  const previewIsRetained = configurationKey !== previewConfigurationKey || refreshUnresolved;
+  const retention = studioPreviewRetention(configurationKey, validatedPreview?.key ?? null, previewConfigurationKey, refreshUnresolved);
+  const previewIsRetained = retention !== "current";
+  const retainedNote = studioRetainedNote(retention, phase === "loading", previewConfiguration.owner);
   // Inline field feedback reads the draft, so it persists until the value is fixed and adds no state.
   const fieldIssues = studioFieldIssues({ handle, projects }, (name) => REPOSITORY.test(name));
   const shownIssues = phase === "error" ? fieldIssues : [];
@@ -304,7 +313,6 @@ export default function StudioClient() {
       "aria-describedby": message ? studioFieldMessageId(fieldId) : undefined,
     };
   };
-  const projectIssueOpen = shownIssues.some((issue) => issue.fieldId !== STUDIO_HANDLE_FIELD_ID);
   // Synthetic drafts draw at once (a demo render costs no GitHub request); live drafts wait for Preview.
   const stage = resolveStudioStage({
     draft: { owner: handle.trim(), projects: activeProjects, theme, demo, motion, layout },
@@ -324,7 +332,11 @@ export default function StudioClient() {
     layout: stage.config.layout,
     target: "studio",
   });
-  const canRestore = configurationKey !== (validatedPreview?.key ?? previewConfigurationKey);
+  // Restore only exists once a real preview succeeded, and links count: they are part of the draft too.
+  const canRestore = validatedPreview !== null && !studioDraftMatchesPreview(
+    { owner: handle, demo, theme, motion, layout, pack, scenes: [...selectedScenes], projects },
+    { ...previewConfiguration, projects: previewConfiguration.draftProjects },
+  );
   const baseUrl = resolveStudioBaseUrl(configurationKey, validatedPreview, PLACEHOLDER_BASE_URL);
   const galleryAvailability = {
     demo: previewConfiguration.demo,
@@ -534,6 +546,7 @@ export default function StudioClient() {
     setProjects(restored.projects);
     setPhase("ready");
     setNotice("Restored the settings from your last preview.");
+    focusStudioField(STUDIO_HANDLE_FIELD_ID);
   }
 
   function updateProject(id: number, patch: Partial<ProjectDraft>) {
@@ -595,15 +608,6 @@ export default function StudioClient() {
             {issueFor(STUDIO_HANDLE_FIELD_ID) && <p className="field-error" id={studioFieldMessageId(STUDIO_HANDLE_FIELD_ID)}>{issueFor(STUDIO_HANDLE_FIELD_ID)}</p>}
           </div>
 
-          <fieldset className="bench-source">
-            <legend>Data source</legend>
-            <label><input type="radio" name="mode" checked={demo} onChange={() => setDemo(true)} /><span><strong>Synthetic</strong></span></label>
-            <label><input type="radio" name="mode" checked={!demo} onChange={() => setDemo(false)} /><span><strong>Live public</strong></span></label>
-            <p>{demo ? "Made-up numbers. No request goes to GitHub." : "Public GitHub data. It is requested only when you press Preview."}</p>
-          </fieldset>
-
-          <StudioThemeSwatches value={theme} onChange={setTheme} />
-
           {/*
             This `disabled` is load-bearing for the unresolved-evidence invariant, not
             just a double-submit guard. It is the only thing keeping two preview runs
@@ -614,17 +618,12 @@ export default function StudioClient() {
             resolving run clears the marker only if it is still the newest for its key.
           */}
           <div className="bench-action">
-            <button className="preview-button" type="submit" disabled={phase === "loading"}>{phase === "loading" ? "Loading signals…" : "Preview atlas"}<span aria-hidden="true">→</span></button>
+            <button className="preview-button" type="submit" disabled={phase === "loading"}>{phase === "loading" ? "Loading…" : "Preview atlas"}<span aria-hidden="true">→</span></button>
           </div>
 
-          <div className="bench-note">
-            <p className={`studio-notice ${phase}`} role="status" aria-live="polite">{visibleNotice}</p>
-            {canRestore && (
-              <button className="restore-button" type="button" onClick={restoreLastPreview} disabled={phase === "loading"}>Restore last preview settings</button>
-            )}
-          </div>
+          <StudioThemeSwatches value={theme} onChange={setTheme} />
 
-          <StudioBenchStage url={stageUrl} login={stage.config.owner} demo={stage.config.demo} layout={stage.config.layout} note={studioStageNote(stage.basis, configurationIsValidated)}>
+          <StudioBenchStage target={{ url: stageUrl, login: stage.config.owner, demo: stage.config.demo, layout: stage.config.layout }} run={validatedPreview} waiting={!demo && stage.basis === "live-waiting"} note={studioStageNote(stage.basis, configurationIsValidated)}>
             <div className="bench-options">
               <fieldset>
                 <legend>Layout</legend>
@@ -636,9 +635,25 @@ export default function StudioClient() {
                 <label><input type="radio" name="motion" checked={motion === "subtle"} onChange={() => setMotion("subtle")} /><span>Subtle</span></label>
                 <label><input type="radio" name="motion" checked={motion === "ambient"} onChange={() => setMotion("ambient")} /><span>Ambient</span></label>
                 <label><input type="radio" name="motion" checked={motion === "none"} onChange={() => setMotion("none")} /><span>Still</span></label>
+                <p className="options-hint">{studioMotionHint(motion)}</p>
               </fieldset>
             </div>
           </StudioBenchStage>
+
+          <fieldset className="bench-source">
+            <legend>Data source</legend>
+            <label><input type="radio" name="mode" checked={demo} onChange={() => setDemo(true)} /><span><strong>Synthetic</strong></span></label>
+            <label><input type="radio" name="mode" checked={!demo} onChange={() => setDemo(false)} /><span><strong>Live public</strong></span></label>
+            <p>{demo ? "Made-up numbers. No request goes to GitHub." : "Public GitHub data. It is requested only when you press Preview."}</p>
+          </fieldset>
+
+          <div className="bench-note">
+            <p className={`studio-notice ${phase}`} role="status" aria-live="polite">{visibleNotice}</p>
+            {canRestore && (
+              <button className="restore-button" type="button" onClick={restoreLastPreview} disabled={phase === "loading"}>Restore last preview settings</button>
+            )}
+          </div>
+
         </section>
 
         <section className="studio-more" aria-labelledby="more-title">
@@ -709,7 +724,7 @@ export default function StudioClient() {
             </div>
           </details>
 
-          <details className="studio-group" open={projectIssueOpen || undefined}>
+          <details className="studio-group">
             <summary><strong>Projects</strong><small>{projects.length} of 6</small></summary>
             <div className="studio-group-body">
               <p className="field-help">Declare lifecycle yourself. CommitAtlas never guesses it from commit recency.</p>
@@ -720,7 +735,7 @@ export default function StudioClient() {
                   const repoIssue = issueFor(repoId);
                   const workflowIssue = issueFor(workflowId);
                   return (
-                    <details key={project.id} open={index === 0 || Boolean(repoIssue || workflowIssue)}>
+                    <details key={project.id} open={index === 0}>
                       <summary><span>{String(index + 1).padStart(2, "0")}</span><strong>{project.repo || "New project"}</strong><small>{project.lifecycle}</small></summary>
                       <div className="project-fields">
                         <label>Repository<input {...fieldProps(repoId)} aria-label={`Project ${index + 1} repository`} value={project.repo} onChange={(event) => updateProject(project.id, { repo: event.target.value })} maxLength={100} placeholder="repository-name" />{repoIssue && <small className="field-error" id={studioFieldMessageId(repoId)}>{repoIssue}</small>}</label>
@@ -742,7 +757,7 @@ export default function StudioClient() {
 
         <section className="studio-preview-panel" id="preview" aria-labelledby="preview-title">
           <div className="panel-heading preview-heading"><span>02</span><div><p>Evidence preview</p><h2 id="preview-title">@{profile.login}</h2></div><div className={`mode-chip ${profile.freshness.mode}`}><i />{profile.freshness.mode === "demo" ? "Synthetic" : profile.freshness.mode}</div></div>
-          {previewIsRetained && <p className="retained-note">These cards show the previous preview for @{previewConfiguration.owner}. Your draft is different, so they do not describe it yet.</p>}
+          {retainedNote && <p className="retained-note">{retainedNote}</p>}
 
           <div className="gallery-heading">
             <div><p>Selected cards &amp; scenes</p><h3>{previewCount} preview{previewCount === 1 ? "" : "s"}</h3></div>
