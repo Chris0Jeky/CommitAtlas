@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ChassisFooter, ConsoleHeader } from "../chassis/console";
 import { StoryOpen } from "./story-open";
+import { StorySea } from "./story-sea";
 import { STORY_LINKS, StoryShelf } from "./story-shelf";
 import { STORY_HISTORY_COMMAND } from "@commit-atlas/core/story-history";
 import { PAGE_ROBOTS } from "@/lib/site";
@@ -23,6 +24,7 @@ export default function StoriesPage() {
           <h1>Every project <em>is an island.</em></h1>
           <p>The first commit is the summit. Each stretch of work adds a ring of land, and each silence leaves a cliff. Pick one and watch it rise.</p>
         </header>
+        <StorySea />
         <section className="shell" id="stories" aria-label="Stories"><StoryShelf /></section>
         <StoryOpen command={STORY_HISTORY_COMMAND} />
       </main>

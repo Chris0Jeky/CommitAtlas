@@ -21,6 +21,15 @@ export const STORY_PICTURES = {
 export type StoryPicture = keyof typeof STORY_PICTURES;
 export const STORY_CHARTS = ["chart", "chartLight", "chartTall", "chartGrow", "chartGrowLight"] as const satisfies readonly StoryPicture[];
 
+/** Every story of this site in one sea (`renderStoryArchipelago`), as tracked files too. */
+export const STORY_SEAS = {
+  wide: { path: "/islands/sea.svg", theme: "ember", layout: "wide", motion: "still", width: 1200, height: 630 },
+  wideGrow: { path: "/islands/sea-grow.svg", theme: "ember", layout: "wide", motion: "grow", width: 1200, height: 630 },
+  tall: { path: "/islands/sea-tall.svg", theme: "ember", layout: "tall", motion: "still", width: 720, height: 1040 },
+  tallGrow: { path: "/islands/sea-tall-grow.svg", theme: "ember", layout: "tall", motion: "grow", width: 720, height: 1040 },
+} as const;
+export type StorySea = keyof typeof STORY_SEAS;
+
 export function storySlug(repo: string): string {
   return repo.replace("/", "--");
 }

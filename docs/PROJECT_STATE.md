@@ -17,6 +17,9 @@ record`; the pages call no API. A recording holds no author, committer or email.
 Charts and pictures are static files in `public/islands/`, so the Worker renders none. The `-grow` charts raise the
 island from the first commit to the shore, twice in 44 seconds, and rest as the still chart; a reader who prefers less
 motion sees only that.
+The top of `/story` lays every story in one sea (`renderStoryArchipelago`, at most 12 projects): a colour is one date on
+every island, breadth is the logarithm of the commits, and a place in the sea means nothing. "Raise your own" does the
+same for the histories opened on one visit.
 `npm run story:charts` redraws the charts (`test:story` fails when a tracked chart is not what its
 recording draws); `scripts/story-pictures.mjs` retakes the pictures and needs a browser with WebGL.
 "Make a film" records the story in the reader's browser with `MediaRecorder`, about 33 seconds, 1080 x 1350 or 1920 x

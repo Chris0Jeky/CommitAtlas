@@ -3,9 +3,9 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { parseStoryRecording } from "@commit-atlas/core/story-recording";
 import { STORIES, findStory } from "./catalog";
-import { drawStoryChart } from "./charts";
+import { drawStoryChart, drawStorySea } from "./charts";
 import { INDEXABLE_PAGES } from "../site";
-import { STORY_CHARTS, storyMarkdown, storyPath, storyPicturePath } from "./pictures";
+import { STORY_CHARTS, STORY_SEAS, type StorySea, storyMarkdown, storyPath, storyPicturePath } from "./pictures";
 
 const tracked = (path: string) => new URL(`../../public${path}`, import.meta.url);
 
@@ -29,6 +29,14 @@ for (const { recording, about } of STORIES) {
     }
   });
 }
+
+test("the tracked seas hold every story as it is recorded today", () => {
+  for (const sea of Object.keys(STORY_SEAS) as StorySea[]) {
+    const drawn = drawStorySea(STORIES.map(({ recording }) => recording), sea);
+    assert.equal(readFileSync(tracked(STORY_SEAS[sea].path), "utf8").replace(/\r\n/gu, "\n"), drawn, `${STORY_SEAS[sea].path} is stale: run npm run story:charts`);
+    assert.ok(drawn.length < 160_000, `${sea} is too heavy for a phone`);
+  }
+});
 
 test("every story is listed for search engines, once", () => {
   const listed = INDEXABLE_PAGES.filter((page) => page.startsWith("/story/"));

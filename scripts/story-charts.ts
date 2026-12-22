@@ -6,16 +6,16 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { STORIES } from "../lib/story/catalog";
-import { drawStoryChart } from "../lib/story/charts";
-import { STORY_CHARTS, storyPicturePath } from "../lib/story/pictures";
+import { drawStoryChart, drawStorySea } from "../lib/story/charts";
+import { STORY_CHARTS, STORY_SEAS, storyPicturePath, type StorySea } from "../lib/story/pictures";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public");
-for (const { recording } of STORIES) {
-  for (const chart of STORY_CHARTS) {
-    const file = path.join(root, storyPicturePath(recording.repo, chart));
-    const svg = drawStoryChart(recording, chart);
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, svg, "utf8");
-    console.log(`${path.relative(root, file)} ${Buffer.byteLength(svg)} bytes`);
-  }
-}
+const save = async (address: string, svg: string) => {
+  const file = path.join(root, address);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, svg, "utf8");
+  console.log(`${path.relative(root, file)} ${Buffer.byteLength(svg)} bytes`);
+};
+for (const { recording } of STORIES) for (const chart of STORY_CHARTS) await save(storyPicturePath(recording.repo, chart), drawStoryChart(recording, chart));
+const all = STORIES.map(({ recording }) => recording);
+for (const sea of Object.keys(STORY_SEAS) as StorySea[]) await save(STORY_SEAS[sea].path, drawStorySea(all, sea));
