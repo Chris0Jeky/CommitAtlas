@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { ChassisFooter, ConsoleHeader } from "../chassis/console";
+import { STORY_LINKS, StoryShelf } from "./story-shelf";
+import { PAGE_ROBOTS } from "@/lib/site";
+import "./story.css";
+
+export const metadata: Metadata = {
+  title: "Stories",
+  description: "Watch a project's real Git history rise out of the sea as an island. Pick one and press play.",
+  robots: PAGE_ROBOTS,
+  alternates: { canonical: "/story" },
+};
+
+export default function StoriesPage() {
+  return (
+    <>
+      <a className="skip-link" href="#stories">Skip to the stories</a>
+      <ConsoleHeader section="Stories" reference="ATL/ISLES" links={STORY_LINKS} />
+      <main className="story-page">
+        <header className="story-intro shell">
+          <h1>Every project <em>is an island.</em></h1>
+          <p>The first commit is the summit. Each stretch of work adds a ring of land, and each silence leaves a cliff. Pick one and watch it rise.</p>
+        </header>
+        <section className="shell" id="stories" aria-label="Stories"><StoryShelf /></section>
+      </main>
+      <ChassisFooter note="Recorded from public Git history" />
+    </>
+  );
+}

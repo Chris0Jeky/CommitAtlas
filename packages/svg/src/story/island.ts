@@ -40,7 +40,8 @@ export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings
     if (ring.touches.length === bins) {
       const mean = ring.touches.reduce((sum, value) => sum + value, 0) / bins;
       if (mean > 0) {
-        const near = blurCircle(ring.touches, 2.2);
+        // A step with only a few changes says little about direction, so its land is spread more evenly.
+        const near = blurCircle(ring.touches, 2.2 + 7 / (1 + 8 * mean));
         const wide = blurCircle(ring.touches, 10);
         for (let bin = 0; bin < bins; bin += 1) next[bin]! += (0.34 * near[bin]! + 0.4 * wide[bin]! + 0.26 * mean) ** 0.55;
       }

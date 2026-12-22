@@ -1,4 +1,5 @@
 import type { StoryIsland } from "@commit-atlas/svg/story";
+import { STORY_RAMP } from "@/lib/story/ramp";
 
 /**
  * Draws a story island as a lit relief rising out of the sea, with WebGL 2 and nothing else.
@@ -24,8 +25,9 @@ export interface ReliefView {
   readonly camera: ReliefCamera;
   /** Seconds, for the water only. */
   readonly clock: number;
-  /** Fraction of the canvas, from the top, that the scene is centred in. */
+  /** Where the scene is centred, as fractions of the canvas from the top and from the left. */
   readonly lift?: number;
+  readonly aside?: number;
 }
 
 export interface Relief {
@@ -40,6 +42,7 @@ export const RELIEF_HEIGHT = 0.42;
 const FIELD_OF_VIEW = 0.6;
 const LIGHT = [-0.78, -0.3, 0.6] as const;
 
+const tone = (index: number) => `vec3(${STORY_RAMP[index]!.map((value) => value.toFixed(3)).join(",")})`;
 const HEADER = "#version 300 es\nprecision highp float;\n";
 const SHARED = `uniform sampler2D F;uniform float now,rings,clock;
 const float H=${RELIEF_HEIGHT.toFixed(3)};
@@ -52,7 +55,7 @@ void main(){float t=texture(F,chart(p)).r;w=p;gl_Position=M*vec4(p,max((now-t)*H
 const LAND_FRAGMENT = `${HEADER}${SHARED}
 in vec2 w;uniform float texel,index;out vec4 o;
 vec3 ramp(float a){
-  const vec3 c0=vec3(.060,.330,.330),c1=vec3(.180,.530,.420),c2=vec3(.660,.740,.330),c3=vec3(.980,.720,.290),c4=vec3(.960,.420,.240),c5=vec3(1.,.910,.780);
+  const vec3 c0=${tone(0)},c1=${tone(1)},c2=${tone(2)},c3=${tone(3)},c4=${tone(4)},c5=${tone(5)};
   a=clamp(a,0.,1.)*5.;
   return a<1.?mix(c0,c1,a):a<2.?mix(c1,c2,a-1.):a<3.?mix(c2,c3,a-2.):a<4.?mix(c3,c4,a-3.):mix(c4,c5,a-4.);
 }
@@ -191,9 +194,9 @@ export async function createRelief(
       const pixelsWide = Math.round(width * ratio); const pixelsHigh = Math.round(height * ratio);
       if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) { canvas.width = pixelsWide; canvas.height = pixelsHigh; }
     },
-    draw({ ring, camera, clock, lift = 0.5 }) {
+    draw({ ring, camera, clock, lift = 0.5, aside = 0.5 }) {
       now = ring / island.rings;
-      ({ matrix, eye } = look(camera, width / height, 1 - lift * 2));
+      ({ matrix, eye } = look(camera, width / height, aside * 2 - 1, 1 - lift * 2));
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -302,7 +305,7 @@ async function shade(born: Float32Array, size: number, rest: () => Promise<void>
   return blur(out, size, 1);
 }
 
-function look(camera: ReliefCamera, aspect: number, shift: number) {
+function look(camera: ReliefCamera, aspect: number, aside: number, shift: number) {
   const { turn, tilt, distance, x, y } = camera;
   const target = [x, -y, 0.06] as const;
   const flat = Math.cos(tilt);
@@ -320,12 +323,12 @@ function look(camera: ReliefCamera, aspect: number, shift: number) {
   const matrix = new Float32Array(16);
   for (let column = 0; column < 3; column += 1) {
     const depth = -back[column]!;
-    matrix[column * 4] = right[column]! * wide;
+    matrix[column * 4] = right[column]! * wide + aside * depth;
     matrix[column * 4 + 1] = up[column]! * high + shift * depth;
     matrix[column * 4 + 2] = back[column]! * a;
     matrix[column * 4 + 3] = depth;
   }
-  matrix[12] = -dot(right, eye) * wide;
+  matrix[12] = -dot(right, eye) * wide + aside * dot(back, eye);
   matrix[13] = -dot(up, eye) * high + shift * dot(back, eye);
   matrix[14] = -dot(back, eye) * a + b;
   matrix[15] = dot(back, eye);
