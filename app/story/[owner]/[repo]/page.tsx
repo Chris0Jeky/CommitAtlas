@@ -51,12 +51,14 @@ export default async function StoryPage({ params, searchParams }: Props) {
   const entry = findStory(owner, repo);
   if (!entry) notFound();
   const { recording, about } = entry;
+  const start = momentAt(recording, (await searchParams).at);
   return (
     <>
       <a className="skip-link" href="#moments">Skip to the moments</a>
       <ConsoleHeader section="Story" reference={recording.head.slice(0, 7)} links={STORY_LINKS} />
       <main className="story-page">
-        <StoryPlayer key={recording.repo} recording={recording} poster={storyPicturePath(recording.repo, "chart")} start={momentAt(recording, (await searchParams).at)} shared />
+        {/* A canvas whose scene was released cannot be drawn on again, so another opening moment is another player. */}
+        <StoryPlayer key={`${recording.repo} ${start}`} recording={recording} poster={storyPicturePath(recording.repo, "chart")} start={start} shared />
 
         <StoryReading recording={recording} />
 

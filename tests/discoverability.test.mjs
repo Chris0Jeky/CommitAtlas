@@ -185,7 +185,7 @@ test("a shared link shows the page's own picture, at the size it declares", asyn
   // once declared 1731x909 for a 1200x630 file.
   for (const [path, file] of [["/", "/share/home.jpg"], ["/studio", "/share/studio.jpg"], ["/gallery", "/share/gallery.jpg"], ["/story", "/share/stories.jpg"],
     ["/story/git/git", "/islands/git--git-share.jpg"], ["/story/git/git?at=first", "/islands/git--git/first.jpg"]]) {
-    const { width, height } = jpegSize(readFileSync(new URL(`../public${file}`, import.meta.url)));
+    const { width, height } = jpegSize(readFileSync(new URL(`../dist/client${file}`, import.meta.url)));
     const html = await (await request(path)).text();
     const image = /<meta[^>]+property="og:image"[^>]+content="([^"]*)"/.exec(html);
     assert.ok(image, `${path} is missing an og:image`);
@@ -209,6 +209,7 @@ test("a link to a moment names that moment, and search engines are sent to the o
   assert.ok(first.url.endsWith("/story/git/git?at=first"), first.url);
   assert.ok(first.canonical.endsWith("/story/git/git"), first.canonical);
   assert.match(first.html, /<h2>The first commit<\/h2>/, "the moment's words arrive before any script runs");
+  assert.match(first.html, /Share this moment/);
   for (const path of ["/story/git/git", "/story/git/git?at=nothing", "/story/git/git?at=first&at=latest"]) {
     const whole = await read(path);
     assert.equal(whole.title, "The story of git/git", path);

@@ -62,13 +62,15 @@ try {
     await mkdir(path.join(out, slug), { recursive: true });
     const frames = [
       ...(values.only === "moments" ? [] : FRAMES).map((frame) => ({ ...frame, at: "", file: `${slug}${frame.end}` })),
-      ...moments.filter(({ id }) => !values.moment || id === values.moment).map(({ id }) => ({ ...MOMENT, at: `?at=${id}`, file: path.join(slug, `${id}.jpg`) })),
+      ...moments.filter(({ id }) => !values.moment || id === values.moment).map(({ id, title }) => ({ ...MOMENT, title, at: `?at=${id}`, file: path.join(slug, `${id}.jpg`) })),
     ];
     for (const frame of frames) {
       const page = await browser.newPage({ viewport: { width: frame.width, height: frame.height + 200 }, deviceScaleFactor: frame.scale, reducedMotion: "reduce" });
       await page.goto(`${values.origin}/story/${repo}${frame.at}`, { waitUntil: "load" });
       await page.addStyleTag({ content: `.isle-scene { height: ${frame.height}px !important; } :is(${frame.hide}) { display: none !important; } ${frame.style ?? ""}` });
       await page.locator('.isle[data-drawn="live"]').waitFor({ timeout: 60_000 });
+      // A server that does not know the moment would show the finished island in its place.
+      if (frame.title) await page.locator('.isle[data-mode="paused"] .isle-caption h2', { hasText: frame.title }).waitFor({ timeout: 10_000 });
       await page.waitForTimeout(1_200);
       const file = path.join(out, frame.file);
       const box = await page.locator(".isle-scene").boundingBox();
