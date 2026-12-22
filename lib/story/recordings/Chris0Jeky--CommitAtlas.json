@@ -98,9 +98,9 @@
   ],
   "chapters": [
     {"from":"2026-08-18","to":"2026-08-29","title":"Landfall","line":"Aug 2026. 254 commits, the largest share of change in packages/ (22%).","commits":254},
-    {"from":"2026-08-30","to":"2026-09-20","title":"Steady ground","line":"Aug 2026 to Sep 2026. 85 commits, the largest share of change in the top level of the repository (33%).","commits":85},
-    {"from":"2026-09-21","to":"2026-10-08","title":"The surge","line":"Sep 2026 to Oct 2026. 409 commits, the largest share of change in packages/ (31%).","commits":409},
-    {"from":"2026-10-09","to":"2026-10-29","title":"More steady ground","line":"Oct 2026. 179 commits, the largest share of change in packages/ (31%).","commits":179},
+    {"from":"2026-08-30","to":"2026-09-20","title":"Work moves to the top level","line":"Aug 2026 to Sep 2026. 85 commits. The top level takes 33% of the change, up from 11%.","commits":85},
+    {"from":"2026-09-21","to":"2026-10-16","title":"The surge","line":"Sep 2026 to Oct 2026. 525 commits, the largest share of change in packages/ (32%).","commits":525},
+    {"from":"2026-10-17","to":"2026-10-29","title":"Work moves to docs/","line":"Oct 2026. 63 commits. docs/ takes 22% of the change, up from 9%.","commits":63},
     {"from":"2026-10-30","to":"2026-12-08","title":"The long quiet","line":"Oct 2026 to Dec 2026. No commits for 40 days.","commits":0},
     {"from":"2026-12-09","to":"2026-12-22","title":"The return","line":"Dec 2026. 43 commits, the largest share of change in packages/ (40%).","commits":43}
   ],

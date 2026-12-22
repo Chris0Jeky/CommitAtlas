@@ -211,7 +211,9 @@ export async function recordStory(options: RecordOptions): Promise<StoryRecordin
     if (date) tags.push({ name: tag.name, sha: tag.sha, date });
   }
   tags.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return buildStoryRecording({ repo, head, commits, merges: [...mergeDates.values()], tags, asOf: options.asOf ?? headDate });
+  // A clock can be wrong, so the newest commit is not always the one with the latest date.
+  const latest = commits.reduce((day, commit) => (commit.date > day ? commit.date : day), headDate);
+  return buildStoryRecording({ repo, head, commits, merges: [...mergeDates.values()], tags, asOf: options.asOf ?? latest });
 }
 
 export async function writeStoryRecording(options: RecordOptions): Promise<{ recording: StoryRecording; bytes: number }> {

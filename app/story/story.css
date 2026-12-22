@@ -146,8 +146,14 @@
 .story-copy button:hover, .story-button:hover { color: var(--ground, #14150f); background: var(--chrome); }
 
 .story-own { margin-top: 84px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 56px; }
+.story-own ol { margin: 0; padding: 0; display: grid; gap: 26px; list-style: none; counter-reset: own; }
+.story-own li { position: relative; min-width: 0; padding-left: 46px; counter-increment: own; }
+.story-own li::before { content: counter(own); position: absolute; left: 0; top: -3px; color: var(--chrome); font: italic 400 30px/1 Georgia, "Times New Roman", serif; }
+.story-own h3, .story-own li > label { display: block; margin: 0 0 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+.story-own li > input { width: min(100%, 360px); min-height: 48px; padding: 0 14px; border: 1px solid var(--line); color: var(--ink); background: var(--fascia); font: 400 16px/1.4 var(--font-geist-mono), ui-monospace, monospace; }
+.story-own li > input:focus-visible { outline: 2px solid var(--cool-ink); outline-offset: 2px; }
 .story-own pre { margin: 0; padding: 16px 18px; overflow-x: auto; color: var(--ink); background: var(--fascia); border: 1px solid var(--line); font: 400 13.5px/1.7 var(--font-geist-mono), ui-monospace, monospace; }
-.story-drop { margin-top: 22px; padding: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; border: 1px dashed var(--line); color: var(--muted); font-size: 15px; }
+.story-drop { padding: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; border: 1px dashed var(--line); color: var(--muted); font-size: 15px; }
 .story-drop[data-over] { border-color: var(--chrome); background: color-mix(in srgb, var(--chrome) 8%, transparent); }
 .story-drop .story-button { position: relative; display: inline-flex; align-items: center; color: var(--ground); background: var(--chrome); }
 .story-drop input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

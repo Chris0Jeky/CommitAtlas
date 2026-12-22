@@ -1,5 +1,5 @@
 import { STORY_BINS, storyDate, storyDay, storyRingAt, type StoryMark, type StoryMoment, type StoryRecording } from "@commit-atlas/core/story";
-import { escapeXml, themes, type ThemeName } from "../index.js";
+import { escapeXml, themes, type ThemeName } from "../theme.js";
 import { buildStoryIsland } from "./island.js";
 
 /**
@@ -55,7 +55,7 @@ function lookFor(name: ThemeName): Look {
     return {
       dark, sea: "#e3e8d0", glow: [170, 200, 190], glowAlpha: 0.5, water: [24, 92, 92], ramp: RAMP_PAPER,
       shadow: [34, 28, 12], light: [255, 251, 236], text: theme.text, muted: theme.muted, accent: theme.accent,
-      frame: "#55651a", markerFill: "#fff8e6", markerInk: "#23261c", markerEdge: "#23261c",
+      frame: "#55651a", markerFill: "#23261c", markerInk: "#fff8e6", markerEdge: "#fff8e6",
     };
   }
   const sea = name === "aurora" ? "#050f19" : name === "midnight" ? "#04060d" : "#080d12";
@@ -230,8 +230,8 @@ function frameFor(layout: StoryPlateLayout): Frame {
   if (layout === "tall") {
     return {
       layout, width: 900, height: 1200, inset: 22, keyMax: 10, markerR: 10, unit: 1.2,
-      island: { x0: 60, y0: 396, x1: 840, y1: 908 },
-      reserved: [{ x0: 30, y0: 30, x1: 870, y1: 338 }, { x0: 30, y0: 930, x1: 870, y1: 1170 }],
+      island: { x0: 60, y0: 412, x1: 840, y1: 898 },
+      reserved: [{ x0: 30, y0: 30, x1: 870, y1: 384 }, { x0: 30, y0: 918, x1: 870, y1: 1170 }],
     };
   }
   return {
@@ -396,7 +396,7 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
     .map((moment, index) => ({ moment, index, rank: MARK_RANK[moment.mark] ?? 9 }))
     .sort((a, b) => a.rank - b.rank || (a.moment.date < b.moment.date ? -1 : a.moment.date > b.moment.date ? 1 : 0) || a.index - b.index);
   const safe: Box = { x0: frame.inset + 14, y0: frame.inset + 14, x1: width - frame.inset - 14, y1: height - frame.inset - 14 };
-  const picked: { moment: StoryMoment; at: Pt | null }[] = [];
+  const picked: { moment: StoryMoment; index: number; at: Pt | null }[] = [];
   const perMark = new Map<string, number>();
   const markerSpacing = frame.markerR * 2 + 7;
   for (const candidate of candidates) {
@@ -413,10 +413,10 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
         if (picked.some((other) => other.at && Math.hypot(other.at[0] - place![0], other.at[1] - place![1]) < markerSpacing)) continue;
       }
     }
-    picked.push({ moment, at: place });
+    picked.push({ moment, index: candidate.index, at: place });
     perMark.set(moment.mark, (perMark.get(moment.mark) ?? 0) + 1);
   }
-  picked.sort((a, b) => (a.moment.date < b.moment.date ? -1 : a.moment.date > b.moment.date ? 1 : 0) || a.moment.id.localeCompare(b.moment.id));
+  picked.sort((a, b) => (a.moment.date < b.moment.date ? -1 : a.moment.date > b.moment.date ? 1 : 0) || a.index - b.index);
   const chosen: Chosen[] = picked.map((entry, index) => ({ moment: entry.moment, number: index + 1, at: entry.at, title: clean(entry.moment.title) }));
 
   // ---- sea names ----
@@ -657,59 +657,71 @@ function cartouche(recording: StoryRecording, look: Look, frame: Frame, bandCoun
   y += tall ? 18 : 16;
   out.push(`<path d="M${tall ? frame.width / 2 - 70 : x} ${num(y)}h${tall ? 140 : 72}" stroke="${look.accent}" stroke-width="2" stroke-linecap="round"/>`);
   y += tall ? 40 : 38;
-  const years = recording.span.from.slice(0, 4) === recording.span.to.slice(0, 4) ? recording.span.to.slice(0, 4) : `${recording.span.from.slice(0, 4)} – ${recording.span.to.slice(0, 4)}`;
+  const years = recording.span.from.slice(0, 4) === recording.span.to.slice(0, 4) ? recording.span.to.slice(0, 4) : `${recording.span.from.slice(0, 4)} to ${recording.span.to.slice(0, 4)}`;
   const span = formatSpan(recording);
   out.push(`<text x="${x}" y="${num(y)}" font-family="${SERIF}" font-size="${tall ? 34 : 30}" fill="${look.text}"${anchor}>${escapeXml(years)}</text>`);
   y += tall ? 28 : 26;
-  out.push(`<text x="${x}" y="${num(y)}" font-family="${SANS}" font-size="${tall ? 15 : 13.5}" fill="${look.text}"${anchor}>${escapeXml(`${group(recording.commits)} ${recording.commits === 1 ? "commit" : "commits"}${span && span !== "0 days" ? ` over ${span}` : ""}`)}</text>`);
+  out.push(`<text x="${x}" y="${num(y)}" font-family="${SANS}" font-size="${tall ? 19 : 15.5}" fill="${look.text}"${anchor}>${escapeXml(`${group(recording.commits)} ${recording.commits === 1 ? "commit" : "commits"}${span && span !== "0 days" ? ` over ${span}` : ""}`)}</text>`);
   y += tall ? 34 : 38;
   const how = [
     "Summit: the first commit.",
     `Shore: ${formatDate(recording.span.to)}.`,
     `Each contour: ${step * recording.stepDays} ${step * recording.stepDays === 1 ? "day" : "days"}.`,
   ];
-  const howSize = tall ? 14 : 12.5;
+  const howSize = tall ? 17 : 14.5;
   if (tall) {
     out.push(`<text x="${x}" y="${num(y)}" font-family="${SANS}" font-size="${howSize}" fill="${look.muted}" text-anchor="middle">${escapeXml(how.join(" "))}</text>`);
     y += 22;
   } else {
-    for (const line of how) { out.push(`<text x="${x}" y="${num(y)}" font-family="${SANS}" font-size="${howSize}" fill="${look.muted}">${escapeXml(line)}</text>`); y += 18; }
-    y += 6;
+    for (const line of how) { out.push(`<text x="${x}" y="${num(y)}" font-family="${SANS}" font-size="${howSize}" fill="${look.muted}">${escapeXml(line)}</text>`); y += 20; }
+    y += 4;
   }
-  // age strip: summit (oldest) to shore (newest)
-  const sameYear = recording.span.from.slice(0, 4) === recording.span.to.slice(0, 4);
-  const stripW = tall ? 300 : 220;
-  const sx = tall ? frame.width / 2 - stripW / 2 : x;
-  const cells = 22;
-  const cell = stripW / cells;
-  const swatches: string[] = [];
-  for (let index = 0; index < cells; index += 1) swatches.push(`<rect x="${num(sx + index * cell)}" y="${num(y)}" width="${num(cell + 0.3)}" height="7" fill="${hex(ramp(look.ramp, 1 - index / (cells - 1)))}"/>`);
-  out.push(`<g>${swatches.join("")}</g>`);
-  out.push(`<text x="${num(sx)}" y="${num(y + 20)}" font-family="${MONO}" font-size="10.5" fill="${look.muted}">${escapeXml(sameYear ? formatMonth(recording.span.from) : recording.span.from.slice(0, 4))}</text>`);
-  out.push(`<text x="${num(sx + stripW)}" y="${num(y + 20)}" font-family="${MONO}" font-size="10.5" fill="${look.muted}" text-anchor="end">${escapeXml(sameYear ? formatMonth(recording.span.to) : recording.span.to.slice(0, 4))}</text>`);
-  out.push(`<text x="${num(sx + stripW / 2)}" y="${num(y + 20)}" font-family="${MONO}" font-size="10.5" fill="${look.muted}" fill-opacity=".7" text-anchor="middle">${bandCount} ${bandCount === 1 ? "contour" : "contours"}</text>`);
+  if (!tall) {
+    // age strip: summit (oldest) to shore (newest)
+    const sameYear = recording.span.from.slice(0, 4) === recording.span.to.slice(0, 4);
+    const stripW = 220;
+    const sx = x;
+    const cells = 22;
+    const cell = stripW / cells;
+    const swatches: string[] = [];
+    for (let index = 0; index < cells; index += 1) swatches.push(`<rect x="${num(sx + index * cell)}" y="${num(y)}" width="${num(cell + 0.3)}" height="7" fill="${hex(ramp(look.ramp, 1 - index / (cells - 1)))}"/>`);
+    out.push(`<g>${swatches.join("")}</g>`);
+    out.push(`<text x="${num(sx)}" y="${num(y + 21)}" font-family="${MONO}" font-size="12" fill="${look.muted}">${escapeXml(sameYear ? formatMonth(recording.span.from) : recording.span.from.slice(0, 4))}</text>`);
+    out.push(`<text x="${num(sx + stripW)}" y="${num(y + 21)}" font-family="${MONO}" font-size="12" fill="${look.muted}" text-anchor="end">${escapeXml(sameYear ? formatMonth(recording.span.to) : recording.span.to.slice(0, 4))}</text>`);
+  }
   // how to read the marks, in the empty half of the left column
   if (!tall) {
-    let ry = y + 58;
-    const kinds = new Set(chosen.map((entry) => entry.moment.origin));
-    const row = (glyphSvg: string, lines: readonly string[], pitch: number) => {
-      if (ry + pitch > frame.height - 70) return;
-      out.push(glyphSvg.replace("{y}", num(ry)));
-      lines.forEach((line, index) => out.push(`<text x="96" y="${num(ry + 4 + index * 14.5)}" font-family="${SANS}" font-size="11.5" fill="${look.muted}">${escapeXml(line)}</text>`));
-      ry += pitch;
+    let ry = y + 60;
+    const note = (glyph: string, value: string) => {
+      const lines = wrap(value, 252, 13, 2);
+      if (ry + lines.length * 17 > frame.height - 74) return;
+      out.push(glyph);
+      lines.forEach((line, index) => out.push(`<text x="98" y="${num(ry + 4 + index * 17)}" font-family="${SANS}" font-size="13" fill="${look.muted}">${escapeXml(line)}</text>`));
+      ry += lines.length * 17 + 12;
     };
-    const wrapNote = (value: string) => wrap(value, 236, 11.5, 2);
-    row(`<g transform="translate(0 {y})" stroke="${look.text}" stroke-opacity=".8" fill="none" stroke-linecap="round"><path d="M56 0h30" stroke-width="3"/><path d="M60 3v5M66 3v5M72 3v5M78 3v5M84 3v5" stroke-width=".9"/></g>`.replace("translate(0 {y})", "translate(0 {y})"), wrapNote("A heavy edge with ticks is a cliff: a long silence in the history."), 40);
-    row(`<g transform="translate(71 {y})" stroke="${look.muted}" fill="none"><circle r="12" stroke-width=".7" stroke-opacity=".7"/><path d="M0-12V12M-12 0H12" stroke-width=".6" stroke-opacity=".6"/><path d="M0-12L3 0L0 12L-3 0Z" fill="${look.accent}" stroke="none"/><text y="-15" font-family="${SANS}" font-size="8" font-weight="700" text-anchor="middle" fill="${look.muted}" stroke="none">N</text></g>`, wrapNote("Direction is a place in the file tree, clockwise from the top."), 44);
-    if (kinds.has("observed")) row(`<use href="#po" x="71" y="{y}"/>`, ["Filled: read from Git."], 28);
-    if (kinds.has("derived")) row(`<use href="#pd" x="71" y="{y}"/>`, ["Hollow: derived by a rule."], 28);
-    if (kinds.has("declared")) row(`<use href="#px" x="71" y="{y}"/>`, ["Ringed: written by the owner."], 28);
-    if (chosen.some((entry) => entry.at === null)) row(`<rect x="62" y="{y}" width="14" height="14" rx="3" transform="translate(0 -7)" fill="none" stroke="${look.markerFill}" stroke-width="1.4" stroke-dasharray="3 2"/>`, ["Dashed: the whole project, not a place."], 28);
+    note(`<g transform="translate(0 ${num(ry)})" stroke="${look.text}" stroke-opacity=".8" fill="none" stroke-linecap="round"><path d="M56 0h30" stroke-width="3"/><path d="M60 3v5M66 3v5M72 3v5M78 3v5M84 3v5" stroke-width=".9"/></g>`, "A heavy edge with ticks is a cliff: a long silence.");
+    note(`<g transform="translate(71 ${num(ry + 6)})" stroke="${look.muted}" fill="none"><circle r="12" stroke-width=".7" stroke-opacity=".7"/><path d="M0-12V12M-12 0H12" stroke-width=".6" stroke-opacity=".6"/><path d="M0-12L3 0L0 12L-3 0Z" fill="${look.accent}" stroke="none"/></g>`, "A direction is a place in the file tree, clockwise from the top.");
+    const marks = legendMarks(chosen, look);
+    if (ry + Math.ceil(marks.length / 2) * 26 <= frame.height - 58) marks.forEach((mark, index) => {
+      const mx = index % 2 === 0 ? 71 : 222; const my = ry + 6 + Math.floor(index / 2) * 27;
+      out.push(`<g transform="translate(${mx} ${num(my)})">${mark.glyph}<text x="17" y="4.5" font-family="${SANS}" font-size="13" fill="${look.muted}">${mark.words}</text></g>`);
+    });
   }
   // credit
-  const creditY = tall ? frame.height - 32 : frame.height - 46;
+  const creditY = tall ? frame.height - 38 : frame.height - 46;
   out.push(`<text x="${tall ? frame.width / 2 : x}" y="${creditY}" font-family="${SERIF}" font-style="italic" font-size="${tall ? 13.5 : 12}" fill="${look.muted}"${anchor}>drawn from Git history by CommitAtlas</text>`);
   return out;
+}
+
+/** The marker shapes that this plate really uses, each with what it means. */
+function legendMarks(chosen: readonly Chosen[], look: Look): { glyph: string; words: string }[] {
+  const has = (origin: StoryMoment["origin"]) => chosen.some((entry) => entry.at !== null && entry.moment.origin === origin);
+  const marks: { glyph: string; words: string }[] = [];
+  if (has("observed")) marks.push({ glyph: '<use href="#po"/>', words: "Read from Git" });
+  if (has("derived")) marks.push({ glyph: '<use href="#pd"/>', words: "Worked out" });
+  if (has("declared")) marks.push({ glyph: '<use href="#px"/>', words: "By the owner" });
+  if (chosen.some((entry) => entry.at === null)) marks.push({ glyph: `<rect x="-8" y="-8" width="16" height="16" rx="3" fill="none" stroke="${look.markerFill}" stroke-width="1.4" stroke-dasharray="3 2"/>`, words: "Whole project" });
+  return marks;
 }
 
 function splitName(name: string, count: number): string[] {
@@ -736,10 +748,10 @@ function keyBlock(chosen: readonly Chosen[], look: Look, frame: Frame): string[]
   const columns = tall ? 2 : 1;
   const colW = tall ? 380 : 262;
   const x0 = tall ? 60 : 892;
-  const top = tall ? 944 : 76;
+  const top = tall ? 950 : 92;
   const perColumn = Math.ceil(chosen.length / columns);
-  const pitch = tall ? 38 : Math.round(Math.min(72, Math.max(54, 470 / chosen.length)));
-  out.push(`<text x="${x0}" y="${top - 18}" font-family="${SANS}" font-size="10.5" font-weight="600" letter-spacing="2.6" fill="${look.accent}">MOMENTS</text>`);
+  const pitch = tall ? 41 : Math.round(Math.min(76, Math.max(54, 500 / chosen.length)));
+  out.push(`<text x="${x0}" y="${top - (tall ? 22 : 30)}" font-family="${SANS}" font-size="${tall ? 13 : 11.5}" font-weight="600" letter-spacing="2.6" fill="${look.accent}">MOMENTS</text>`);
   chosen.forEach((entry, index) => {
     const column = Math.floor(index / perColumn);
     const row = index % perColumn;
@@ -751,29 +763,20 @@ function keyBlock(chosen: readonly Chosen[], look: Look, frame: Frame): string[]
     if (placed) out.push(`<use href="#p${glyph}" x="${num(x + r)}" y="${num(y + 5)}"/>`);
     else out.push(`<rect x="${num(x + 1)}" y="${num(y + 5 - r + 1)}" width="${r * 2 - 2}" height="${r * 2 - 2}" rx="3" fill="none" stroke="${look.markerFill}" stroke-width="1.4" stroke-dasharray="3 2"/>`);
     out.push(`<text x="${num(x + r)}" y="${num(y + 5 + r * 0.37)}" font-family="${SANS}" font-size="${num(r * 1.05)}" font-weight="700" text-anchor="middle" fill="${placed ? inkOn : look.markerFill}">${entry.number}</text>`);
-    const date = entry.moment.until ? `${formatMonth(entry.moment.date)} – ${formatMonth(entry.moment.until)}` : formatDate(entry.moment.date);
+    const first = formatMonth(entry.moment.date);
+    const last = entry.moment.until ? formatMonth(entry.moment.until) : "";
+    const date = !last ? formatDate(entry.moment.date) : last === first ? first : `${first} to ${last}`;
     const tx = x + r * 2 + 11;
-    if (tall) {
-      out.push(`<text x="${num(tx)}" y="${num(y + 5)}" font-family="${MONO}" font-size="11" fill="${look.muted}">${escapeXml(date)}</text>`);
-      const lines = wrap(entry.title, colW - (tx - x) - 96, 13, 2);
-      lines.forEach((line, lineIndex) => out.push(`<text x="${num(tx + 98)}" y="${num(y + 5 + lineIndex * 16)}" font-family="${SANS}" font-size="13" fill="${look.text}">${escapeXml(line)}</text>`));
-    } else {
-      out.push(`<text x="${num(tx)}" y="${num(y + 1)}" font-family="${MONO}" font-size="10.5" fill="${look.muted}">${escapeXml(date)}</text>`);
-      const lines = wrap(entry.title, colW - (tx - x), 12.5, 2);
-      lines.forEach((line, lineIndex) => out.push(`<text x="${num(tx)}" y="${num(y + 17 + lineIndex * 15)}" font-family="${SANS}" font-size="12.5" fill="${look.text}">${escapeXml(line)}</text>`));
-    }
+    const size = tall ? 17 : 16;
+    out.push(`<text x="${num(tx)}" y="${num(y)}" font-family="${MONO}" font-size="12.5" fill="${look.muted}">${escapeXml(date)}</text>`);
+    const lines = wrap(entry.title, colW - (tx - x), size, tall ? 1 : 2);
+    lines.forEach((line, lineIndex) => out.push(`<text x="${num(tx)}" y="${num(y + 18 + lineIndex * 19)}" font-family="${SANS}" font-size="${size}" fill="${look.text}">${escapeXml(line)}</text>`));
   });
   // legend
-  const kinds = new Set(chosen.map((entry) => entry.moment.origin));
-  const legend: string[] = [];
-  if (kinds.has("observed")) legend.push("filled: read from Git");
-  if (kinds.has("derived")) legend.push("hollow: derived by a rule");
-  if (kinds.has("declared")) legend.push("ringed: written by the owner");
-  if (chosen.some((entry) => entry.at === null)) legend.push("dashed: whole project");
-  if (legend.length && tall) {
-    const ly = 1128;
-    out.push(`<text x="${frame.width / 2}" y="${ly}" font-family="${SANS}" font-size="11" fill="${look.muted}" text-anchor="middle">${escapeXml(legend.join("   ·   "))}</text>`);
-    out.push(`<text x="${frame.width / 2}" y="${ly + 17}" font-family="${SANS}" font-size="11" fill="${look.muted}" fill-opacity=".85" text-anchor="middle">A heavy edge with ticks is a cliff, a long silence. Direction is a place in the file tree, clockwise from the top.</text>`);
+  if (tall) {
+    const marks = legendMarks(chosen, look);
+    const w = 152;
+    marks.forEach((mark, index) => out.push(`<g transform="translate(${num(frame.width / 2 - (marks.length * w) / 2 + index * w + 12)} 352)">${mark.glyph}<text x="17" y="4.5" font-family="${SANS}" font-size="14" fill="${look.muted}">${mark.words}</text></g>`));
   }
   return out;
 }

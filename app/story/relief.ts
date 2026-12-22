@@ -118,7 +118,7 @@ export async function createRelief(
     if (options.signal?.aborted) return null;
   }
   for (let index = 0; index < born.length; index += 1) born[index]! /= island.rings;
-  soften(born, size); soften(born, size);
+  for (let pass = 0; pass < 4; pass += 1) soften(born, size);
   await rest();
   const light = await shade(born, size, rest);
   if (options.signal?.aborted) return null;
@@ -143,19 +143,24 @@ export async function createRelief(
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
   ] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
 
-  const grid = Math.min(420, Math.round(size * 0.75));
+  // One point per texel, so that a wall is carried by several rows of points and its edge stays clean.
+  const grid = size;
   const vertices = new Float32Array(grid * grid * 2);
   for (let row = 0; row < grid; row += 1) {
     for (let column = 0; column < grid; column += 1) {
-      vertices[(row * grid + column) * 2] = (column / (grid - 1)) * 2 - 1;
-      vertices[(row * grid + column) * 2 + 1] = (row / (grid - 1)) * 2 - 1;
+      vertices[(row * grid + column) * 2] = ((column + 0.5) / grid) * 2 - 1;
+      vertices[(row * grid + column) * 2 + 1] = 1 - ((row + 0.5) / grid) * 2;
     }
   }
   const triangles = new Uint32Array((grid - 1) * (grid - 1) * 6);
   for (let row = 0, at = 0; row < grid - 1; row += 1) {
     for (let column = 0; column < grid - 1; column += 1) {
       const corner = row * grid + column;
-      triangles.set([corner, corner + 1, corner + grid, corner + 1, corner + grid + 1, corner + grid], at);
+      // Split each square along its flatter diagonal: the other one saws teeth into every cliff.
+      const falling = Math.abs(born[corner]! - born[corner + grid + 1]!) < Math.abs(born[corner + 1]! - born[corner + grid]!);
+      triangles.set(falling
+        ? [corner, corner + grid + 1, corner + 1, corner, corner + grid, corner + grid + 1]
+        : [corner, corner + grid, corner + 1, corner + 1, corner + grid, corner + grid + 1], at);
       at += 6;
     }
   }

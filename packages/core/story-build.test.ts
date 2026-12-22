@@ -102,7 +102,7 @@ describe("buildStoryRecording", () => {
     const releases = recording.moments.filter((moment) => moment.mark === "release");
     expect(releases.length).toBeLessThanOrEqual(8);
     expect(releases.length).toBeGreaterThan(2);
-    expect(releases.some((moment) => /rc|not-a/u.test(moment.url))).toBe(false);
+    expect(releases.some((moment) => /rc|not-a/u.test(moment.url ?? ""))).toBe(false);
     for (const moment of releases) expect(moment.title).toMatch(/^Version \d/u);
     const days = releases.map((moment) => storyDay(moment.date)).sort((a, b) => a - b);
     for (let index = 1; index < days.length; index += 1) expect(days[index]! - days[index - 1]!).toBeGreaterThanOrEqual(0.02 * 1095);

@@ -51,6 +51,10 @@ const SPLIT_SHARE = 0.4;
 const MIN_AREA_SHARE = 0.008;
 const MAX_NAMED_AREAS = 8;
 const MIN_AREA_BINS = 3;
+/** How much a change of place counts against a change of pace when the history is cut into chapters. */
+const PLACE_WEIGHT = 2;
+/** Points of share an area must gain over the chapter before for a chapter to be named after it. */
+const MOVE_SHARE = 0.08;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
@@ -106,14 +110,23 @@ export function versionWeight(name: string): { version: string; tier: 0 | 1 | 2 
   return { version: match[1]!, tier: 2 };
 }
 
-/** Variance-minimising cut of `values` into runs of at least `minLength`, each extra run costing `penalty`. Returns run starts. */
-function segment(values: readonly number[], minLength: number, penalty: number): number[] {
-  const n = values.length;
+/** Variance-minimising cut of `rows` into runs of at least `minLength`, each extra run costing `penalty`. Returns run starts. */
+function segment(rows: readonly (readonly number[])[], minLength: number, penalty: number): number[] {
+  const n = rows.length;
   if (n < minLength * 2) return [0];
-  const sum = [0];
+  const width = rows[0]!.length;
+  const sums = [new Array<number>(width).fill(0)];
   const squares = [0];
-  for (const value of values) { sum.push(sum.at(-1)! + value); squares.push(squares.at(-1)! + value * value); }
-  const cost = (from: number, to: number) => squares[to]! - squares[from]! - (sum[to]! - sum[from]!) ** 2 / (to - from);
+  for (const row of rows) {
+    const before = sums.at(-1)!;
+    sums.push(row.map((value, index) => before[index]! + value));
+    squares.push(squares.at(-1)! + row.reduce((sum, value) => sum + value * value, 0));
+  }
+  const cost = (from: number, to: number) => {
+    let explained = 0;
+    for (let index = 0; index < width; index += 1) explained += (sums[to]![index]! - sums[from]![index]!) ** 2;
+    return squares[to]! - squares[from]! - explained / (to - from);
+  };
   const best = new Array<number>(n + 1).fill(Infinity);
   const back = new Array<number>(n + 1).fill(0);
   best[0] = 0;
@@ -420,35 +433,42 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
   }
   if (at < days) parts.push({ start: at, end: days - 1, quiet: false });
   const minLength = Math.max(1, Math.ceil(ringCount * 0.06));
+  // Each step is described by its pace and by where in the tree its changes fell. A chapter ends where
+  // either of them changes, so a project that never slows down still has chapters.
   const perPart = parts.map((part) => {
-    if (part.quiet) return { part, values: [] as number[] };
-    const values: number[] = [];
+    const values: number[][] = [];
+    if (part.quiet) return { part, values };
+    let shares = new Array<number>(areas.length).fill(1 / areas.length);
     for (let day = part.start; day <= part.end; day += stepDays) {
       let sum = 0;
-      for (let inner = day; inner <= Math.min(part.end, day + stepDays - 1); inner += 1) sum += dayCommits[inner]!;
-      values.push(Math.log(1 + sum));
+      const touched = new Array<number>(areas.length).fill(0);
+      for (let inner = day; inner <= Math.min(part.end, day + stepDays - 1); inner += 1) {
+        sum += dayCommits[inner]!;
+        for (let area = 0; area < areas.length; area += 1) touched[area]! += dayAreaTouches[inner * areas.length + area]!;
+      }
+      const total = touched.reduce((all, value) => all + value, 0);
+      if (total > 0) shares = touched.map((value) => value / total);
+      values.push([Math.log(1 + sum), ...shares.map((share) => share * PLACE_WEIGHT)]);
     }
     return { part, values };
   });
+  const cutAt = (penalty: number) => perPart.flatMap(({ part, values }) => {
+    if (part.quiet) return [part];
+    const starts = segment(values, minLength, penalty);
+    return starts.map((start, index) => ({
+      start: part.start + start * stepDays,
+      end: index + 1 < starts.length ? part.start + starts[index + 1]! * stepDays - 1 : part.end,
+      quiet: false,
+    }));
+  });
   const allValues = perPart.flatMap((entry) => entry.values);
-  const mean = allValues.length ? allValues.reduce((a, b) => a + b, 0) / allValues.length : 0;
-  const spread = allValues.reduce((sum, value) => sum + (value - mean) ** 2, 0);
+  const mean = (allValues[0] ?? []).map((_, index) => allValues.reduce((sum, row) => sum + row[index]!, 0) / allValues.length);
+  const spread = allValues.reduce((sum, row) => sum + row.reduce((all, value, index) => all + (value - mean[index]!) ** 2, 0), 0);
+  const wanted = Math.min(5, Math.round(ringCount / 16));
   let penalty = Math.max(1, 0.04 * spread);
-  let cuts: { start: number; end: number; quiet: boolean }[] = [];
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    cuts = [];
-    for (const { part, values } of perPart) {
-      if (part.quiet) { cuts.push(part); continue; }
-      const starts = segment(values, minLength, penalty);
-      starts.forEach((start, index) => cuts.push({
-        start: part.start + start * stepDays,
-        end: index + 1 < starts.length ? part.start + starts[index + 1]! * stepDays - 1 : part.end,
-        quiet: false,
-      }));
-    }
-    if (cuts.length <= MAX_STORY_CHAPTERS) break;
-    penalty *= 1.5;
-  }
+  let cuts = cutAt(penalty);
+  for (let attempt = 0; attempt < 16 && cuts.length < wanted; attempt += 1) { penalty *= 0.8; cuts = cutAt(penalty); }
+  for (let attempt = 0; attempt < 40 && cuts.length > MAX_STORY_CHAPTERS; attempt += 1) { penalty *= 1.25; cuts = cutAt(penalty); }
   const meanPace = commits.length / days;
   const counters = new Map<string, number>();
   const VOCABULARY: Record<string, readonly string[]> = {
@@ -460,6 +480,7 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
     slack: ["Slack water", "More slack water", "Yet more slack water", "Slack water again", "Slack water, once more"],
     steady: ["Steady ground", "More steady ground", "Yet more steady ground", "Still steady ground", "Steady ground, once more"],
   };
+  let before: readonly number[] | null = null;
   const chapters: StoryChapter[] = cuts.map((cut, index) => {
     const length = cut.end - cut.start + 1;
     let count = 0;
@@ -477,10 +498,24 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
     else if (pace >= meanPace * 1.8) kind = "surge";
     else if (pace <= meanPace * 0.35) kind = "slack";
     else kind = "steady";
-    const used = counters.get(kind) ?? 0;
-    counters.set(kind, used + 1);
-    const names = VOCABULARY[kind]!;
-    const title = names[Math.min(used, names.length - 1)]!;
+    const total = touches.reduce((sum, value) => sum + value, 0);
+    const shares = total > 0 ? touches.map((value) => value / total) : null;
+    const placeOf = (area: number) => (areas[area]!.label === TOP_LEVEL ? "the top level" : areas[area]!.label);
+    let moved: { area: number; from: number; to: number } | null = null;
+    if (kind === "steady" && shares && before) {
+      const old = before;
+      const area = shares.reduce((most, value, index) => (areas[index]!.label !== REST && value - old[index]! > shares[most]! - old[most]! ? index : most), 0);
+      if (areas[area]!.label !== REST && shares[area]! - old[area]! >= MOVE_SHARE && placeOf(area).length <= 40) moved = { area, from: old[area]!, to: shares[area]! };
+    }
+    if (shares) before = shares;
+    let title: string;
+    if (moved) title = `Work moves to ${placeOf(moved.area)}`;
+    else {
+      const used = counters.get(kind) ?? 0;
+      counters.set(kind, used + 1);
+      const names = VOCABULARY[kind]!;
+      title = names[Math.min(used, names.length - 1)]!;
+    }
     const fromDate = storyDate(fromDay + cut.start);
     const toDate = storyDate(fromDay + cut.end);
     const a = monthYear(fromDate);
@@ -490,9 +525,10 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
     if (count === 0) line = `${when}. No commits for ${plural(length, "day")}.`;
     else {
       line = `${when}. ${plural(count, "commit")}`;
-      const total = touches.reduce((sum, value) => sum + value, 0);
       const top = touches.reduce((best, value, area) => (value > touches[best]! ? area : best), 0);
-      if (total > 0 && areas[top]!.label !== REST) {
+      const percent = (share: number) => Math.round(share * 100);
+      if (moved) line += `. ${areas[moved.area]!.label === TOP_LEVEL ? "The top level" : areas[moved.area]!.label} takes ${percent(moved.to)}% of the change, up from ${percent(moved.from)}%.`;
+      else if (total > 0 && areas[top]!.label !== REST) {
         const place = areas[top]!.label === TOP_LEVEL ? "the top level of the repository" : areas[top]!.label;
         line += touches[top]! * 2 > total ? `, most of the change in ${place}.` : `, the largest share of change in ${place} (${Math.round((touches[top]! / total) * 100)}%).`;
       } else line += ".";

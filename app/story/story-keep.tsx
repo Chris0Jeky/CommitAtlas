@@ -15,7 +15,6 @@ export function StoryKeep({ recording }: { recording: StoryRecording }) {
       <p className="story-lead">The same island as a still chart. It is one small SVG file, it follows the reader&apos;s light or dark setting, and it opens the playable story when clicked.</p>
       <picture>
         <source media="(prefers-color-scheme: light)" srcSet={storyPicturePath(recording.repo, "chartLight")} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={storyPicturePath(recording.repo, "chart")} alt={storyPictureAlt(recording)} width={width} height={height} loading="lazy" />
       </picture>
       <div className="story-keep-row">

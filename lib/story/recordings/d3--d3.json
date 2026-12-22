@@ -106,8 +106,9 @@
   ],
   "chapters": [
     {"from":"2010-09-27","to":"2013-12-22","title":"Landfall","line":"Sep 2010 to Dec 2013. 2,523 commits, the largest share of change in src/ (30%).","commits":2523},
-    {"from":"2013-12-23","to":"2017-03-19","title":"Steady ground","line":"Dec 2013 to Mar 2017. 876 commits, most of the change in the top level of the repository.","commits":876},
-    {"from":"2017-03-20","to":"2024-12-08","title":"Slack water","line":"Mar 2017 to Dec 2024. 417 commits, the largest share of change in docs/ (50%).","commits":417},
+    {"from":"2013-12-23","to":"2017-03-19","title":"Work moves to the top level","line":"Dec 2013 to Mar 2017. 876 commits. The top level takes 64% of the change, up from 30%.","commits":876},
+    {"from":"2017-03-20","to":"2023-03-12","title":"Slack water","line":"Mar 2017 to Mar 2023. 265 commits, most of the change in the top level of the repository.","commits":265},
+    {"from":"2023-03-13","to":"2024-12-08","title":"Work moves to docs/","line":"Mar 2023 to Dec 2024. 152 commits. docs/ takes 90% of the change, up from 0%.","commits":152},
     {"from":"2024-12-09","to":"2026-12-22","title":"The long quiet","line":"Dec 2024 to Dec 2026. 12 commits, the largest share of change in the top level of the repository (43%).","commits":12}
   ],
   "limitations": [

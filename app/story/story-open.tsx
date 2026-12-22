@@ -7,17 +7,17 @@ import { StoryCopy } from "./story-copy";
 import { StoryMoments, StoryReading } from "./story-moments";
 
 const StoryPlayer = lazy(async () => ({ default: (await import("./story-player")).StoryPlayer }));
-/** A recording is at most 256 KiB; anything larger is some other file. */
-const MOST_BYTES = 256 * 1024;
+/** The history of a very large project is a few hundred megabytes of text; past this a browser cannot hold it. */
+const MOST_BYTES = 400 * 1024 * 1024;
+const NAME = /^(?!-)[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/u;
 
-interface Opened { readonly recording: StoryRecording; readonly charts: readonly { label: string; url: string; file: string }[] }
+interface Opened { readonly recording: StoryRecording; readonly poster: string; readonly files: readonly { label: string; url: string; file: string }[] }
 
-const COMMANDS = `git clone https://github.com/OWNER/NAME
-npx @commit-atlas/static record --repo OWNER/NAME --git-dir NAME --out story.json`;
-
-/** Plays a recording from the reader's own computer. The file is read here and never leaves the page. */
-export function StoryOpen({ commands = COMMANDS }: { commands?: string }) {
+/** Raises an island from a file on the reader's own computer. The file is read here and never leaves the page. */
+export function StoryOpen({ command }: { command: string }) {
   const [opened, setOpened] = useState<Opened | null>(null);
+  const [name, setName] = useState("");
+  const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -26,32 +26,45 @@ export function StoryOpen({ commands = COMMANDS }: { commands?: string }) {
     if (!opened) return;
     stage.current?.scrollIntoView({ block: "start" });
     stage.current?.focus({ preventScroll: true });
-    return () => { for (const chart of opened.charts) URL.revokeObjectURL(chart.url); };
+    return () => { for (const item of opened.files) URL.revokeObjectURL(item.url); };
   }, [opened]);
 
   const open = async (file: File | undefined) => {
     if (!file) return;
     setProblem(null);
+    setReading(true);
     try {
-      if (file.size > MOST_BYTES) throw new Error("That file is too large to be a story recording.");
+      if (file.size > MOST_BYTES) throw new Error("That file is too large to open in a browser. The record command in this repository reads any size.");
       const text = await file.text();
-      let value: unknown;
-      try { value = JSON.parse(text); } catch { throw new Error("That file is not JSON, so it is not a story recording."); }
-      const [{ parseStoryRecording }, { renderStoryPlate }] = await Promise.all([
-        import("@commit-atlas/core/story-recording"), import("@commit-atlas/svg/story"),
+      const [{ parseStoryRecording }, { readStoryHistory }, { stringifyStoryRecording }, { renderStoryPlate }] = await Promise.all([
+        import("@commit-atlas/core/story-recording"), import("@commit-atlas/core/story-history"),
+        import("@commit-atlas/core/story-build"), import("@commit-atlas/svg/story"),
       ]);
-      const recording = parseStoryRecording(value);
-      const chart = (label: string, end: string, options: Parameters<typeof renderStoryPlate>[1]) => ({
-        label, file: `${storySlug(recording.repo)}${end}`,
-        url: URL.createObjectURL(new Blob([renderStoryPlate(recording, options)], { type: "image/svg+xml" })),
+      let recording: StoryRecording;
+      if (text.trimStart().startsWith("{")) {
+        let value: unknown;
+        try { value = JSON.parse(text); } catch { throw new Error("That file is not a history or a story recording."); }
+        recording = parseStoryRecording(value);
+      } else {
+        const repo = name.trim().replace(/^https:\/\/github\.com\//u, "").replace(/(?:\.git)?\/?$/u, "");
+        if (!NAME.test(repo)) throw new Error("Write the repository as owner/name first, so that every moment can open its source.");
+        recording = readStoryHistory(text, repo, new Date(file.lastModified).toISOString().slice(0, 10));
+      }
+      const save = (label: string, end: string, type: string, body: string) => ({
+        label, file: `${storySlug(recording.repo)}${end}`, url: URL.createObjectURL(new Blob([body], { type })),
       });
-      setOpened({ recording, charts: [
-        chart("Chart, dark", ".svg", { theme: "ember", layout: "wide" }),
-        chart("Chart, light", "-light.svg", { theme: "paper", layout: "wide" }),
-        chart("Chart, tall", "-tall.svg", { theme: "ember", layout: "tall" }),
-      ] });
+      const chart = (options: Parameters<typeof renderStoryPlate>[1]) => renderStoryPlate(recording, options);
+      const files = [
+        save("Chart, dark", ".svg", "image/svg+xml", chart({ theme: "ember", layout: "wide" })),
+        save("Chart, light", "-light.svg", "image/svg+xml", chart({ theme: "paper", layout: "wide" })),
+        save("Chart, tall", "-tall.svg", "image/svg+xml", chart({ theme: "ember", layout: "tall" })),
+        save("The recording", ".json", "application/json", stringifyStoryRecording(recording)),
+      ];
+      setOpened({ recording, poster: files[0]!.url, files });
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That file could not be read.");
+    } finally {
+      setReading(false);
     }
   };
   const drop = (event: DragEvent) => {
@@ -65,27 +78,37 @@ export function StoryOpen({ commands = COMMANDS }: { commands?: string }) {
       <section className="story-own shell" id="your-own" aria-labelledby="own-title">
         <div>
           <h2 id="own-title">Raise <em>your own</em></h2>
-          <p className="story-lead">Record any repository you have cloned, private ones too. The command reads Git on your computer and asks GitHub nothing. Then open the file here: it stays in this page and is not uploaded.</p>
+          <p className="story-lead">Any repository you have cloned, private ones too. Git writes its history to a file, and this page draws the island from it. The file is read here, in your browser. It is not uploaded, and nothing asks GitHub.</p>
         </div>
-        <div>
-          {/* A scrolling block has to be reachable by keyboard. */}
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-          <pre tabIndex={0} aria-label="Commands to record a repository"><code>{commands}</code></pre>
-          <StoryCopy text={commands} label="Copy the commands" />
-          {/* Dropping a file is a shortcut; the button inside does the same thing. */}
-          <div className="story-drop" data-over={over || undefined} onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
-            <label className="story-button">Open a recording<input type="file" accept="application/json,.json" onChange={(event) => { void open(event.target.files?.[0]); event.target.value = ""; }} /></label>
-            <span>or drop the file here</span>
-          </div>
-          {problem && <p className="story-problem" role="alert">{problem}</p>}
-        </div>
+        <ol>
+          <li>
+            <label htmlFor="own-name">Name it</label>
+            <input id="own-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="owner/name" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          </li>
+          <li>
+            <h3>Run this inside the clone</h3>
+            {/* A scrolling block has to be reachable by keyboard. */}
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+            <pre tabIndex={0} aria-label="The command"><code>{command}</code></pre>
+            <StoryCopy text={command} label="Copy the command" />
+          </li>
+          <li>
+            <h3>Open the file it wrote</h3>
+            {/* Dropping a file is a shortcut; the button inside does the same thing. */}
+            <div className="story-drop" data-over={over || undefined} onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
+              <label className="story-button">{reading ? "Raising the island" : "Open history.txt"}<input type="file" accept=".txt,.json,text/plain,application/json" disabled={reading} onChange={(event) => { void open(event.target.files?.[0]); event.target.value = ""; }} /></label>
+              <span>or drop it here. A saved recording works too.</span>
+            </div>
+            {problem && <p className="story-problem" role="alert">{problem}</p>}
+          </li>
+        </ol>
       </section>
       {opened && (
         <div className="story-opened" ref={stage} tabIndex={-1} aria-label={`Your recording of ${opened.recording.repo}`} role="region">
           <Suspense fallback={<p className="shell story-lead">Opening the recording</p>}>
-            <StoryPlayer key={opened.charts[0]!.url} recording={opened.recording} poster={opened.charts[0]!.url} />
+            <StoryPlayer key={opened.poster} recording={opened.recording} poster={opened.poster} />
           </Suspense>
-          <p className="shell story-files">Save the still chart: {opened.charts.map((chart) => <a key={chart.file} href={chart.url} download={chart.file}>{chart.label}</a>)}</p>
+          <p className="shell story-files">Save it: {opened.files.map((item) => <a key={item.file} href={item.url} download={item.file}>{item.label}</a>)}</p>
           <StoryReading recording={opened.recording} />
           <section className="story-moments shell" aria-labelledby="own-moments">
             <h2 id="own-moments">The moments, <em>with their sources</em></h2>

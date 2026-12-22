@@ -4,9 +4,11 @@ import {
   STORY_MARKS, STORY_RECORDING_KIND, STORY_RECORDING_VERSION, storyDate, storyDay, type StoryRecording,
 } from "./story.js";
 
+/** Marks that reorder the text around them, so a title could read as something it is not. */
+const DIRECTION_CONTROL = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
 const text = (max: number) => z.string().min(1).max(max).refine((value) => ![...value].some((character) => {
   const code = character.codePointAt(0)!;
-  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || DIRECTION_CONTROL.test(character);
 }), "Expected text without control characters");
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).refine(
   (value) => { const day = storyDay(value); return Number.isFinite(day) && storyDate(day) === value; }, "Expected a real date");

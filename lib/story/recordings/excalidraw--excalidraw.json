@@ -131,9 +131,11 @@
     {"id":"latest","date":"2026-12-18","mark":"latest","origin":"observed","title":"The latest commit recorded","quote":"perf(editor): don't decode photos again for every PNG export tile (#13106)","url":"https://github.com/excalidraw/excalidraw/commit/9743fa54f920249a594305c9306e8204b6dbeaf7","bin":82}
   ],
   "chapters": [
-    {"from":"2020-01-02","to":"2021-06-16","title":"Landfall","line":"Jan 2020 to Jun 2021. 2,056 commits, the largest share of change in src/locales/ (23%).","commits":2056},
-    {"from":"2021-06-17","to":"2024-02-21","title":"Steady ground","line":"Jun 2021 to Feb 2024. 1,285 commits.","commits":1285},
-    {"from":"2024-02-22","to":"2026-12-22","title":"The present shore","line":"Feb 2024 to Dec 2026. 837 commits, most of the change in packages/.","commits":837}
+    {"from":"2020-01-02","to":"2021-04-21","title":"Landfall","line":"Jan 2020 to Apr 2021. 1,934 commits, the largest share of change in src/locales/ (23%).","commits":1934},
+    {"from":"2021-04-22","to":"2021-10-06","title":"Work moves to src/packages/","line":"Apr 2021 to Oct 2021. 182 commits. src/packages/ takes 24% of the change, up from 7%.","commits":182},
+    {"from":"2021-10-07","to":"2022-05-18","title":"Steady ground","line":"Oct 2021 to May 2022. 487 commits, the largest share of change in src/locales/ (21%).","commits":487},
+    {"from":"2022-05-19","to":"2023-11-29","title":"More steady ground","line":"May 2022 to Nov 2023. 654 commits.","commits":654},
+    {"from":"2023-11-30","to":"2026-12-22","title":"The present shore","line":"Nov 2023 to Dec 2026. 921 commits, most of the change in packages/.","commits":921}
   ],
   "limitations": [
     "Read from Git history up to 9743fa5 on 2026-12-22.",

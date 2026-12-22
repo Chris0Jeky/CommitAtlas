@@ -116,7 +116,7 @@ test("title, description and visible numbers match the recording exactly", () =>
   assert.ok(contours >= 20 && contours <= 40, `contours ${contours}`);
   const texts = document.nodes.filter((node) => node.name === "text").map(textOf);
   assert.ok(texts.includes("61,734 commits over 17.0 years"));
-  assert.ok(texts.includes("2010 – 2026"));
+  assert.ok(texts.includes("2010 to 2026"));
   assert.ok(texts.includes("Summit: the first commit. Shore: 22 Dec 2026. Each contour: 207 days.") || texts.some((line) => /^Summit: the first commit\. Shore: 22 Dec 2026\. Each contour: \d+ days\.$/u.test(line)));
   assert.ok(texts.includes("drawn from Git history by CommitAtlas"));
   const marked = Number(/(\d+) moments are marked/u.exec(desc)[1]);
@@ -190,8 +190,8 @@ test("markers and text stay inside the canvas, and a null bin is listed but not 
     }
   }
   const document = assertWellFormedXml(renderStoryPlate(recording(), { layout: "wide" }));
-  // three moments are listed; two have a place, so two chart markers, two key glyphs and two legend glyphs, plus one dashed key square
-  assert.equal(marks(document).length, 6);
+  // three moments are listed; two have a place, so two chart markers and two key glyphs, plus one dashed key square
+  assert.equal(marks(document).filter((node) => node.attrs.x !== undefined).length, 4);
   assert.equal(document.nodes.filter((node) => node.attrs["stroke-dasharray"] === "3 2").length, 2, "one in the key, one in the legend");
   const lines = document.nodes.filter((node) => node.name === "text").map(textOf);
   for (const title of ["The first commit", "The busiest stretch", "The latest commit"]) assert.ok(lines.includes(title), title);
@@ -202,9 +202,9 @@ test("observed and derived moments are drawn differently and the key says how", 
   const hrefs = new Set(marks(document).map((node) => node.attrs.href));
   assert.ok(hrefs.has("#po") && hrefs.has("#pd"));
   const lines = document.nodes.filter((node) => node.name === "text").map(textOf);
-  assert.ok(lines.includes("Filled: read from Git."));
-  assert.ok(lines.includes("Hollow: derived by a rule."));
-  assert.ok(lines.includes("Dashed: the whole project, not a place."));
+  assert.ok(lines.includes("Read from Git"));
+  assert.ok(lines.includes("Worked out"));
+  assert.ok(lines.includes("Whole project"));
 });
 
 test("one commit and an all-quiet tail still make a plate", () => {

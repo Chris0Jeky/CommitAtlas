@@ -17,7 +17,7 @@ npm run build --workspace packages/static
 commitatlas record --repo owner/name --git-dir ./name --out name.json [--as-of YYYY-MM-DD]
 ```
 
-`--as-of` is the last day recorded and defaults to the day of `HEAD`'s commit. Silence after the last
+`--as-of` is the last day recorded and defaults to the latest commit day in the history. Silence after the last
 commit is recorded as empty rings. A commit dated after the as-of day is an error, not a guess. The
 same clone and options give the same bytes. Git is run with argument arrays (no shell) and read as a
 stream, so an 83,000-commit history needs no large buffer. Tracked recordings live in
@@ -55,13 +55,30 @@ A subject with an `@`, a control or format character, or a lone surrogate is not
 A subject over 200 characters is cut at a word and ends in an ellipsis. Moments on one commit merge into
 the most telling: first, release, sweep, return, area, count, latest.
 
-Chapters (1 to 7, no gaps) cut `log(1 + commits per step)` into runs of similar pace by dynamic
-programming (each run at least 6% of the steps, a penalty per extra run so flat histories stay whole).
-A silence longer than 12% of the span is its own chapter. Titles come from a fixed vocabulary, never
-repeated in one recording: Landfall (first), The long quiet (almost no commits), The return (after
-it), The present shore (last), The surge (at least 1.8 times the project's mean pace), Slack water
-(at most 0.35 times), else Steady ground. A repeat takes an honest qualifier, such as "A second surge".
-The line states only facts: dates, commit count and the area with the largest share of change.
+Chapters (1 to 7, no gaps) describe each step by its pace, `log(1 + commits)`, and by where in the
+file tree its changes fell, then cut the steps into runs that are alike in both, by dynamic programming.
+Each run is at least 6% of the steps and each extra run costs a penalty; the penalty falls until a long
+history has about one chapter per 16 steps, five at most. A silence longer than 12% of the span is its
+own chapter.
+
+Titles come from fixed rules: Landfall (first), The long quiet (almost no commits), The return (after
+it), The present shore (last), The surge (at least 1.8 times the project's mean pace), Slack water (at
+most 0.35 times). Any other chapter is named after the area whose share of the changes grew most since
+the chapter before, when it grew by 8 points or more ("Work moves to docs/"), and is Steady ground
+otherwise. A repeat takes a qualifier, such as "A second surge". The line under a title states only
+dates, a commit count and shares of change.
+
+## Without installing anything
+
+The Stories page can also raise an island from one plain Git command, run inside a full clone:
+
+```
+git log --no-show-signature --no-renames --name-only --decorate=full --decorate-refs=refs/tags --format="%x1e%H %P%x1f%ct%x1f%D%x1f%s" --output=history.txt
+```
+
+The page reads `history.txt` in the browser and sends it nowhere. `packages/core/src/story-history.ts`
+parses it and calls the same builder, so both ways make the same recording. The file holds hashes,
+dates, tags, subjects and paths, and no person.
 
 ## Limitations
 
