@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { StoryRecording } from "@commit-atlas/core/story";
-import { STORY_PICTURES, STORY_README, storyPictureAlt, storyPicturePath, type StoryReadme } from "@/lib/story/pictures";
+import { STORY_PICTURES, STORY_README, storyPictureAlt, storyPicturePath, storySources, type StoryReadme } from "@/lib/story/pictures";
 import { StoryCopy } from "./story-copy";
 
 /** The chart as it will look in a README, with its Markdown: one that grows from the first commit, or a still one. */
@@ -13,13 +13,13 @@ export function StoryReadmeChart({ recording, markdowns, children }: {
   children: ReactNode;
 }) {
   const [readme, setReadme] = useState<StoryReadme>("grow");
-  const { dark, light } = STORY_README[readme];
+  const { dark } = STORY_README[readme];
   const { width, height } = STORY_PICTURES[dark];
   const markdown = markdowns[readme];
   return (
     <>
       <picture key={readme}>
-        <source media="(prefers-color-scheme: light)" srcSet={storyPicturePath(recording.repo, light)} />
+        {storySources(recording.repo, readme).map(({ media, path }) => <source key={media} media={media} srcSet={path} />)}
         <img src={storyPicturePath(recording.repo, dark)} alt={storyPictureAlt(recording)} width={width} height={height} loading="lazy" />
       </picture>
       <div className="story-keep-row">

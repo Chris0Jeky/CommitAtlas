@@ -45,13 +45,29 @@ export const STORY_README = {
 } as const;
 export type StoryReadme = keyof typeof STORY_README;
 
+/**
+ * The other files a reader may be shown, first match wins. A browser need not tell a picture that its
+ * reader prefers less motion, so the page around it chooses the still chart.
+ */
+export function storySources(repo: string, readme: StoryReadme): readonly { media: string; path: string }[] {
+  const light = "(prefers-color-scheme: light)";
+  const calm = "(prefers-reduced-motion: reduce)";
+  return [
+    ...(readme === "grow" ? [
+      { media: `${calm} and ${light}`, path: storyPicturePath(repo, "chartLight") },
+      { media: calm, path: storyPicturePath(repo, "chart") },
+    ] : []),
+    { media: light, path: storyPicturePath(repo, STORY_README[readme].light) },
+  ];
+}
+
 /** README Markdown: the chart in the reader's own colour scheme, linked to the scene it is a still of. */
 export function storyMarkdown(recording: Pick<StoryRecording, "repo" | "span" | "commits">, readme: StoryReadme = "grow", origin: string = SITE_ORIGIN): string {
   const at = (path: string) => new URL(path, origin).href;
   return [
     `<a href="${at(storyPath(recording.repo))}">`,
     "  <picture>",
-    `    <source media="(prefers-color-scheme: light)" srcset="${at(storyPicturePath(recording.repo, STORY_README[readme].light))}">`,
+    ...storySources(recording.repo, readme).map(({ media, path }) => `    <source media="${media}" srcset="${at(path)}">`),
     `    <img src="${at(storyPicturePath(recording.repo, STORY_README[readme].dark))}" alt="${storyPictureAlt(recording)}" width="100%">`,
     "  </picture>",
     "</a>",

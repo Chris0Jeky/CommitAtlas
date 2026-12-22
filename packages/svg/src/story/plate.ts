@@ -10,8 +10,9 @@ import { buildStoryIsland } from "./island.js";
  * contour is drawn once in `<defs>` and shared with `<use>`.
  *
  * With `motion: "grow"` one small style sheet raises the island from its first commit to the shore,
- * twice, and then rests. The picture under the motion is the still chart, so a reader who prefers no
- * motion, or a viewer that ignores the style sheet, sees exactly that.
+ * twice, and then rests as the still chart, which is also what a viewer that ignores the style sheet
+ * shows. The style sheet asks for a reader who accepts motion, but a browser need not pass that wish on
+ * to an `<img>`: an embed should offer the still chart itself, with `<source media>`.
  */
 export type StoryPlateLayout = "wide" | "tall";
 export interface StoryPlateOptions {
