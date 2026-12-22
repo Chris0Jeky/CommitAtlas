@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { storyDay, storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
+import { storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
 import { storyRampColour } from "@/lib/story/ramp";
+import { storyDateMarks } from "@/lib/story/score";
 import {
   STORY_ORIGIN_WORDS, storyCount, storyDayText, storyLength, storyMomentAnchor,
 } from "@/lib/story/words";
@@ -159,7 +160,7 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
           </div>
           <input ref={slider} type="range" min={0} max={rings} step="any" defaultValue={rings} aria-label="Position in the history" aria-valuetext={storyDayText(recording.span.to)}
             disabled={drawn !== "live"} onInput={(event) => engine.current?.seek(Number(event.currentTarget.value))} />
-          <div className="isle-years" aria-hidden="true">{yearMarks(recording).map((mark) => <span key={mark.text} style={{ left: `${mark.left}%` }}>{mark.text}</span>)}</div>
+          <div className="isle-years" aria-hidden="true">{storyDateMarks(recording, { from: 0, to: 0.97 }).map((mark) => <span key={mark.text} style={{ left: `${(mark.at * 100).toFixed(3)}%` }}>{mark.text}</span>)}</div>
         </div>
         <div className="isle-clock">
           <strong ref={date}>{storyDayText(recording.span.to)}</strong>
@@ -178,21 +179,4 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
 
 function PlayMark() {
   return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l10.5-6.5z" /></svg>;
-}
-
-/** Year or month marks under the timeline, thinned so that they never touch. */
-function yearMarks(recording: StoryRecording): { text: string; left: number }[] {
-  const start = storyDay(recording.span.from);
-  const length = storyDay(recording.span.to) - start + 1;
-  const [year, month] = recording.span.from.split("-").map(Number) as [number, number];
-  const monthly = length < 800;
-  const marks: { text: string; left: number }[] = [];
-  for (let step = 1; step < 400; step += 1) {
-    const at = monthly ? new Date(Date.UTC(year, month - 1 + step, 1)) : new Date(Date.UTC(year + step, 0, 1));
-    const left = ((at.getTime() / 86_400_000 - start) / length) * 100;
-    if (left > 97) break;
-    marks.push({ left, text: monthly ? storyDayText(at.toISOString().slice(0, 10)).slice(2) : String(at.getUTCFullYear()) });
-  }
-  const every = Math.max(1, Math.ceil(marks.length / 6));
-  return marks.filter((_, index) => index % every === 0);
 }

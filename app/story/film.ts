@@ -1,8 +1,8 @@
-import { STORY_BINS, storyDay, storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
+import { STORY_BINS, storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
 import { buildStoryIsland } from "@commit-atlas/svg/story";
 import { buildStoryFilm, STORY_FILMS, type StoryFilmFrame, type StoryFilmShape } from "@/lib/story/film";
 import { storyRampColour } from "@/lib/story/ramp";
-import { createStoryCamera, rewindShot, storyChapterAt, storyCommitsBy, storyDateAt } from "@/lib/story/score";
+import { createStoryCamera, rewindShot, storyChapterAt, storyCommitsBy, storyDateAt, storyDateMarks } from "@/lib/story/score";
 import { storyCount, storyDayText, storyLength } from "@/lib/story/words";
 import { placeStoryNames, storyNameSpots } from "./names";
 import { createRelief, type Relief } from "./relief";
@@ -62,46 +62,72 @@ export async function filmStory(options: {
     await document.fonts.ready;
     const draw = director({ ...options, pen, relief, sheet, film, island, sans: getComputedStyle(document.body).fontFamily });
     draw(0, 0);
-    const recorder = new MediaRecorder(canvas.captureStream(FRAMES), { mimeType: kind, videoBitsPerSecond: BITS });
-    return await new Promise<StoryFilmFile | null>((resolve, reject) => {
-      const parts: Blob[] = [];
-      let at = 0; let last = 0; let frame = 0;
-      const finish = () => { cancelAnimationFrame(frame); document.removeEventListener("visibilitychange", hidden); if (recorder.state !== "inactive") recorder.stop(); };
+    // Stop may have been pressed while the fonts were awaited.
+    if (signal.aborted) return null;
+    return await record({ canvas, kind, whole: film.seconds, draw, signal, progress });
+  } finally {
+    void awake?.release().catch(() => undefined);
+    relief.dispose();
+  }
+}
+
+/** Plays `draw` from the first second to the last while the browser records the canvas. */
+async function record({ canvas, kind, whole, draw, signal, progress }: {
+  readonly canvas: HTMLCanvasElement; readonly kind: string; readonly whole: number;
+  readonly draw: (seconds: number, gap: number) => void;
+  readonly signal: AbortSignal; readonly progress: (seconds: number, whole: number) => void;
+}): Promise<StoryFilmFile | null> {
+  const stream = canvas.captureStream(FRAMES);
+  const listening = new AbortController();
+  const parts: Blob[] = [];
+  /** How far the story is, and how long the file is. A slow device tells the same story in a longer file. */
+  let at = 0; let taken = 0;
+  let last = 0; let frame = 0;
+  try {
+    const recorder = new MediaRecorder(stream, { mimeType: kind, videoBitsPerSecond: BITS });
+    const finished = new Promise<void>((resolve, reject) => {
+      const stop = () => { if (recorder.state !== "inactive") recorder.stop(); };
       const tick = (time: number) => {
-        if (document.hidden) { last = 0; frame = requestAnimationFrame(tick); return; }
-        const gap = last ? Math.min(0.1, (time - last) / 1000) : 0;
+        frame = requestAnimationFrame(tick);
+        if (document.hidden) { last = 0; return; }
         // The recorder takes 30 pictures a second; drawing more only costs heat.
-        if (last && time - last < 1000 / FRAMES - 4) { frame = requestAnimationFrame(tick); return; }
+        if (last && time - last < 1000 / FRAMES - 4) return;
+        const gap = last ? (time - last) / 1000 : 0;
         last = time;
-        at += gap;
-        draw(Math.min(film.seconds, at), gap);
-        progress(Math.min(film.seconds, at), film.seconds);
-        if (at >= film.seconds + 0.2) finish(); else frame = requestAnimationFrame(tick);
+        taken += gap;
+        at += Math.min(0.1, gap);
+        try { draw(Math.min(whole, at), Math.min(0.1, gap)); } catch (error) { reject(error); return; }
+        progress(Math.min(whole, at), whole);
+        if (at >= whole + 0.2) { cancelAnimationFrame(frame); stop(); }
       };
       // A hidden page draws nothing, so the film waits with it.
-      const hidden = () => {
+      const wait = () => {
         last = 0;
         if (document.hidden) { if (recorder.state === "recording") recorder.pause(); }
         else if (recorder.state === "paused") recorder.resume();
       };
       recorder.ondataavailable = (event) => { if (event.data.size > 0) parts.push(event.data); };
-      recorder.onerror = () => { finish(); reject(new Error("The browser stopped recording.")); };
-      recorder.onstop = () => {
-        // A browser asked for plain MP4 says here what it really wrote.
-        const wrote = recorder.mimeType || kind;
-        const blob = new Blob(parts, { type: kind.split(";")[0]! });
-        if (signal.aborted) resolve(null);
-        else if (blob.size === 0 || at < film.seconds) reject(new Error("The browser stopped recording."));
-        else resolve({ blob, end: kind.startsWith("video/mp4") ? "mp4" : "webm", seconds: film.seconds, common: /avc[13]/u.test(wrote) });
-      };
-      signal.addEventListener("abort", finish, { once: true });
-      document.addEventListener("visibilitychange", hidden);
+      recorder.onerror = () => { reject(new Error("The browser stopped recording.")); };
+      recorder.onstop = () => { resolve(); };
+      signal.addEventListener("abort", stop, { signal: listening.signal });
+      document.addEventListener("visibilitychange", wait, { signal: listening.signal });
       recorder.start(1000);
+      wait();
       frame = requestAnimationFrame(tick);
     });
+    try { await finished; } finally { if (recorder.state !== "inactive") recorder.stop(); }
+    if (signal.aborted) return null;
+    const blob = new Blob(parts, { type: kind.split(";")[0]! });
+    if (blob.size === 0 || at < whole) throw new Error("The browser stopped recording.");
+    return {
+      blob, end: kind.startsWith("video/mp4") ? "mp4" : "webm", seconds: taken,
+      // A browser asked for plain MP4 says here what it really wrote.
+      common: /avc[13]/u.test(recorder.mimeType || kind),
+    };
   } finally {
-    void awake?.release().catch(() => undefined);
-    relief.dispose();
+    cancelAnimationFrame(frame);
+    listening.abort();
+    for (const track of stream.getTracks()) track.stop();
   }
 }
 
@@ -121,8 +147,9 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
   const nameFont = `italic 400 ${tall ? 26 : 25}px ${SERIF}`;
   pen.font = nameFont;
   names.forEach((spot, index) => { spot.width = pen.measureText(recording.areas[index]!.label).width; });
-  const spots = film.told.moments.map((moment, index) => island.place(
-    storyRingAt(recording, moment.date), moment.bin === null ? (index * 47) % STORY_BINS : moment.bin + 0.5));
+  // A moment of the whole project has no direction of its own. It stands where the page puts it.
+  const spots = film.told.moments.map((moment) => island.place(
+    storyRingAt(recording, moment.date), moment.bin === null ? (recording.moments.indexOf(moment) * 47) % STORY_BINS : moment.bin + 0.5));
   const shown = names.map(() => ({ ink: 0, left: 0, top: 0 }));
   let chapter = -1; let chapterInk = 0; let clock = 0;
 
@@ -148,10 +175,12 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
     });
   };
   /** The largest size at which the text fits the room on one line. */
-  const fitted = (text: string, size: number, room: number, font: (size: number) => string) => {
+  const fitted = (text: string, size: number, room: number, font: (size: number) => string, least = 28) => {
     pen.font = font(size);
-    return font(Math.max(28, Math.min(size, Math.floor((size * room) / pen.measureText(text).width))));
+    return font(Math.max(least, Math.min(size, Math.floor((size * room) / pen.measureText(text).width))));
   };
+  /** One line, cut with an ellipsis when a very long name does not fit even then. */
+  const line = (text: string, x: number, y: number, font: string, colour: string, room: number) => { write(lines(text, font, room, 1)[0]!, x, y, font, colour); };
   const shade = (from: number, to: number) => {
     const fade = pen.createLinearGradient(0, from, 0, to);
     fade.addColorStop(0, `rgba(${NIGHT},0)`); fade.addColorStop(1, `rgba(${NIGHT},0.9)`);
@@ -165,7 +194,7 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
   const strip = tall ? { left: edge, right: width - edge, top: 1112, foot: 1184 } : { left: edge, right: width - edge - 300, top: 908, foot: 980 };
   const step = (strip.right - strip.left) / rings;
   const busiest = Math.max(1, ...recording.rings.map((ring) => ring.commits));
-  const years = marks(recording);
+  const years = storyDateMarks(recording, { from: 0.04, to: 0.96 });
   const timeline = (ring: number) => {
     const { left, right, top, foot } = strip;
     recording.rings.forEach((item, index) => {
@@ -194,11 +223,11 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
     if (ink <= 0) return;
     pen.globalAlpha = ink;
     pen.shadowColor = `rgb(${NIGHT})`; pen.shadowBlur = 16;
-    write(`The story of ${owner} /`, edge, edge + 28, `400 32px ${sans}`, `rgb(${MIST})`);
     const room = tall ? width - edge * 2 : width * 0.46;
+    line(`The story of ${owner} /`, edge, edge + 28, `400 32px ${sans}`, `rgb(${MIST})`, room);
     const font = fitted(name, tall ? 190 : 180, room, (size) => `italic 400 ${size}px ${SERIF}`);
     const size = Number(/(\d+)px/u.exec(font)![1]);
-    write(name, edge - size * 0.02, edge + 40 + size * 0.86, font, `rgb(${FOAM})`);
+    line(name, edge - size * 0.02, edge + 40 + size * 0.86, font, `rgb(${FOAM})`, room);
     const sum = `${storyLength(recording.span)} and ${storyCount(recording.commits)} commits${frame.ending ? "" : ","}`;
     const foot = edge + 40 + size * 1.12 + 54;
     write(sum, edge, foot, `500 38px ${sans}`, `rgb(${FOAM})`);
@@ -207,7 +236,7 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
       const low = strip.top - 44;
       if (address) {
         write("Play it, and open every source:", edge, low - 42, `400 28px ${sans}`, `rgb(${MIST})`);
-        write(address, edge, low, fitted(address, 34, tall ? width - edge * 2 : width * 0.6, (value) => `500 ${value}px ${sans}`), `rgb(${LAMP})`);
+        write(address, edge, low, fitted(address, 34, tall ? width - edge * 2 : width * 0.6, (value) => `500 ${value}px ${sans}`, 12), `rgb(${LAMP})`);
       } else write("Drawn from its own Git history with CommitAtlas", edge, low, `400 28px ${sans}`, `rgb(${MIST})`);
     }
     pen.shadowBlur = 0;
@@ -323,33 +352,17 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
     cover(frame);
     const left = 1 - Math.min(1, frame.title * 2);
     if (seconds >= 3 && left > 0) {
+      const heading = tall ? width - edge * 2 : width * 0.5;
       const next = storyChapterAt(recording, held);
       if (next !== chapter) { chapter = next; chapterInk = 0; }
       chapterInk = Math.min(1, chapterInk + gap / 0.6);
       pen.globalAlpha = left;
-      write(`${owner} / ${name}`, edge, edge + 28, `400 32px ${sans}`, `rgb(${MIST})`);
+      line(`${owner} / ${name}`, edge, edge + 28, `400 32px ${sans}`, `rgb(${MIST})`, heading);
       pen.globalAlpha = chapterInk * left;
       const { title } = recording.chapters[chapter]!;
-      write(title, edge, edge + 104, fitted(title, tall ? 68 : 66, tall ? width - edge * 2 : width * 0.5, (size) => `italic 400 ${size}px ${SERIF}`), `rgb(${FOAM})`);
+      line(title, edge, edge + 104, fitted(title, tall ? 68 : 66, heading, (size) => `italic 400 ${size}px ${SERIF}`), `rgb(${FOAM})`, heading);
       pen.globalAlpha = 1;
     }
     if (words) caption(frame, words);
   };
-}
-
-/** Three to six dates under the strip, whole years for a long history and whole months for a short one. */
-function marks(recording: StoryRecording): readonly { text: string; at: number }[] {
-  const start = storyDay(recording.span.from);
-  const length = storyDay(recording.span.to) - start + 1;
-  const [year, month] = recording.span.from.split("-").map(Number) as [number, number];
-  const monthly = length < 800;
-  const all: { text: string; at: number }[] = [];
-  for (let step = 1; step < 400; step += 1) {
-    const day = monthly ? new Date(Date.UTC(year, month - 1 + step, 1)) : new Date(Date.UTC(year + step, 0, 1));
-    const at = (day.getTime() / 86_400_000 - start) / length;
-    if (at > 0.96) break;
-    if (at > 0.04) all.push({ at, text: monthly ? storyDayText(day.toISOString().slice(0, 10)).slice(2) : String(day.getUTCFullYear()) });
-  }
-  const every = Math.max(1, Math.ceil(all.length / 6));
-  return all.filter((_, index) => index % every === 0);
 }

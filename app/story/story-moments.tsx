@@ -14,7 +14,7 @@ export function StoryReading({ recording }: { recording: StoryRecording }) {
       <dl>
         <div><dt>The summit</dt><dd>is the first commit. The shore is the last day recorded, {storyDayText(recording.span.to)}.</dd></div>
         <div><dt>Each contour</dt><dd>is {recording.stepDays === 1 ? "one day" : `${recording.stepDays} days`} of history. A wider band means more files changed.</dd></div>
-        <div><dt>Direction</dt><dd>is a place in the file tree. The coast bulges where the work went. The outline is bent a little so it reads as land.</dd></div>
+        <div><dt>Direction</dt><dd>is a place in the file tree. The coast bulges where the work went. The outline is bent a little so it reads as land. A pin for the whole project, such as a release, has a day but no direction.</dd></div>
         <div><dt>A cliff</dt><dd>is silence: time passed and no file changed.</dd></div>
       </dl>
     </section>

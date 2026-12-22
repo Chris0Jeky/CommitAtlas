@@ -1,5 +1,6 @@
 import { STORY_BINS, storyDate, storyDay, storyRingAt, type StoryRecording } from "@commit-atlas/core/story";
 import type { StoryIsland } from "@commit-atlas/svg/story";
+import { storyDayText } from "./words";
 
 /**
  * The pace of a story: which moment of history is on screen at each second of playback.
@@ -192,6 +193,25 @@ export function smooth(value: number): number {
 export function storyDateAt(recording: Pick<StoryRecording, "span" | "stepDays">, ring: number): string {
   const day = Math.floor(storyDay(recording.span.from) + ring * recording.stepDays);
   return storyDate(Math.min(storyDay(recording.span.to), day));
+}
+
+/**
+ * Dates for a timeline, as fractions of its width: years for a long history, months for a short one,
+ * thinned to about six. The last step of time is drawn whole even when it is not over, so a date is
+ * placed by its ring and never by its share of the days recorded.
+ */
+export function storyDateMarks(recording: StoryRecording, room: { readonly from: number; readonly to: number }): readonly { text: string; at: number }[] {
+  const [year, month] = recording.span.from.split("-").map(Number) as [number, number];
+  const monthly = storyDay(recording.span.to) - storyDay(recording.span.from) < 799;
+  const marks: { text: string; at: number }[] = [];
+  for (let step = 1; step < 400; step += 1) {
+    const day = new Date(monthly ? Date.UTC(year, month - 1 + step, 1) : Date.UTC(year + step, 0, 1)).toISOString().slice(0, 10);
+    if (day > recording.span.to) break;
+    const at = storyRingAt(recording, day) / recording.rings.length;
+    if (at >= room.from && at <= room.to) marks.push({ at, text: monthly ? storyDayText(day).slice(2) : day.slice(0, 4) });
+  }
+  const every = Math.max(1, Math.ceil(marks.length / 6));
+  return marks.filter((_, index) => index % every === 0);
 }
 
 /**

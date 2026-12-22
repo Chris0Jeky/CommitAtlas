@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STORY_BINS, storyRingAt, type StoryMoment, type StoryRecording } from "@commit-atlas/core/story";
 import { buildStoryIsland } from "@commit-atlas/svg/story";
-import { buildStoryScore, createStoryCamera, storyChapterAt, storyCommitsBy, storyDateAt } from "./score";
+import { buildStoryScore, createStoryCamera, storyChapterAt, storyCommitsBy, storyDateAt, storyDateMarks } from "./score";
 
 const touches = Array.from({ length: STORY_BINS }, (_, bin) => (bin % 7) + 1);
 const moment = (id: string, date: string, bin: number | null = 10): StoryMoment => ({
@@ -116,4 +116,14 @@ test("a one-commit repository still plays", () => {
   const score = buildStoryScore(one);
   assert.equal(score.ringAt(score.seconds), 1);
   createStoryCamera(one, buildStoryIsland(one), score)(1);
+});
+
+test("a date under the timeline stands where the playhead is on that day", () => {
+  // The last ring is a week, and the recording ends two days into it.
+  const marks = storyDateMarks({ ...three, span: { from: "2026-01-01", to: "2026-03-06" } }, { from: 0, to: 1 });
+  assert.deepEqual(marks.map((mark) => mark.text), ["Feb 2026", "Mar 2026"]);
+  assert.deepEqual(marks.map((mark) => storyDateAt(three, mark.at * 10 + 1e-6)), ["2026-02-01", "2026-03-01"]);
+  for (const { text, at } of storyDateMarks({ ...three, stepDays: 91, span: { from: "2024-02-10", to: "2026-05-20" } }, { from: 0, to: 1 })) {
+    assert.equal(storyDateAt({ stepDays: 91, span: { from: "2024-02-10", to: "2026-05-20" } }, at * 10 + 1e-6), `${text}-01-01`);
+  }
 });

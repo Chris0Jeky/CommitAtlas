@@ -30,7 +30,7 @@ export function placeStoryNames(
     const [x, y] = island.place(ring, area.bin);
     const push = 1 + 0.13 / Math.max(0.25, Math.hypot(x, y) || 1);
     const spot = relief.project(x * push, y * push, 0);
-    const half = area.width / 2 + room.line * 0.35;
+    const half = area.width / 2 + (room.line * 6) / 17;
     const left = spot.left - half; const right = spot.left + half;
     if (spot.hidden || left <= 4 || right >= room.width - 4) continue;
     if (taken.some((other) => Math.abs(other.top - spot.top) < room.line && left < other.right && right > other.left)) continue;

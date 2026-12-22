@@ -16,21 +16,31 @@ export function StoryFilm({ recording, address }: { recording: StoryRecording; a
   const [problem, setProblem] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const work = useRef<AbortController | null>(null);
+  const url = useRef<string | null>(null);
+  const actions = useRef<HTMLParagraphElement>(null);
+  /** The keyboard was on a button that the next stage replaces. */
+  const held = useRef(false);
+  const release = () => { if (url.current) URL.revokeObjectURL(url.current); url.current = null; };
+  const go = (next: Stage) => { held.current = actions.current?.contains(document.activeElement) ?? false; setStage(next); };
 
   useEffect(() => {
     let here = true;
     void import("./film").then(({ storyFilmKind }) => { if (here) setAble(storyFilmKind() !== null); }, () => { if (here) setAble(false); });
-    return () => { here = false; work.current?.abort(); };
+    return () => { here = false; work.current?.abort(); work.current = null; release(); };
   }, []);
+  useEffect(() => {
+    if (held.current) actions.current?.querySelector<HTMLElement>("a, button:not(:disabled)")?.focus();
+    held.current = false;
+  }, [stage.at]);
   const made = stage.at === "made" ? stage.film : null;
-  useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
 
   const film = async () => {
     const own = new AbortController();
     work.current?.abort();
     work.current = own;
     setProblem(null);
-    setStage({ at: "filming", done: 0, whole: 0 });
+    release();
+    go({ at: "filming", done: 0, whole: 0 });
     try {
       const { filmStory } = await import("./film");
       let told = -1;
@@ -39,13 +49,14 @@ export function StoryFilm({ recording, address }: { recording: StoryRecording; a
         progress: (done, whole) => { if (Math.floor(done) !== told) { told = Math.floor(done); setStage({ at: "filming", done: told, whole: Math.round(whole) }); } },
       });
       if (work.current !== own) return;
-      if (!result) { setStage({ at: "idle" }); return; }
+      if (!result) { go({ at: "idle" }); return; }
       const file = new File([result.blob], `${storySlug(recording.repo)}-film-${shape}.${result.end}`, { type: result.blob.type });
-      setStage({ at: "made", film: { file, url: URL.createObjectURL(file), shape, seconds: Math.round(result.seconds), common: result.common } });
+      url.current = URL.createObjectURL(file);
+      go({ at: "made", film: { file, url: url.current, shape, seconds: Math.round(result.seconds), common: result.common } });
     } catch (error) {
       if (work.current !== own) return;
       setProblem(error instanceof Error ? error.message : "The film could not be made.");
-      setStage({ at: "idle" });
+      go({ at: "idle" });
     }
   };
 
@@ -69,12 +80,12 @@ export function StoryFilm({ recording, address }: { recording: StoryRecording; a
             <p className="story-film-size">{shape === "tall" ? "For a phone" : "For a page or a slide"}, {width} x {height}.</p>
           </>
         )}
-        <p className="story-film-do">
+        <p className="story-film-do" ref={actions}>
           {filming ? <button type="button" className="story-button" onClick={() => work.current?.abort()}>Stop</button>
             : !made && able !== false && <button type="button" className="story-button story-film-go" disabled={able === null} onClick={() => { void film(); }}>Make the film</button>}
           {made && <a className="story-button story-film-go" href={made.url} download={made.file.name}>Save the film</a>}
           {sharable && <button type="button" className="story-button" onClick={() => { void navigator.share({ files: [made.file], title: `The story of ${recording.repo}` }).catch(() => undefined); }}>Share it</button>}
-          {made && <button type="button" className="story-button" onClick={() => setStage({ at: "idle" })}>Make another</button>}
+          {made && <button type="button" className="story-button" onClick={() => { release(); go({ at: "idle" }); }}>Make another</button>}
         </p>
         <p className="story-film-size" role="status">
           {filming ? (stage.whole ? `Filming: ${stage.done} of ${stage.whole} seconds. Keep this page in view.` : "Raising the island")
