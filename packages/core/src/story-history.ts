@@ -48,8 +48,7 @@ export function readStoryHistory(history: string, repo: string): StoryRecording 
   const merges: string[] = [];
   const tags: RecordedTag[] = [];
   const paths = new Map<string, string>();
-  const seen = new Set<string>();
-  const needed = new Set<string>();
+  const parentsOf = new Map<string, readonly string[]>();
   let head: string | null = null;
   let latest = "";
   for (let start = 0; start !== -1;) {
@@ -62,9 +61,8 @@ export function readStoryHistory(history: string, repo: string): StoryRecording 
     const decorations = names.split(", ");
     if (decorations.includes("grafted")) throw new Error("This clone is shallow, so its history is cut short and would look like a young project. Run git fetch --unshallow, then the command again.");
     const date = storyDate(Math.floor(Number(seconds) / 86_400));
-    if (seen.has(sha)) throw new Error(NOT_A_HISTORY);
-    seen.add(sha);
-    for (const parent of parents) needed.add(parent);
+    if (parentsOf.has(sha)) throw new Error(NOT_A_HISTORY);
+    parentsOf.set(sha, parents);
     head ??= sha;
     // A clock can be wrong, so the newest commit is not always the one with the latest date.
     if (date > latest) latest = date;
@@ -80,7 +78,11 @@ export function readStoryHistory(history: string, repo: string): StoryRecording 
     }
     commits.push({ sha, date, subject: subject.join(UNIT), files });
   }
-  for (const parent of needed) if (!seen.has(parent)) throw new Error("This history is cut short: it names an earlier commit that it does not hold. Run the command again in a full clone.");
+  // Git lists the head and all its ancestors, so walking back from the head has to meet every commit, and no other.
+  const reached = new Set([head!]);
+  for (const sha of reached) for (const parent of parentsOf.get(sha) ?? []) reached.add(parent);
+  if ([...parentsOf.keys()].some((sha) => !reached.has(sha))) throw new Error(NOT_A_HISTORY);
+  if (reached.size !== parentsOf.size) throw new Error("This history is cut short: it names an earlier commit that it does not hold. Run the command again in a full clone.");
   tags.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return buildStoryRecording({ repo, head: head!, commits: commits.reverse(), merges, tags, asOf: latest });
 }

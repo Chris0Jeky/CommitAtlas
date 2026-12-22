@@ -43,6 +43,7 @@ export class StoryEngine {
   private rewind = 0;
   private swing = 0;
   private spin = 0;
+  private idle = 0;
   private drag: { x: number; swing: number } | null = null;
   private clock = 0;
   private last = 0;
@@ -207,7 +208,12 @@ export class StoryEngine {
     this.last = time;
     this.adapt(gap);
     this.dirty = false;
-    if (!quiet) this.clock += spent;
+    if (!quiet) {
+      this.clock += spent;
+      // The finished island turns slowly while it waits; the story eases that turn away instead of dropping it.
+      this.idle = this.mode === "cover" || this.mode === "ended" ? this.idle + spent * 0.035
+        : Math.atan2(Math.sin(this.idle), Math.cos(this.idle)) * Math.exp(-spent * 1.2);
+    }
     if (!this.drag && Math.abs(this.spin) > 0.0004) { this.swing += this.spin; this.spin *= 0.92; this.dirty = true; }
 
     let ring = this.score.ringAt(this.at);
@@ -252,14 +258,13 @@ export class StoryEngine {
     const { scene, pins, names, date, commits, slider, timeline } = this.parts;
     const shot = this.camera(this.rewind > 0 ? this.score.seconds * smooth(this.rewind / REWIND) : this.at);
     const resting = this.mode === "cover" || this.mode === "ended";
-    const idle = resting ? this.clock * 0.035 : 0;
     const wide = scene.clientWidth >= 900;
     // On a phone the title is above the island on the cover and the caption is below it in the story.
     const level = resting ? 0.55 : 0.42;
     this.level += (level - this.level) * (this.still.matches ? 1 : 0.06);
     relief.draw({
       ring, clock: this.clock, lift: wide ? 0.5 : this.level, aside: wide ? 0.6 : 0.5,
-      camera: { ...shot, turn: shot.turn + this.swing + idle, distance: shot.distance * (wide ? 1 : 1.06) },
+      camera: { ...shot, turn: shot.turn + this.swing + this.idle, distance: shot.distance * (wide ? 1 : 1.06) },
     });
     const cue = this.rewind > 0 ? null : this.score.cueAt(this.at);
     pins.forEach((pin, index) => {

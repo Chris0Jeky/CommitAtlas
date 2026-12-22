@@ -62,6 +62,9 @@ describe("addDeclaredStory", () => {
     }
     expect(() => addDeclaredStory(d3, story([{ ...entry, title: "abc\u202edef" }]))).toThrow();
     expect(() => addDeclaredStory(d3, story([{ ...entry, date: "1999-01-01" }]))).toThrow("No entry");
+    expect(() => addDeclaredStory(d3, story([{ ...entry, detail: "Thanks @example" }]))).toThrow("holds an @");
+    expect(() => addDeclaredStory(d3, story([{ ...entry, url: "https://github.com/d3/d3/issues?q=reader@example.test" }]))).toThrow("holds an @");
+    expect(addDeclaredStory(d3, story([entry, { ...entry, title: "me@localhost" }])).limitations.at(-1)).toContain("1 more entry is not shown");
     expect(() => addDeclaredStory(addDeclaredStory(d3, story([entry])), story([entry]))).toThrow("already");
     expect(() => addDeclaredStory(d3, { kind: "commitatlas-story" })).toThrow("Not a commitatlas-story v1 file");
   });

@@ -52,6 +52,8 @@ describe("readStoryHistory", () => {
     const block = (sha: string, parent: string) => `\u001e${sha.repeat(40)} ${parent && parent.repeat(40)}\u001f1600000000\u001f\u001fA step\n\nREADME.md\n`;
     expect(() => readStoryHistory(`${block("b", "a")}${block("b", "a")}`, "owner/name")).toThrow(/not the file/u);
     expect(() => readStoryHistory(block("b", "a"), "owner/name")).toThrow(/cut short/u);
+    expect(() => readStoryHistory(`${block("a", "")}${block("b", "c")}${block("c", "b")}`, "owner/name")).toThrow(/not the file/u);
+    expect(() => readStoryHistory(`${block("b", "")}${block("a", "")}`, "owner/name")).toThrow(/not the file/u);
     expect(readStoryHistory(`${block("b", "a")}${block("a", "")}`, "owner/name").commits).toBe(2);
   });
 

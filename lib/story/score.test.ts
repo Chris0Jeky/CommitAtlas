@@ -81,6 +81,16 @@ test("the camera is a pure function of the second and stays above the water", ()
   }
 });
 
+test("a young island fills the frame nearly as well as the finished one", () => {
+  const steady = recording([moment("a", "2026-01-01"), moment("b", "2026-03-08")], [5, 6, 5, 6, 5, 6, 5, 6, 5, 6]);
+  const island = buildStoryIsland(steady);
+  const score = buildStoryScore(steady);
+  const shot = createStoryCamera(steady, island, score);
+  const reach = (ring: number) => Math.max(...Array.from({ length: STORY_BINS }, (_, bin) => island.reach(ring, bin)));
+  const fills = (ring: number) => reach(ring) / shot(score.secondsAt(ring)).distance;
+  for (const ring of [4, 6, 8]) assert.ok(fills(ring) > 0.8 * fills(10), `${ring}: ${fills(ring) / fills(10)}`);
+});
+
 test("a commit count is the least the recording can prove, and says when it is not exact", () => {
   assert.deepEqual(storyCommitsBy(three, 0.99), { least: 0, exact: false });
   assert.deepEqual(storyCommitsBy(three, 1), { least: 5, exact: true });
