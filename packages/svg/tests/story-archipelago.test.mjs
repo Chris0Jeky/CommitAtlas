@@ -50,6 +50,43 @@ test("a colour is the same date on every island", () => {
   assert.ok(late.every((colour) => !early.includes(colour)));
 });
 
+test("the strip names each day's colour as the islands wear it", () => {
+  const strip = (svg) => [...svg.matchAll(/<rect x="[\d.]+" y="566" [^>]*fill="(#[0-9a-f]{6})"/g)].map((match) => match[1]);
+  const fills = (svg, which) => [...svg.matchAll(new RegExp(`<use href="#i${which}-(\\d+)" fill="(#[0-9a-f]{6})" stroke`, "g"))].map((match) => match[2]);
+  // One day of work, on the first of 44 days: only the first cell's colour.
+  const oneDay = { ...project("octo/day", { rings: 1 }), stepDays: 1, span: { from: day(0), to: day(0) } };
+  const long = { ...project("octo/long", { rings: 44 }), stepDays: 1, span: { from: day(0), to: day(43) } };
+  const svg = renderStoryArchipelago([oneDay, long]);
+  assert.equal(strip(svg).length, 44);
+  assert.deepEqual([...new Set(fills(svg, 0))], [strip(svg)[0]]);
+  for (const colour of fills(svg, 1)) assert.ok(strip(svg).includes(colour));
+});
+
+test("a last ring of few days fills in those days", () => {
+  // 43 days in rings of 30: the last ring is 13 days long, so just before the end it is nearly whole.
+  const short = { ...project("octo/short", { rings: 2 }), span: { from: day(0), to: day(42) } };
+  const outline = (index) => new RegExp(`<path id="i0-${index}" d="M(-?[\\d.]+) (-?[\\d.]+)`, "u").exec(renderStoryArchipelago([short])).slice(1).map(Number);
+  const count = (renderStoryArchipelago([short]).match(/<path id="i0-/gu) ?? []).length;
+  const [end, before, earlier] = [count - 1, count - 2, count - 3].map(outline);
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  assert.ok(gap(end, before) < gap(before, earlier) * 2, "no jump at the shore");
+});
+
+test("names stay in their room, and twins are told apart", () => {
+  const named = (svg) => [...svg.matchAll(/font-style="italic" font-size="[\d.]+" fill="[^"]+"([^>]*)>([^<]+)<\/text>/gu)].map((match) => [match[2], match[1]]);
+  const twins = named(renderStoryArchipelago([project("alice/api"), project("bob/api"), project(`octo/${"I".repeat(100)}`)])).filter(([text]) => !text.includes("in one sea"));
+  assert.deepEqual(twins.slice(0, 2).map(([text]) => text), ["alice/api", "bob/api"]);
+  assert.match(twins[2][1], /textLength="\d/u);
+});
+
+test("a history without a changed file, an early end and a short calendar are said in words", () => {
+  const empty = { ...project("octo/empty", { rings: 1, commits: 1 }), rings: [{ commits: 1, touches: [] }] };
+  assert.match(renderStoryArchipelago([empty, project("octo/b")]), />2010, 1 commit, no file changed</u);
+  assert.match(renderStoryArchipelago([project("octo/ended", { rings: 30 }), project("octo/alive", { rings: 90 })]), />2010 to 2012, 500 commits</u);
+  const week = { ...project("octo/week", { rings: 1 }), stepDays: 7, span: { from: "2026-04-01", to: "2026-04-07" } };
+  assert.match(renderStoryArchipelago([week]), />1 Apr 2026<.*>7 Apr 2026</su);
+});
+
 test("the picture is safe, stands alone and says what it shows", () => {
   const hostile = [project('octo/<script>alert("x")</script>&'), project("octo/b")];
   for (const options of [{}, { layout: "tall" }, { theme: "paper", motion: "grow" }, { title: '<img src=x onerror="1">' }]) {

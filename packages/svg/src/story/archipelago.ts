@@ -85,9 +85,10 @@ function arrange(recordings: readonly StoryRecording[], sheet: Sheet, title: str
   const titleEdge = edge + Math.max(300, measure(title, sheet.title.size) * 1.08);
   const centre = { x: (sea.x0 + sea.x1) / 2 + (sea.y0 < sheet.title.foot ? 90 : 0), y: (sea.y0 + sea.y1 - name) / 2 };
   const flat = Math.max(1, (sea.x1 - sea.x0) / (sea.y1 - sea.y0) / 1.5);
-  const isles = recordings.map((recording) => {
+  const words = wordsFor(recordings);
+  const isles = recordings.map((recording, index) => {
     const r = breadth(recording) * scale;
-    return { repo: recording.repo, commits: recording.commits, r, half: Math.max(r, (Math.max(measure(labelOf(recording), sheet.name), measure(factOf(recording), sheet.fact)) + 12) / 2) };
+    return { repo: recording.repo, commits: recording.commits, r, half: Math.max(r, (Math.max(measure(words[index]!.label, sheet.name), measure(words[index]!.fact, sheet.fact)) + 12) / 2) };
   }).sort((a, b) => b.commits - a.commits || (a.repo < b.repo ? -1 : 1));
   type Isle = Spot & { readonly half: number };
   /** A name is a box under its island, and no other island may touch it. */
@@ -129,9 +130,31 @@ export function placeStoryArchipelago(recordings: readonly StoryRecording[], opt
 
 const titleOf = (recordings: readonly StoryRecording[], sheet: Sheet, given?: string) => truncate(
   clean(given ?? "") || (recordings.length === 1 ? "One project" : `${NUMBERS[recordings.length] ?? "No"} projects`), sheet.title.room, sheet.title.size);
-const nameOf = (recording: StoryRecording) => clean(recording.repo.slice(recording.repo.indexOf("/") + 1));
-const labelOf = (recording: StoryRecording) => truncate(nameOf(recording), 190, 21);
-const factOf = (recording: StoryRecording) => `${recording.span.from.slice(0, 4)}, ${group(recording.commits)} ${recording.commits === 1 ? "commit" : "commits"}`;
+interface Words { readonly label: string; readonly fact: string }
+/** The two lines under each island. Two projects of one name are told apart by their owners. */
+function wordsFor(recordings: readonly StoryRecording[]): readonly Words[] {
+  const nameOf = (recording: StoryRecording) => clean(recording.repo.slice(recording.repo.indexOf("/") + 1));
+  const now = recordings.reduce((last, recording) => (recording.span.to > last ? recording.span.to : last), "").slice(0, 4);
+  return recordings.map((recording) => {
+    const own = nameOf(recording);
+    const shared = recordings.some((other) => other !== recording && nameOf(other).toLowerCase() === own.toLowerCase());
+    const from = recording.span.from.slice(0, 4); const to = recording.span.to.slice(0, 4);
+    const land = recording.rings.some((ring) => ring.touches.some((value) => value > 0));
+    return {
+      label: truncate(shared ? clean(recording.repo) : own, 190, 21),
+      fact: `${from}${to === now || to === from ? "" : ` to ${to}`}, ${group(recording.commits)} ${recording.commits === 1 ? "commit" : "commits"}${land ? "" : ", no file changed"}`,
+    };
+  });
+}
+
+/** The ring that a day has reached. The last ring is as long as the days it really covers. */
+function ringOn(recording: StoryRecording, day: number): number {
+  const rings = recording.rings.length;
+  const past = day - storyDay(recording.span.from);
+  const whole = (rings - 1) * recording.stepDays;
+  if (past <= whole) return Math.max(0, past / recording.stepDays);
+  return Math.min(rings, rings - 1 + (past - whole) / Math.max(1, storyDay(recording.span.to) + 1 - storyDay(recording.span.from) - whole));
+}
 
 export function renderStoryArchipelago(recordings: readonly StoryRecording[], options: StoryArchipelagoOptions = {}): string {
   const full = SHEETS[options.layout === "tall" ? "tall" : "wide"];
@@ -145,6 +168,9 @@ export function renderStoryArchipelago(recordings: readonly StoryRecording[], op
   const share = (day: number) => Math.min(1, Math.max(0, (day - start) / days));
   const growth = new Growth(options.motion === "grow", STEPS, "0 0");
   const ink = hex(look.shadow);
+  const words = wordsFor(recordings);
+  /** The colour of a step is the colour of its cell in the strip, on every island. */
+  const colourOf = (step: number) => ramp(look.ramp, 1 - (Math.min(STEPS, Math.max(1, Math.ceil(step - 1e-6))) - 0.5) / STEPS);
   const defs: string[] = []; const water: string[] = []; const land: string[] = []; const names: string[] = [];
   const byName = [...recordings].sort((a, b) => (a.span.from < b.span.from ? -1 : a.span.from > b.span.from ? 1 : 0));
 
@@ -190,7 +216,7 @@ export function renderStoryArchipelago(recordings: readonly StoryRecording[], op
       : Array.from({ length: STEPS }, (_, index) => index + 1).filter((step) => step > born && step < died).concat(died);
     levels.forEach((step, index) => {
       const last = index === levels.length - 1;
-      const ring = last ? rings : Math.min(rings, (start + (step / STEPS) * days - storyDay(recording.span.from)) / recording.stepDays);
+      const ring = last ? rings : ringOn(recording, start + (step / STEPS) * days);
       const grown = room(ring, inner);
       if (grown < 1e-6 || (grown < 0.75 && room(rings, ring) > 1e-6)) return;
       bands.push({ step, ring, heavy: (pitch < 1 ? index + 1 : Math.round(step)) % 5 === 0 }); inner = ring;
@@ -198,7 +224,7 @@ export function renderStoryArchipelago(recordings: readonly StoryRecording[], op
     const parts: string[] = [];
     for (let index = bands.length - 1; index >= 0; index -= 1) {
       const { step, ring, heavy } = bands[index]!;
-      const colour = ramp(look.ramp, 1 - (step - pitch / 2) / STEPS);
+      const colour = colourOf(step);
       const id = `i${which}-${index}`;
       defs.push(`<path id="${id}" d="${splinePath(coast(ring, every), true)}"/>`);
       const lift = Math.min(1.3, 0.6 + spot.r / 200);
@@ -208,22 +234,25 @@ export function renderStoryArchipelago(recordings: readonly StoryRecording[], op
     }
     parts.push(growth.at(born, `<circle cx="${num(cx)}" cy="${num(cy)}" r="2" fill="${hex(look.light)}" stroke="${ink}" stroke-width=".8"/>`));
     land.push(`<g transform="translate(${num(spot.x)} ${num(spot.y)})">${parts.join("")}</g>`);
-    names.push(growth.at(born, `<text x="${num(spot.x)}" y="${num(spot.y + spot.r + sheet.name * 0.86)}" font-family="${SERIF}" font-style="italic" font-size="${num(sheet.name)}" fill="${look.text}">${escapeXml(labelOf(recording))}</text>` +
-      `<text x="${num(spot.x)}" y="${num(spot.y + spot.r + sheet.name * 0.92 + sheet.fact * 1.3)}" font-family="${SANS}" font-size="${num(sheet.fact)}" fill="${look.muted}">${escapeXml(factOf(recording))}</text>`));
+    const { label, fact } = words[which]!;
+    // The width of a long name is a guess until a font draws it, so it is held to the room it was given.
+    const held = label.length > 12 ? ` textLength="${num(measure(label, sheet.name))}" lengthAdjust="spacingAndGlyphs"` : "";
+    names.push(growth.at(born, `<text x="${num(spot.x)}" y="${num(spot.y + spot.r + sheet.name * 0.86)}" font-family="${SERIF}" font-style="italic" font-size="${num(sheet.name)}" fill="${look.text}"${held}>${escapeXml(label)}</text>` +
+      `<text x="${num(spot.x)}" y="${num(spot.y + spot.r + sheet.name * 0.92 + sheet.fact * 1.3)}" font-family="${SANS}" font-size="${num(sheet.fact)}" fill="${look.muted}">${escapeXml(fact)}</text>`));
   });
 
   const from = storyDate(start); const to = storyDate(end);
   const label = `${title}: ${byName.map((recording) => clean(recording.repo)).join(", ")}, drawn as islands in one sea, ${from} to ${to}`;
   const description = [
-    "Each island is the Git history of one project, seen from above. Its summit is the first commit and its shore is the last day recorded.",
+    "Each island is the Git history of one project, seen from above. Its summit is the first commit and its shore is the last day recorded. A project in which no file changed has no land.",
     `A colour is the same date on every island, from ${formatDate(from)} to ${formatDate(to)}. An island is one step wider for ten times the commits. Its place in the sea means nothing.`,
     ...byName.map((recording) => `${clean(recording.repo)}: ${group(recording.commits)} ${recording.commits === 1 ? "commit" : "commits"}, ${recording.span.from} to ${recording.span.to}.`),
   ].join(" ");
 
   const strip = { x: edge, y: sheet.strip, w: width - edge * 2, h: 9 };
   const cell = strip.w / STEPS;
-  const swatches = Array.from({ length: STEPS }, (_, index) => `<rect x="${num(strip.x + index * cell)}" y="${strip.y}" width="${num(cell + (index < STEPS - 1 ? 1 : 0))}" height="${strip.h}" fill="${hex(ramp(look.ramp, 1 - (index + 0.5) / STEPS))}"/>`).join("");
-  const marks = calendar(start, days, sheet.dates).map((mark) => `<path d="M${num(strip.x + mark.at * strip.w)} ${strip.y + strip.h}v5" stroke="${look.muted}" stroke-width="1"/><text x="${num(strip.x + mark.at * strip.w)}" y="${strip.y + strip.h + 7 + sheet.mark}" text-anchor="middle">${mark.text}</text>`).join("");
+  const swatches = Array.from({ length: STEPS }, (_, index) => `<rect x="${num(strip.x + index * cell)}" y="${strip.y}" width="${num(cell + (index < STEPS - 1 ? 1 : 0))}" height="${strip.h}" fill="${hex(colourOf(index + 1))}"/>`).join("");
+  const marks = calendar(start, days, sheet.dates).map((mark) => `<path d="M${num(strip.x + mark.at * strip.w)} ${strip.y + strip.h}v5" stroke="${look.muted}" stroke-width="1"/><text x="${num(strip.x + mark.at * strip.w)}" y="${strip.y + strip.h + 7 + sheet.mark}" text-anchor="${mark.at === 0 ? "start" : mark.at === 1 ? "end" : "middle"}">${mark.text}</text>`).join("");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(label)}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">` +
     `<title>${escapeXml(label)}</title><desc>${escapeXml(description)}</desc>${growth.style()}<defs><radialGradient id="g"><stop offset=".3" stop-color="${hex(look.glow)}" stop-opacity="${look.glowAlpha}"/><stop offset="1" stop-color="${hex(look.glow)}" stop-opacity="0"/></radialGradient>${defs.join("")}</defs>` +
@@ -261,6 +290,8 @@ function calendar(start: number, days: number, most: number): readonly { text: s
     if (at > 0.98) break;
     if (at > 0.02) marks.push({ at, text: monthly ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}` : String(date.getUTCFullYear()) });
   }
+  // Too short for a month to begin in it: the first and the last day.
+  if (marks.length === 0) return [{ at: 0, text: formatDate(storyDate(start)) }, { at: 1, text: formatDate(storyDate(start + days - 1)) }];
   const every = Math.max(1, Math.ceil(marks.length / most));
   return marks.filter((_, index) => index % every === 0);
 }

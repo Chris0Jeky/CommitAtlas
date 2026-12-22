@@ -4,7 +4,10 @@ import { StoryOpen } from "./story-open";
 import { StorySea } from "./story-sea";
 import { STORY_LINKS, StoryShelf } from "./story-shelf";
 import { STORY_HISTORY_COMMAND } from "@commit-atlas/core/story-history";
+import { placeStoryArchipelago } from "@commit-atlas/svg/story";
 import { PAGE_ROBOTS } from "@/lib/site";
+import { STORIES } from "@/lib/story/catalog";
+import { storySeaAlt } from "@/lib/story/pictures";
 import "./story.css";
 
 export const metadata: Metadata = {
@@ -15,6 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default function StoriesPage() {
+  const recordings = STORIES.map(({ recording }) => recording);
   return (
     <>
       <a className="skip-link" href="#stories">Skip to the stories</a>
@@ -24,7 +28,7 @@ export default function StoriesPage() {
           <h1>Every project <em>is an island.</em></h1>
           <p>The first commit is the summit. Each stretch of work adds a ring of land, and each silence leaves a cliff. Pick one and watch it rise.</p>
         </header>
-        <StorySea />
+        <StorySea alt={storySeaAlt(recordings)} spots={{ wide: placeStoryArchipelago(recordings), tall: placeStoryArchipelago(recordings, { layout: "tall" }) }} />
         <section className="shell" id="stories" aria-label="Stories"><StoryShelf /></section>
         <StoryOpen command={STORY_HISTORY_COMMAND} />
       </main>

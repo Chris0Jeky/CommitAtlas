@@ -131,7 +131,7 @@ export function StoryOpen({ command }: { command: string }) {
               <span>Open the <code>story.json</code> that CommitAtlas writes for this repository. Its entries join the moments, marked as written by the owner.</span>
             </p>
           )}
-          <StoryFleet recordings={fleet} onClear={() => setFleet([])} />
+          <StoryFleet recordings={fleet} most={MOST_ISLANDS} onClear={() => setFleet([])} />
           <StoryFilm key={`film-${opened.poster}`} recording={opened.recording} />
           {problem && <p className="shell story-problem" role="alert">{problem}</p>}
           <StoryReading recording={opened.recording} />

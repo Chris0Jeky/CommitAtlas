@@ -47,6 +47,12 @@ export function storyPictureAlt(recording: Pick<StoryRecording, "repo" | "span" 
   return `The story of ${recording.repo} as an island: ${storyLength(recording.span)} of history, ${storyCount(recording.commits)} commits.`;
 }
 
+/** What a sea shows, for a reader who cannot see it. */
+export function storySeaAlt(recordings: readonly Pick<StoryRecording, "repo" | "span" | "commits">[]): string {
+  return `${recordings.length} projects as islands in one sea, coloured by one calendar. ${recordings.map(({ repo, span, commits }) =>
+    `${repo}: ${span.from.slice(0, 4)} to ${span.to.slice(0, 4)}, ${storyCount(commits)} ${commits === 1 ? "commit" : "commits"}`).join(". ")}.`;
+}
+
 /** How the chart behaves in a README. Both end as the same picture. */
 export const STORY_README = {
   grow: { label: "Growing", dark: "chartGrow", light: "chartGrowLight" },
