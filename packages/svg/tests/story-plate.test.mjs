@@ -175,6 +175,12 @@ test("a growing plate is the still one with motion on top, and rests within 45 s
     assert.equal(outside, "", "nothing changes the picture for a reader who prefers no motion");
     for (const [, seconds, rounds] of css.matchAll(/animation:\w+ (\d+)s linear (\d+)/gu)) assert.ok(seconds * rounds <= 45);
     for (const node of grown.nodes) for (const name of (node.attrs.class ?? "").split(" ").filter((name) => name && name !== "l")) assert.ok(css.includes(`.${name}{animation:${name} `) && css.includes(`@keyframes ${name}{`), name);
+    if (layout === "wide") {
+      const hand = grown.nodes.find((node) => node.attrs.class === "h");
+      assert.equal(hand.attrs.opacity, "0", "the hand is gone at rest, so the picture is the still one");
+    }
+    const shore = /4%,64%\{opacity:0/u;
+    assert.ok(shore.test(css), "the shore appears no sooner than the hand reaches it");
     for (const [, from, to] of css.matchAll(/4%,([\d.]+)%\{opacity:0[^}]*\}([\d.]+)%/gu)) assert.ok(Number(from) >= 4 && Number(to) > Number(from) && Number(to) < 100, `${from} ${to}`);
     assert.ok(Buffer.byteLength(svg) <= 100 * KIB, `${Buffer.byteLength(svg)} bytes`);
   }

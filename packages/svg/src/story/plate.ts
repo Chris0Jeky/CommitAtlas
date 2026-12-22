@@ -41,20 +41,20 @@ class Growth {
   }
   /** Names and other marks that belong to the finished island. */
   last(markup: string): string { return this.on ? `<g class="n">${markup}</g>` : markup; }
-  /** The hand on the age strip, resting at its far end. */
+  /** The hand on the age strip. It is there only while the history passes, so the chart rests as the still one. */
   hand(x: number, y: number, width: number, colour: string): string {
-    return this.on ? `<path class="h" d="M${num(x + width)} ${num(y - 4)}v15" stroke="${colour}" stroke-width="2" stroke-linecap="round" style="--w:-${num(width)}px"/>` : "";
+    return this.on ? `<path class="h" d="M${num(x)} ${num(y - 4)}v15" stroke="${colour}" stroke-width="2" stroke-linecap="round" opacity="0" style="--w:${num(width)}px"/>` : "";
   }
   style(): string {
     if (!this.on) return "";
     const play = `${GROW_SECONDS}s linear ${GROW_ROUNDS}`;
-    const appear = (name: string, until: number) => `@keyframes ${name}{0%,1.5%{opacity:1}4%,${num(until - 2)}%{opacity:0;transform:var(--s,none)}${num(until)}%,to{opacity:1;transform:none}}`;
+    const appear = (name: string, from: number) => `@keyframes ${name}{0%,1.5%{opacity:1}4%,${num(from)}%{opacity:0;transform:var(--s,none)}${num(from + 2)}%,to{opacity:1;transform:none}}`;
     const keys = [...this.keys].sort((a, b) => a - b);
     return "<style>@media (prefers-reduced-motion:no-preference){" +
       `.l{--s:scale(.9);transform-origin:${this.origin}}` +
       keys.map((key) => `.t${key}{animation:t${key} ${play}}`).join("") + `.n{animation:n ${play}}.h{animation:h ${play}}}` +
-      keys.map((key) => appear(`t${key}`, key / 10)).join("") + appear("n", GROW_TO + 4) +
-      `@keyframes h{0%,1.5%{transform:none}4%,${GROW_FROM}%{transform:translateX(var(--w))}${GROW_TO}%,to{transform:none}}</style>`;
+      keys.map((key) => appear(`t${key}`, key / 10)).join("") + appear("n", GROW_TO + 2) +
+      `@keyframes h{0%,3%{opacity:0;transform:none}4%,${GROW_FROM}%{opacity:1;transform:none}${GROW_TO}%,${GROW_TO + 2}%{opacity:1;transform:translateX(var(--w))}${GROW_TO + 5}%,to{opacity:0;transform:translateX(var(--w))}}</style>`;
   }
 }
 

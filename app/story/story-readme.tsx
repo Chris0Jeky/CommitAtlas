@@ -2,15 +2,20 @@
 
 import { useState, type ReactNode } from "react";
 import type { StoryRecording } from "@commit-atlas/core/story";
-import { STORY_PICTURES, STORY_README, storyMarkdown, storyPictureAlt, storyPicturePath, type StoryReadme } from "@/lib/story/pictures";
+import { STORY_PICTURES, STORY_README, storyPictureAlt, storyPicturePath, type StoryReadme } from "@/lib/story/pictures";
 import { StoryCopy } from "./story-copy";
 
 /** The chart as it will look in a README, with its Markdown: one that grows from the first commit, or a still one. */
-export function StoryReadmeChart({ recording, children }: { recording: Pick<StoryRecording, "repo" | "span" | "commits">; children: ReactNode }) {
+export function StoryReadmeChart({ recording, markdowns, children }: {
+  recording: Pick<StoryRecording, "repo" | "span" | "commits">;
+  /** Written by the server, which alone knows the address this site is served from. */
+  markdowns: Readonly<Record<StoryReadme, string>>;
+  children: ReactNode;
+}) {
   const [readme, setReadme] = useState<StoryReadme>("grow");
   const { dark, light } = STORY_README[readme];
   const { width, height } = STORY_PICTURES[dark];
-  const markdown = storyMarkdown(recording, readme);
+  const markdown = markdowns[readme];
   return (
     <>
       <picture key={readme}>
