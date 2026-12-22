@@ -42,8 +42,8 @@ export function ConsoleHeader({
 }
 
 export const LANDING_LINKS = [
-  { href: "#capabilities", label: "Capabilities" },
   { href: "#cards", label: "Examples" },
+  { href: "/story", label: "Stories" },
   { href: "/gallery", label: "Gallery" },
   { href: "/studio", label: "Studio" },
   { href: SOURCE_REPOSITORY, label: "GitHub", external: true },
@@ -51,14 +51,15 @@ export const LANDING_LINKS = [
 
 export const STUDIO_LINKS = [
   { href: "/", label: "Overview" },
+  { href: "/story", label: "Stories" },
   { href: "/gallery", label: "Gallery" },
-  { href: "#configure", label: "Configure" },
   { href: "#preview", label: "Preview" },
   { href: SOURCE_REPOSITORY, label: "GitHub", external: true },
 ] as const;
 
 export const GALLERY_LINKS = [
   { href: "/", label: "Overview" },
+  { href: "/story", label: "Stories" },
   { href: "/studio", label: "Studio" },
   { href: SOURCE_REPOSITORY, label: "GitHub", external: true },
 ] as const;

@@ -5,6 +5,24 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Project stories — 2026-12-22
+
+`/story` and `/story/<owner>/<name>` play a repository's Git history as an island: summit = first commit,
+shore = last day recorded, contour = a step of time, direction = a place in the file tree, silence = a
+cliff. Five recordings of public repositories (git/git, d3/d3, excalidraw/excalidraw, antirez/kilo and this
+one, all as of 2026-12-22) are tracked in `lib/story/recordings/`, made from full clones by `commitatlas
+record`; the pages call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
+`declared`, and each one from Git opens its source.
+
+Still charts and pictures are static files in `public/islands/`, so the Worker renders none.
+`npm run story:charts` redraws the charts (`test:story` fails when a tracked chart is not what its
+recording draws); `scripts/story-pictures.mjs` retakes the pictures and needs a browser with WebGL.
+Without WebGL the page shows the chart in place of the scene. "Raise your own" reads one `git log` file in
+the browser and sends nothing; a `commitatlas-story` export can then add the owner's words. The recorder is
+in the source CLI only: no Action output and no npm release. Rules: `docs/STORY_RECORDING.md`.
+
+The Studio's first screen now shows a card beside its controls at once, on a phone too (#493).
+
 ## Repository story export — 2026-12-20
 
 The static generator's optional `story` config emits `story.json` (`commitatlas-story` v1) and a

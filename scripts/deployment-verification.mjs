@@ -116,7 +116,11 @@ async function scheduleRetry({ target, attempt, reason, sleep, report }) {
  * The pages `/sitemap.xml` must list: `INDEXABLE_PAGES` in lib/site.ts, which this plain .mjs cannot
  * import. tests/deployment-verification.test.mjs fails if the two lists drift apart.
  */
-export const SITEMAP_PATHS = Object.freeze(["/", "/studio", "/gallery"]);
+export const SITEMAP_PATHS = Object.freeze([
+  "/", "/studio", "/gallery",
+  "/story",
+  "/story/git/git", "/story/d3/d3", "/story/excalidraw/excalidraw", "/story/antirez/kilo", "/story/Chris0Jeky/CommitAtlas",
+]);
 
 /** Undo the five predefined XML entities app/sitemap.xml/route.ts escapes. */
 function decodeXmlText(value) {

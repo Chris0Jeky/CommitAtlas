@@ -283,19 +283,6 @@ button, input, select, textarea { font: inherit; }
   box-shadow: 0 0 14px currentColor;
 }
 
-/* Oversized outlined watermark numeral. Decorative; hidden from assistive tech. */
-.watermark {
-  position: absolute;
-  top: 30px;
-  right: 12px;
-  z-index: 0;
-  color: transparent;
-  font: 700 clamp(96px, 14vw, 210px)/1 var(--font-geist-sans), sans-serif;
-  letter-spacing: -0.06em;
-  pointer-events: none;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--chrome) 13%, transparent);
-}
-
 /* Corner-cut plate. 26px on chassis panels, 18px on tiles, 14px on chips. */
 .cut { clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%); }
 .cut-sm { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%); }
@@ -443,8 +430,8 @@ button, input, select, textarea { font: inherit; }
    ========================================================================== */
 
 .hero { position: relative; padding: 58px 0 36px; }
-/* The copy block is narrower than the shell, but the shell is what the watermark and the console
-   above it are measured against — so the block is constrained, not the section. */
+/* The copy block is narrower than the shell, but the shell is what the console
+   above it is measured against — so the block is constrained, not the section. */
 .hero-copy { max-width: 900px; }
 .hero h1 {
   position: relative;
@@ -459,6 +446,18 @@ button, input, select, textarea { font: inherit; }
 .lede { max-width: 620px; margin: 26px 0 0; color: var(--muted); font-size: 19px; line-height: 1.55; }
 .hero-disclosure { max-width: 650px; margin: 15px 0 0; padding-left: 13px; border-left: 2px solid var(--hinge-ink); color: var(--ink); font-size: 14px; line-height: 1.55; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 0; }
+.hero-story { display: block; min-width: 0; color: var(--ink); }
+.hero-story img { display: block; width: 100%; height: auto; background: #05070a; outline: 1px solid var(--line); outline-offset: -1px; transition: outline-color 200ms ease; }
+.hero-story:hover img, .hero-story:focus-visible img { outline-color: var(--chrome); }
+.hero-story span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 12px; }
+.hero-story strong { font: italic 400 22px/1.25 Georgia, "Times New Roman", serif; letter-spacing: -0.02em; }
+.hero-story small { color: var(--muted); font-size: 15px; }
+.hero-story i { color: var(--chrome); font-style: normal; }
+@media (min-width: 1080px) {
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: center; gap: 48px; }
+  .hero h1 { font-size: clamp(42px, 4.7vw, 70px); }
+}
+@media (max-width: 1079px) { .hero-story { max-width: 640px; margin-top: 40px; } }
 
 /* ============================================================================
    PRODUCT BOUNDARY — shipped surfaces before explanatory design work
@@ -1483,7 +1482,6 @@ button, input, select, textarea { font: inherit; }
   .research-bridge-status, .research-bridge-outcome a { width: 100%; }
   .research-bridge-metrics, .research-bridge-boundary { grid-template-columns: 1fr; }
   .research-bridge-metrics > div { padding: 16px; }
-  .watermark { display: none; }
   /* 4D: the fascia stacks — plotter full width, then one instrument per row. */
   .fascia-bays { grid-template-columns: 1fr; }
   .bay { border-right: 0; border-bottom: 1px solid var(--hairline); padding: 20px 18px; }

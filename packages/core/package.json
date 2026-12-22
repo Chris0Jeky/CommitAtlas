@@ -17,6 +17,31 @@
       "types": "./dist/lens-projection.d.ts",
       "import": "./dist/lens-projection.js",
       "default": "./dist/lens-projection.js"
+    },
+    "./story": {
+      "types": "./dist/story.d.ts",
+      "import": "./dist/story.js",
+      "default": "./dist/story.js"
+    },
+    "./story-build": {
+      "types": "./dist/story-build.d.ts",
+      "import": "./dist/story-build.js",
+      "default": "./dist/story-build.js"
+    },
+    "./story-declared": {
+      "types": "./dist/story-declared.d.ts",
+      "import": "./dist/story-declared.js",
+      "default": "./dist/story-declared.js"
+    },
+    "./story-history": {
+      "types": "./dist/story-history.d.ts",
+      "import": "./dist/story-history.js",
+      "default": "./dist/story-history.js"
+    },
+    "./story-recording": {
+      "types": "./dist/story-recording.d.ts",
+      "import": "./dist/story-recording.js",
+      "default": "./dist/story-recording.js"
     }
   },
   "scripts": {
