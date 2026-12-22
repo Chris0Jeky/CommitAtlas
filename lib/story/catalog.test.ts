@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { test } from "node:test";
+import { parseStoryRecording } from "@commit-atlas/core/story-recording";
+import { STORIES, findStory } from "./catalog";
+import { drawStoryChart } from "./charts";
+import { STORY_CHARTS, storyMarkdown, storyPicturePath } from "./pictures";
+
+const tracked = (path: string) => new URL(`../../public${path}`, import.meta.url);
+
+for (const { recording, about } of STORIES) {
+  test(`${recording.repo}: the recording is valid and holds no person`, () => {
+    assert.deepEqual(parseStoryRecording(structuredClone(recording)), recording);
+    assert.ok(about.length > 0);
+    assert.doesNotMatch(JSON.stringify(recording), /[\w.+-]+@[\w-]+\.[a-z]{2,}|"(?:author|committer|email)"/iu);
+  });
+  test(`${recording.repo}: the tracked charts are what the recording draws today`, () => {
+    for (const chart of STORY_CHARTS) {
+      const path = storyPicturePath(recording.repo, chart);
+      assert.equal(readFileSync(tracked(path), "utf8").replace(/\r\n/gu, "\n"), drawStoryChart(recording, chart), `${path} is stale: run npm run story:charts`);
+    }
+  });
+  test(`${recording.repo}: the photographs exist and stay small enough for a phone`, () => {
+    for (const picture of ["scene", "share"] as const) {
+      const file = tracked(storyPicturePath(recording.repo, picture));
+      assert.ok(existsSync(file), `${file.pathname} is missing: run scripts/story-pictures.mjs`);
+      assert.ok(statSync(file).size < 260_000, `${file.pathname} is too heavy`);
+    }
+  });
+}
+
+test("a story is found whatever the letter case, and an unknown one is not made up", () => {
+  assert.equal(findStory("GIT", "Git")?.recording.repo, "git/git");
+  assert.equal(findStory("octocat", "nothing"), null);
+});
+
+test("the README Markdown points at tracked files and at the playable story", () => {
+  const markdown = storyMarkdown(STORIES[0]!.recording, "https://example.test");
+  const urls = [...markdown.matchAll(/(?:href|src|srcset)="([^"]+)"/gu)].map((match) => new URL(match[1]!));
+  assert.deepEqual(urls.map((url) => url.origin), Array(3).fill("https://example.test"));
+  assert.equal(urls[0]!.pathname, "/story/git/git");
+  for (const url of urls.slice(1)) assert.ok(existsSync(tracked(url.pathname)), url.pathname);
+});

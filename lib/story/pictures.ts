@@ -1,0 +1,50 @@
+import type { StoryRecording } from "@commit-atlas/core/story";
+import { SITE_ORIGIN } from "@/lib/site";
+import { storyCount, storyLength } from "./words";
+
+/**
+ * The still pictures of each story. They are tracked files served as static assets, so an embed in
+ * a README costs this site no render and GitHub no request.
+ *
+ * `chart*` is drawn by `renderStoryPlate` (`npm run story:charts`, checked by `catalog.test.ts`).
+ * `scene` and `share` are photographs of the moving scene (`scripts/story-pictures.mjs`).
+ */
+export const STORY_PICTURES = {
+  chart: { suffix: ".svg", theme: "ember", layout: "wide", width: 1200, height: 630 },
+  chartLight: { suffix: "-light.svg", theme: "paper", layout: "wide", width: 1200, height: 630 },
+  chartTall: { suffix: "-tall.svg", theme: "ember", layout: "tall", width: 900, height: 1200 },
+  scene: { suffix: ".jpg", width: 1200, height: 750 },
+  share: { suffix: "-share.jpg", width: 1200, height: 630 },
+} as const;
+export type StoryPicture = keyof typeof STORY_PICTURES;
+export const STORY_CHARTS = ["chart", "chartLight", "chartTall"] as const satisfies readonly StoryPicture[];
+
+export function storySlug(repo: string): string {
+  return repo.replace("/", "--");
+}
+
+export function storyPath(repo: string): string {
+  return `/story/${repo}`;
+}
+
+export function storyPicturePath(repo: string, picture: StoryPicture): string {
+  return `/islands/${storySlug(repo)}${STORY_PICTURES[picture].suffix}`;
+}
+
+/** What the picture shows, for a reader who cannot see it. */
+export function storyPictureAlt(recording: Pick<StoryRecording, "repo" | "span" | "commits">): string {
+  return `The story of ${recording.repo} as an island: ${storyLength(recording.span)} of history, ${storyCount(recording.commits)} commits.`;
+}
+
+/** README Markdown: the chart in the reader's own colour scheme, linked to the scene it is a still of. */
+export function storyMarkdown(recording: Pick<StoryRecording, "repo" | "span" | "commits">, origin: string = SITE_ORIGIN): string {
+  const at = (path: string) => new URL(path, origin).href;
+  return [
+    `<a href="${at(storyPath(recording.repo))}">`,
+    "  <picture>",
+    `    <source media="(prefers-color-scheme: light)" srcset="${at(storyPicturePath(recording.repo, "chartLight"))}">`,
+    `    <img src="${at(storyPicturePath(recording.repo, "chart"))}" alt="${storyPictureAlt(recording)}" width="100%">`,
+    "  </picture>",
+    "</a>",
+  ].join("\n");
+}

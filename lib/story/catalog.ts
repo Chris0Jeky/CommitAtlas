@@ -23,14 +23,6 @@ export const STORIES: readonly StoryEntry[] = [
   { recording: commitAtlas as unknown as StoryRecording, about: "This project, telling its own story." },
 ];
 
-export function storyPath(repo: string): string {
-  return `/story/${repo}`;
-}
-
-export function storySlug(repo: string): string {
-  return repo.replace("/", "--");
-}
-
 /** Case-insensitive, like GitHub. */
 export function findStory(owner: string, name: string): StoryEntry | null {
   const wanted = `${owner}/${name}`.toLowerCase();

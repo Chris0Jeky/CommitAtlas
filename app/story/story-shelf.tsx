@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { STORIES, storyPath, storySlug } from "@/lib/story/catalog";
+import { STORIES } from "@/lib/story/catalog";
+import { STORY_PICTURES, storyPath, storyPicturePath } from "@/lib/story/pictures";
 import { SOURCE_REPOSITORY } from "@/lib/site";
 import { storyCount, storyLength } from "@/lib/story/words";
 
@@ -20,7 +21,7 @@ export function StoryShelf({ except }: { except?: string }) {
           <li key={recording.repo}>
             <Link href={storyPath(recording.repo)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/story/${storySlug(recording.repo)}.jpg`} alt="" width={1200} height={630} loading="lazy" />
+              <img src={storyPicturePath(recording.repo, "scene")} alt="" width={STORY_PICTURES.scene.width} height={STORY_PICTURES.scene.height} loading="lazy" />
               <span className="shelf-name"><small>{owner}</small> <strong>{name}</strong></span>
               <span className="shelf-about">{about}</span>
               <span className="shelf-sum">{storyLength(recording.span)} · {storyCount(recording.commits)} commits</span>
