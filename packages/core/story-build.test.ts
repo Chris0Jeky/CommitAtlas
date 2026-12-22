@@ -1,0 +1,158 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { MAX_STORY_RECORDING_BYTES, STORY_BINS, storyDate, storyDay } from "./src/story.js";
+import { buildStoryRecording, quoteSubject, stringifyStoryRecording, versionWeight, type RecordedCommit } from "./src/story-build.js";
+import { parseStoryRecording } from "./src/story-recording.js";
+
+const HEAD = "a".repeat(40);
+const sha = (n: number) => n.toString(16).padStart(40, "0");
+const plus = (date: string, days: number) => storyDate(storyDay(date) + days);
+function commit(n: number, date: string, subject = `change ${n}`, files: string[] = [`src/file${n % 7}.ts`]): RecordedCommit {
+  return { sha: sha(n + 1), date, subject, files };
+}
+function history(count = 200): RecordedCommit[] {
+  return Array.from({ length: count }, (_, n) => commit(n, plus("2020-01-01", n * 3), `change ${n}`,
+    [`${["src", "docs", "tests"][n % 3]}/file${n % 11}.ts`, ...(n % 5 === 0 ? ["README.md"] : [])]));
+}
+const build = (commits: RecordedCommit[], more: { merges?: string[]; asOf?: string; tags?: { name: string; sha: string; date: string }[] } = {}) =>
+  buildStoryRecording({ repo: "owner/name", head: HEAD, commits, merges: more.merges ?? [], tags: more.tags ?? [], asOf: more.asOf ?? "2021-12-31" });
+
+describe("buildStoryRecording", () => {
+  it("adds the rings up to the commits and covers every direction with areas", () => {
+    const recording = build(history());
+    expect(parseStoryRecording(recording)).toEqual(recording);
+    expect(recording.rings.reduce((sum, ring) => sum + ring.commits, 0)).toBe(200);
+    expect(recording.areas[0]!.from).toBe(0);
+    expect(recording.areas.at(-1)!.to).toBe(STORY_BINS);
+    for (const area of recording.areas) expect(area.to - area.from).toBeGreaterThanOrEqual(3);
+    const touched = recording.rings.reduce((sum, ring) => sum + ring.touches.reduce((a, b) => a + b, 0), 0);
+    expect(touched).toBe(recording.areas.reduce((sum, area) => sum + area.touches, 0));
+  });
+
+  it("records silence after the last commit as empty rings up to the as-of day", () => {
+    const recording = build(history(20), { asOf: "2022-06-30" });
+    expect(recording.span.to).toBe("2022-06-30");
+    expect(recording.rings.at(-1)).toEqual({ commits: 0, touches: [] });
+    expect(recording.chapters.at(-1)!.to).toBe("2022-06-30");
+    expect(recording.moments.some((moment) => moment.mark === "quiet" && moment.title.startsWith("No commits since"))).toBe(true);
+  });
+
+  it("is deterministic and independent of the input order of equal days", () => {
+    expect(stringifyStoryRecording(build(history()))).toBe(stringifyStoryRecording(build(history())));
+    expect(build([...history()].reverse())).toEqual(build(history()));
+  });
+
+  it("builds a one-commit repository and a history that is all on one day", () => {
+    const one = build([commit(1, "2021-03-04")], { asOf: "2021-03-04" });
+    expect(one.rings).toHaveLength(1);
+    expect(one.moments.map((moment) => moment.mark)).toEqual(["first"]);
+    expect(one.chapters).toHaveLength(1);
+    const sameDay = build(Array.from({ length: 30 }, (_, n) => commit(n, "2021-03-04")), { asOf: "2021-03-04" });
+    expect(sameDay.rings).toEqual([{ commits: 30, touches: sameDay.rings[0]!.touches }]);
+    expect(sameDay.chapters).toHaveLength(1);
+  });
+
+  it("handles commits that change no file", () => {
+    const recording = build([commit(1, "2021-03-04", "empty", []), commit(2, "2021-03-05", "empty", [])], { asOf: "2021-03-05" });
+    expect(recording.areas).toHaveLength(1);
+    expect(recording.rings.every((ring) => ring.touches.length === 0)).toBe(true);
+  });
+
+  it("refuses a commit dated after the as-of day and an empty history", () => {
+    expect(() => build([commit(1, "2022-01-01")], { asOf: "2021-12-31" })).toThrow(/after 2021-12-31/u);
+    expect(() => build([])).toThrow(/at least one commit/u);
+  });
+
+  it("quotes a subject only when it is safe to show", () => {
+    expect(quoteSubject("Fix the thing")).toBe("Fix the thing");
+    expect(quoteSubject("Thanks to someone@example.com")).toBeUndefined();
+    expect(quoteSubject("cc @someone")).toBeUndefined();
+    expect(quoteSubject("bell\u0007")).toBeUndefined();
+    expect(quoteSubject("flip \u202Ethis")).toBeUndefined();
+    expect(quoteSubject("lone \uD800 surrogate")).toBeUndefined();
+    expect(quoteSubject('say "hi", <b>&amp; \u00e9\u{1F600}')).toBe('say "hi", <b>&amp; \u00e9\u{1F600}');
+    const long = quoteSubject(`${"word ".repeat(80)}end`)!;
+    expect(long.length).toBeLessThanOrEqual(200);
+    expect(long.endsWith("\u2026")).toBe(true);
+    expect(long).not.toMatch(/ \u2026$/u);
+  });
+
+  it("keeps the moment but drops the quote for a subject with an at sign, and survives hostile text", () => {
+    const hostile = ["a@b.c", '"quoted" \\ back', "line\u2028break", "\u{1F600}".repeat(150), "<script>alert(1)</script>", "</moment>|\u0001\u0002"];
+    const commits = history(20).map((entry, index) => ({ ...entry, subject: hostile[index % hostile.length]! }));
+    const recording = build(commits, { asOf: "2020-03-01" });
+    const text = JSON.stringify(recording);
+    expect(recording.moments.find((moment) => moment.mark === "first")!.quote).toBeUndefined();
+    expect(text).not.toContain("a@b.c");
+    expect(text).not.toContain("\u2028");
+    expect(parseStoryRecording(JSON.parse(stringifyStoryRecording(recording)))).toEqual(recording);
+  });
+
+  it("keeps paths with an at sign or control characters out of the area labels", () => {
+    const commits = history(40).map((entry, index) => ({ ...entry, files: index % 2 ? ["@scope/pkg/index.ts"] : ["bad\u0001dir/file.ts", "src/a.ts"] }));
+    const recording = build(commits);
+    expect(recording.areas.map((area) => area.label).join("|")).not.toMatch(/@|\p{Cc}/u);
+  });
+
+  it("chooses releases by weight, spread in time, at most eight, with the tag url encoded", () => {
+    const commits = history(300);
+    const tags = commits.filter((_, n) => n % 10 === 0).map((entry, n) => ({ name: n % 5 === 0 ? `v${n / 5}.0.0` : `v1.${n}.0`, sha: entry.sha, date: entry.date }));
+    tags.push({ name: "v2.0.0-rc1", sha: commits[1]!.sha, date: commits[1]!.date }, { name: "not-a-version", sha: commits[2]!.sha, date: commits[2]!.date });
+    const recording = build(commits, { tags, asOf: "2022-12-31" });
+    const releases = recording.moments.filter((moment) => moment.mark === "release");
+    expect(releases.length).toBeLessThanOrEqual(8);
+    expect(releases.length).toBeGreaterThan(2);
+    expect(releases.some((moment) => /rc|not-a/u.test(moment.url))).toBe(false);
+    for (const moment of releases) expect(moment.title).toMatch(/^Version \d/u);
+    const days = releases.map((moment) => storyDay(moment.date)).sort((a, b) => a - b);
+    for (let index = 1; index < days.length; index += 1) expect(days[index]! - days[index - 1]!).toBeGreaterThanOrEqual(0.02 * 1095);
+    expect(versionWeight("v4.0.0")).toEqual({ version: "4.0.0", tier: 0 });
+    expect(versionWeight("v0.1")?.tier).toBe(0);
+    expect(versionWeight("2.3.0")?.tier).toBe(1);
+    expect(versionWeight("v2.3.4")?.tier).toBe(2);
+    expect(versionWeight("v2.0.0-rc1")).toBeUndefined();
+  });
+
+  it("finds quiet stretches, counting merges as commits, and the return after one", () => {
+    const early = Array.from({ length: 30 }, (_, n) => commit(n, plus("2020-01-01", n)));
+    const late = Array.from({ length: 30 }, (_, n) => commit(100 + n, plus("2021-01-01", n)));
+    const recording = build([...early, ...late], { merges: ["2020-06-01"], asOf: "2021-01-30" });
+    const quiet = recording.moments.filter((moment) => moment.mark === "quiet");
+    expect(quiet.map((moment) => moment.title)).toEqual(["No commits for 122 days", "No commits for 213 days"]);
+    expect(quiet).toHaveLength(2);
+    expect(recording.moments.some((moment) => moment.title === "Work resumes")).toBe(true);
+    expect(recording.chapters.map((chapter) => chapter.title)).toContain("The long quiet");
+  });
+
+  it("gives every chapter in a recording a different title and covers the span without gaps", () => {
+    const burst = (start: string, count: number, base: number) => Array.from({ length: count }, (_, n) => commit(base + n, plus(start, Math.floor(n / 4))));
+    const recording = build([...burst("2018-01-01", 400, 0), ...burst("2019-03-01", 40, 1000), ...burst("2020-06-01", 400, 2000), ...burst("2021-09-01", 30, 3000)], { asOf: "2022-03-01" });
+    const titles = recording.chapters.map((chapter) => chapter.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(titles[0]).toBe("Landfall");
+    expect(recording.chapters.length).toBeGreaterThan(1);
+    for (const chapter of recording.chapters) expect(chapter.line).not.toMatch(/[\u2013\u2014]/u);
+  });
+
+  it("carries no at sign anywhere in a recording", () => {
+    expect(JSON.stringify(build(history()))).not.toContain("@");
+  });
+});
+
+describe("tracked recordings", () => {
+  const dir = new URL("../../lib/story/recordings/", import.meta.url);
+  const files = readdirSync(dir).filter((name) => name.endsWith(".json"));
+  it("includes the five published repositories", () => {
+    expect(files).toEqual(expect.arrayContaining(["git--git.json", "d3--d3.json", "excalidraw--excalidraw.json", "antirez--kilo.json", "Chris0Jeky--CommitAtlas.json"]));
+  });
+  for (const name of files) {
+    it(`${name} parses, fits the size budget and re-serialises identically`, () => {
+      const bytes = readFileSync(new URL(name, dir), "utf8");
+      expect(Buffer.byteLength(bytes)).toBeLessThanOrEqual(MAX_STORY_RECORDING_BYTES);
+      const recording = parseStoryRecording(JSON.parse(bytes));
+      expect(stringifyStoryRecording(recording)).toBe(bytes.replaceAll("\r\n", "\n"));
+      expect(bytes).not.toMatch(/@/u);
+      expect(recording.span.to).toBe("2026-12-22");
+    });
+  }
+});

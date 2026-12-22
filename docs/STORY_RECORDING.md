@@ -1,0 +1,76 @@
+# Story recording
+
+A story recording (`commitatlas-story-recording` v1) is what one public repository's Git history says
+about how the project grew, kept as a small JSON file. A player draws it as an island: the summit is the
+first commit, each ring is one step of time, a direction is a place in the file tree, and a silence is
+a cliff. The contract is `packages/core/src/story.ts`; the validator is `parseStoryRecording`.
+
+It is read from a full clone, never from the GitHub API, so it costs no rate limit, and the page that
+plays it makes no request. It holds dates, paths, commit subjects and counts. It never holds an author,
+committer, email, co-author or `@` mention.
+
+## Make one from your own clone
+
+```text
+git clone https://github.com/owner/name.git      # a full clone; a shallow one is refused
+npm run build --workspace packages/static
+commitatlas record --repo owner/name --git-dir ./name --out name.json [--as-of YYYY-MM-DD]
+```
+
+`--as-of` is the last day recorded and defaults to the day of `HEAD`'s commit. Silence after the last
+commit is recorded as empty rings. A commit dated after the as-of day is an error, not a guess. The
+same clone and options give the same bytes. Git is run with argument arrays (no shell) and read as a
+stream, so an 83,000-commit history needs no large buffer. Tracked recordings live in
+`lib/story/recordings/`, made with `--as-of 2026-12-22`.
+
+## Rules
+
+The step is the smallest of 1, 2, 3, 7, 14, 28, 56, 91, 182 or 365 days that gives at most 92 steps.
+Dates are UTC days of the committer date. Merge commits are not counted, but they end a silence.
+Renames are read as a delete and an add, so a rename counts in both places.
+
+Areas are top-level folders. A folder holding more than 40% of all changes is split by its second level.
+At most 8 are named (each over 0.8% of changes); the rest is `everything else`. Names with an `@`,
+a control character or more than 80 characters are never shown, so they fall into `everything else`.
+Areas run clockwise in order of first appearance, each at least 3 of the 120 directions wide, together
+exactly 0 to 120, with width growing with the square root of its changes. Files sit in their area in
+path order.
+
+Moments (at most 24, in date order; each opens its source on github.com; `observed` is read from Git,
+`derived` follows from a rule stated in its detail):
+
+| Mark | Rule |
+| --- | --- |
+| first | the first commit |
+| release | tags that look like versions (no pre-release suffix); x.0.0 and 0.1 before x.y.0; at most 8, never two within 2% of the span, spread in time |
+| area | the first commit in a named area that did not exist in the first step; the 4 largest |
+| sweep | the commit that changed the most paths after the first 2% of the span, if at least 30 and 10 times the average |
+| busiest | the step with the most commits, if at least 3 and 1.5 times the average |
+| quiet | up to 2 longest stretches with no commit, merges included, of at least 21 days and 3% of the span |
+| return | the first commit after such a stretch |
+| count | the 100th, 1,000th, 10,000th or 50,000th commit; the 2 largest |
+| latest | the last commit |
+
+A subject with an `@`, a control or format character, or a lone surrogate is not quoted (the moment stays).
+A subject over 200 characters is cut at a word and ends in an ellipsis. Moments on one commit merge into
+the most telling: first, release, sweep, return, area, count, latest.
+
+Chapters (1 to 7, no gaps) cut `log(1 + commits per step)` into runs of similar pace by dynamic
+programming (each run at least 6% of the steps, a penalty per extra run so flat histories stay whole).
+A silence longer than 12% of the span is its own chapter. Titles come from a fixed vocabulary, never
+repeated in one recording: Landfall (first), The long quiet (almost no commits), The return (after
+it), The present shore (last), The surge (at least 1.8 times the project's mean pace), Slack water
+(at most 0.35 times), else Steady ground. A repeat takes an honest qualifier, such as "A second surge".
+The line states only facts: dates, commit count and the area with the largest share of change.
+
+## Limitations
+
+Each recording says them: read from Git up to the head on the as-of day; merge commits are not counted;
+committer dates mean rebased or imported history can sit later than it was written; file changes measure
+where work happened, not quality, effort or impact; a rename counts in both places.
+
+## Proof
+
+`packages/core/story-build.test.ts` covers the builder and checks every tracked recording against the
+schema and size budget. `packages/static/tests/story-record.test.mjs` builds temporary Git repositories
+with fixed dates.
