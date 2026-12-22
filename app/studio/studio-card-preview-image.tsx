@@ -24,7 +24,7 @@ export function StudioCardPreview(props: Props) {
     <CardImage {...props} view={view} key={JSON.stringify([props.token, view, attempt])} />
     <footer><span>{card.dimensions}{retained ? " · retained preview" : ""}</span>
       <a href={url} target="_blank" rel="noreferrer" aria-label={retained
-        ? `Open the previous ${card.title} card for @${login}, not your current draft, in a new tab`
+        ? `Open previous card: ${card.title} for @${login}, not your current draft, in a new tab`
         : `Open card for ${card.title} in a new tab`}>{retained ? "Open previous card" : "Open card"} <span aria-hidden="true">↗</span></a>
     </footer>
   </article>;

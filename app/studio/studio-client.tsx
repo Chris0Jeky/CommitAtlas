@@ -55,6 +55,7 @@ import { StudioBenchStage, StudioThemeSwatches } from "./studio-bench";
 import {
   resolveStudioStage,
   studioDraftFromPreview,
+  hasDuplicateStudioRepository,
   studioFieldIssues,
   studioFieldMessageId,
   studioProjectFieldId,
@@ -182,7 +183,7 @@ const starterContributions: ContributionSnapshot = {
 let nextProjectId = 3;
 const PLACEHOLDER_BASE_URL = "https://your-commitatlas-host.example";
 // Client-side mirror of the shared REPOSITORY rule in packages/github/src/validation.ts.
-const REPOSITORY = /^(?!\.\.?$)[a-z\d._-]{1,100}$/i;
+const REPOSITORY = /^(?!\.{1,2}$)(?!.*\.\.)[a-z\d._-]{1,100}$/i;
 
 /** Moves focus to a refused field once the render that opens its group has committed. */
 function focusStudioField(fieldId: string | undefined) {
@@ -441,6 +442,13 @@ export default function StudioClient() {
       return;
     }
 
+    if (hasDuplicateStudioRepository(activeProjects)) {
+      setPhase("error");
+      setNotice(retainedPreviewNotice("List each repository once before previewing.", profile.login));
+      focusStudioField(fieldIssues[0]?.fieldId);
+      return;
+    }
+
     if (activeProjects.some((project) => !isValidStudioWorkflowInput(project.workflow))) {
       setPhase("error");
       setNotice(retainedPreviewNotice("Enter a valid workflow before previewing: a file name or path such as ci.yml without . or .. segments or control characters, or leave it blank", profile.login));
@@ -499,7 +507,7 @@ export default function StudioClient() {
         scenes: [...selectedScenes].sort(),
         hasContributions: contributionResult.value !== null,
         hasLanguages: !nextProfile.repositoriesTruncated,
-        draftProjects: activeProjects,
+        draftProjects: projects,
       });
       setValidatedPreview({ key: requestedConfigurationKey, origin: window.location.origin });
       // Resolve only this run's key; any other configuration left unconfirmed stays so.
@@ -623,7 +631,7 @@ export default function StudioClient() {
 
           <StudioThemeSwatches value={theme} onChange={setTheme} />
 
-          <StudioBenchStage target={{ url: stageUrl, login: stage.config.owner, demo: stage.config.demo, layout: stage.config.layout }} run={validatedPreview} waiting={!demo && stage.basis === "live-waiting"} note={studioStageNote(stage.basis, configurationIsValidated)}>
+          <StudioBenchStage target={{ url: stageUrl, login: stage.config.owner, demo: stage.config.demo, layout: stage.config.layout }} run={validatedPreview} retention={phase === "loading" && retention === "unconfirmed" ? "refreshing" : retention} waiting={!demo && stage.basis === "live-waiting"} note={studioStageNote(stage.basis, configurationIsValidated && !refreshUnresolved)}>
             <div className="bench-options">
               <fieldset>
                 <legend>Layout</legend>
@@ -659,7 +667,8 @@ export default function StudioClient() {
         <section className="studio-more" aria-labelledby="more-title">
           <div className="panel-heading"><span>01</span><div><p>Optional</p><h2 id="more-title">More settings</h2></div></div>
 
-          <details className="studio-group">
+          {/* Arriving from the Gallery with a card or scene chosen: show the group that holds the choice. */}
+          <details className="studio-group" open={gallerySelection.scene ? true : undefined}>
             <summary><strong>Scene pack and scenes</strong><small>{selectedScenes.size} scene{selectedScenes.size === 1 ? "" : "s"} · {pack}</small></summary>
             <div className="studio-group-body">
               <p className="group-help">Scenes are extra plates drawn from the same data. Pick a pack for their geometry.</p>
@@ -690,7 +699,7 @@ export default function StudioClient() {
             </div>
           </details>
 
-          <details className="studio-group">
+          <details className="studio-group" open={gallerySelection.card ? true : undefined}>
             <summary><strong>Cards and preview views</strong><small>{selectedCards.size} card{selectedCards.size === 1 ? "" : "s"}</small></summary>
             <div className="studio-group-body">
               <p className="group-help">Choose which cards appear below and go into the README Markdown.</p>
@@ -718,7 +727,7 @@ export default function StudioClient() {
 
               <fieldset className="preview-tools">
                 <legend>Preview tools</legend>
-                <p>Apply to all card and scene previews. Each image also has its own controls.</p>
+                <p>Apply to the card and scene previews below. Each image also has its own controls.</p>
                 <StudioPreviewButtons view={sceneView} choose={changeSceneView} disabled={selectedScenes.size === 0 && selectedCards.size === 0} />
               </fieldset>
             </div>

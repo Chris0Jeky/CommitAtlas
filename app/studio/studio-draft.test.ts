@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  hasDuplicateStudioRepository,
+  pickStudioStagePicture,
+  studioStageRetention,
+  studioStageState,
   resolveStudioStage,
   studioDraftMatchesPreview,
   studioMotionHint,
@@ -14,7 +18,7 @@ import {
   STUDIO_HANDLE_FIELD_ID,
 } from "./studio-draft";
 
-const REPOSITORY = /^(?!\.\.?$)[a-z\d._-]{1,100}$/i;
+const REPOSITORY = /^(?!\.{1,2}$)(?!.*\.\.)[a-z\d._-]{1,100}$/i;
 const isRepository = (name: string) => REPOSITORY.test(name);
 const project = (id: number, repo: string, workflow = "") => ({ id, repo, workflow });
 
@@ -124,4 +128,36 @@ test("each motion choice has its own plain line", () => {
   const lines = ["subtle", "ambient", "none"].map(studioMotionHint);
   assert.equal(new Set(lines).size, 3);
   for (const line of lines) assert.doesNotMatch(line, /[\u2013\u2014]/);
+});
+
+test("everything the API refuses gets a message on its own field", () => {
+  const at = (handle: string, repos: string[]) => studioFieldIssues(
+    { handle, projects: repos.map((repo, id) => ({ id, repo, workflow: "" })) }, isRepository).map((issue) => issue.fieldId);
+  assert.deepEqual(at("octo--cat", []), ["studio-handle"]);
+  assert.deepEqual(at("octocat", ["foo..bar"]), [studioProjectFieldId(0, "repo")]);
+  assert.deepEqual(at("octocat", ["Hello-World", "", "hello-world"]), [studioProjectFieldId(2, "repo")]);
+  assert.deepEqual(at("octocat", ["Hello-World", "Spoon-Knife"]), []);
+  assert.equal(hasDuplicateStudioRepository([{ repo: "a" }, { repo: " A " }]), true);
+  assert.equal(hasDuplicateStudioRepository([{ repo: "" }, { repo: " " }]), false);
+});
+
+test("a live card that nothing newer confirms is called previous", () => {
+  const newest = { newest: true, failed: false };
+  assert.equal(studioStageState(false, studioStageRetention("current", newest)).chip, "Live public");
+  for (const retention of ["unconfirmed", "moved-on", "refreshing"] as const) {
+    const state = studioStageState(false, studioStageRetention(retention, newest));
+    assert.equal(state.chip, "Previous live", retention);
+    assert.ok(state.line, retention);
+  }
+  assert.equal(studioStageState(false, studioStageRetention("current", { newest: true, failed: true })).chip, "Previous live");
+  assert.equal(studioStageState(false, studioStageRetention("current", { newest: false, failed: false })).chip, "Previous live");
+  assert.equal(studioStageState(true, "unconfirmed").chip, "Synthetic");
+});
+
+test("returning to the live preview shows its own card, not the newest synthetic one", () => {
+  const live = { url: "/live" }; const demo = { url: "/other" };
+  assert.equal(pickStudioStagePicture({ url: "/live", demo: false }, { demo, live }, demo), live);
+  assert.equal(pickStudioStagePicture({ url: "/new-live", demo: false }, { demo, live }, demo), demo);
+  assert.equal(pickStudioStagePicture({ url: "/other", demo: true }, { demo, live }, live), demo);
+  assert.equal(pickStudioStagePicture({ url: "/other", demo: true }, { demo: null, live }, live), live);
 });

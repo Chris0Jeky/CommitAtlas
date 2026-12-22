@@ -125,7 +125,11 @@ try {
   const copyDisabled = await page.getByRole("button", { name: "Copy Markdown" }).isDisabled();
   const footer = await page.locator(".card-atlas footer").innerText();
   const evidenceMessage = await page.getByRole("textbox", { name: "Generated README Markdown" }).inputValue();
+  const stageChip = await page.locator(".bench-stage .mode-chip").innerText();
+  const stageHeld = await page.locator(".bench-stage .stage-held").innerText();
   check("failed same-key live refresh retains the preview and withholds current evidence", () => {
+    assert.match(stageChip, /previous live/i, "the large card must not stay labelled as current");
+    assert.match(stageHeld, /did not finish/);
     assert.equal(retainedImage, liveImage);
     assert.equal(copyDisabled, true);
     assert.match(footer, /retained preview/);

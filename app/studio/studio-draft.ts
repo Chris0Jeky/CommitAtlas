@@ -36,11 +36,17 @@ export function studioFieldIssues(
     });
   }
   const active = draft.projects.filter((project) => project.repo.trim());
+  const listed = new Set<string>();
   for (const project of active) {
+    const name = project.repo.trim().toLowerCase();
+    if (isRepository(project.repo.trim()) && listed.has(name)) {
+      issues.push({ fieldId: studioProjectFieldId(project.id, "repo"), message: "This repository is already in the list. Use each one once." });
+    }
+    listed.add(name);
     if (!isRepository(project.repo.trim())) {
       issues.push({
         fieldId: studioProjectFieldId(project.id, "repo"),
-        message: "Use a repository name: letters, numbers, dots, hyphens and underscores, up to 100 characters.",
+        message: "Use a repository name: letters, numbers, dots, hyphens and underscores, up to 100 characters, without two dots in a row.",
       });
     }
   }
@@ -53,6 +59,12 @@ export function studioFieldIssues(
     }
   }
   return issues;
+}
+
+/** GitHub ignores letter case in repository names, and the projects API refuses the same one twice. */
+export function hasDuplicateStudioRepository(projects: readonly { repo: string }[]): boolean {
+  const names = projects.map((project) => project.repo.trim().toLowerCase()).filter(Boolean);
+  return new Set(names).size !== names.length;
 }
 
 /** Every setting the draft can restore. Mirrors the validated preview, nothing else. */
@@ -180,6 +192,36 @@ export function studioDraftMatchesPreview(draft: StudioComparableDraft, preview:
  */
 export function studioStageMayRequest(demo: boolean, run: unknown, adoptedRun: unknown): boolean {
   return demo || run !== adoptedRun;
+}
+
+export type StudioStageRetention = StudioRetention | "refreshing";
+
+/** A preview can be confirmed while its picture is not: until the newest card has arrived, the one on screen is older. */
+export function studioStageRetention(retention: StudioStageRetention, picture: { newest: boolean; failed: boolean }): StudioStageRetention {
+  if (retention !== "current") return retention;
+  if (picture.failed) return "unconfirmed";
+  return picture.newest ? "current" : "refreshing";
+}
+
+/** The chip and the extra line over the large card. A live card that nothing newer confirms never says "Live public" alone. */
+export function studioStageState(shownDemo: boolean, retention: StudioStageRetention): { chip: string; tone: "demo" | "live" | "stale"; line: string | null } {
+  if (shownDemo) return { chip: "Synthetic", tone: "demo", line: null };
+  if (retention === "current") return { chip: "Live public", tone: "live", line: null };
+  return {
+    chip: "Previous live", tone: "stale",
+    line: retention === "refreshing" ? "Refreshing. This is the last confirmed card."
+      : retention === "unconfirmed" ? "The latest refresh did not finish. This is the last confirmed card, so its readings may be old."
+        : "This is the previous live preview, not your current draft.",
+  };
+}
+
+/**
+ * Which held picture the large card shows. The newest synthetic picture must not stand in for a live
+ * one the page still holds, so each kind is kept and the live one is matched by its exact address.
+ */
+export function pickStudioStagePicture<Picture extends { url: string }>(target: { url: string; demo: boolean }, held: { demo: Picture | null; live: Picture | null }, last: Picture | null): Picture | null {
+  if (target.demo) return held.demo ?? last;
+  return held.live?.url === target.url ? held.live : last;
 }
 
 export function studioMotionHint(motion: string): string {
