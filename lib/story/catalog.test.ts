@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { parseStoryRecording } from "@commit-atlas/core/story-recording";
 import { STORIES, findStory } from "./catalog";
 import { drawStoryChart, drawStorySea } from "./charts";
 import { INDEXABLE_PAGES } from "../site";
-import { STORY_CHARTS, STORY_SEAS, type StorySea, storyMarkdown, storyPath, storyPicturePath } from "./pictures";
+import { STORY_CHARTS, STORY_SEAS, type StorySea, storyMarkdown, storyMomentPicturePath, storyPath, storyPicturePath } from "./pictures";
 
 const tracked = (path: string) => new URL(`../../public${path}`, import.meta.url);
 
@@ -27,6 +27,12 @@ for (const { recording, about } of STORIES) {
       assert.ok(existsSync(file), `${file.pathname} is missing: run scripts/story-pictures.mjs`);
       assert.ok(statSync(file).size < 260_000, `${file.pathname} is too heavy`);
     }
+  });
+  test(`${recording.repo}: every moment has its photograph, and no photograph is left of a moment that is gone`, () => {
+    const names = recording.moments.map((moment) => storyMomentPicturePath(recording.repo, moment).split("/").at(-1)!);
+    const folder = tracked(storyMomentPicturePath(recording.repo, recording.moments[0]!).replace(/[^/]+$/u, ""));
+    assert.deepEqual(readdirSync(folder).toSorted(), names.toSorted(), "run scripts/story-pictures.mjs --only moments");
+    for (const name of names) assert.ok(statSync(new URL(name, folder)).size < 120_000, `${name} is too heavy`);
   });
 }
 

@@ -54,6 +54,8 @@
 
 .isle-caption { position: absolute; left: max(var(--gutter), calc((100% - var(--shell)) / 2)); bottom: clamp(14px, 3.4vh, 34px); width: min(430px, calc(100% - 2 * var(--gutter))); user-select: text; cursor: auto; }
 .isle-caption article { padding: 16px 18px 14px; background: linear-gradient(90deg, rgba(5, 7, 10, 0.86), rgba(5, 7, 10, 0.62)); border-left: 2px solid var(--lamp); animation: isle-in 380ms ease both; }
+/* Without the scene the caption lies on the finished chart, which has words of its own. */
+.isle[data-drawn="flat"] .isle-caption article { background: #05070a; }
 .isle-caption .isle-between { padding-block: 10px; border-left-color: var(--edge); }
 .isle-caption p { margin: 0; color: var(--mist); font-size: 14px; line-height: 1.5; }
 .isle-caption .isle-when { color: var(--lamp); font: 500 13px/1.3 var(--font-geist-mono), ui-monospace, monospace; }
@@ -63,6 +65,8 @@
 .isle-caption blockquote::after, .story-moments blockquote::after { content: "\201D"; }
 .isle-caption .isle-detail { margin-top: 7px; }
 .isle-caption .isle-source { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 13px; }
+.isle-share { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.isle-share button { min-height: 44px; margin: -6px 0; padding: 0; border: 0; color: var(--foam); background: none; font: inherit; text-decoration: underline; text-decoration-color: var(--lamp); text-underline-offset: 4px; cursor: pointer; }
 .isle-source a { padding-block: 6px; color: var(--foam); text-decoration: underline; text-decoration-color: var(--lamp); text-underline-offset: 4px; }
 .isle-source > span:first-child::before, .story-source > span:first-child::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border: 1.5px solid currentColor; border-radius: 50%; vertical-align: 1px; }
 .isle-source[data-origin="observed"] > span:first-child::before, li[data-origin="observed"] .story-source > span:first-child::before { background: currentColor; }

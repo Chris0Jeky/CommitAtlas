@@ -41,6 +41,11 @@ export function storyMomentsIn(recording: StoryRecording, chapter: StoryChapter)
   return recording.moments.filter((moment) => moment.date >= chapter.from && moment.date <= chapter.to);
 }
 
+/** `git/git, 7 Apr 2005: The first commit`. What a shared moment is called where only its link is seen. */
+export function storyMomentTitle(repo: string, moment: StoryMoment): string {
+  return `${repo}, ${storyDayText(moment.date)}: ${moment.title}`;
+}
+
 export function storyMomentAnchor(moment: StoryMoment): string {
   return `at-${moment.id}`;
 }

@@ -1,4 +1,4 @@
-import type { StoryRecording } from "@commit-atlas/core/story";
+import type { StoryMoment, StoryRecording } from "@commit-atlas/core/story";
 import { SITE_ORIGIN } from "@/lib/site";
 import { storyCount, storyLength } from "./words";
 
@@ -7,7 +7,8 @@ import { storyCount, storyLength } from "./words";
  * a README costs this site no render and GitHub no request.
  *
  * `chart*` is drawn by `renderStoryPlate` (`npm run story:charts`, checked by `catalog.test.ts`).
- * `scene` and `share` are photographs of the moving scene (`scripts/story-pictures.mjs`).
+ * `scene` and `share` are photographs of the moving scene (`scripts/story-pictures.mjs`). So is the picture
+ * of each moment: the island as it stood that day, shown where a link to the moment is shared.
  */
 export const STORY_PICTURES = {
   chart: { suffix: ".svg", theme: "ember", layout: "wide", width: 1200, height: 630 },
@@ -40,6 +41,16 @@ export function storyPath(repo: string): string {
 
 export function storyPicturePath(repo: string, picture: StoryPicture): string {
   return `/islands/${storySlug(repo)}${STORY_PICTURES[picture].suffix}`;
+}
+
+/** The story opened at one of its moments. */
+export function storyMomentPath(repo: string, moment: Pick<StoryMoment, "id">): string {
+  return `${storyPath(repo)}?at=${encodeURIComponent(moment.id)}`;
+}
+
+/** The size is `STORY_PICTURES.share`. */
+export function storyMomentPicturePath(repo: string, moment: Pick<StoryMoment, "id">): string {
+  return `/islands/${storySlug(repo)}/${moment.id}.jpg`;
 }
 
 /** What the picture shows, for a reader who cannot see it. */

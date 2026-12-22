@@ -80,8 +80,8 @@ export class StoryEngine {
     this.areas = storyNameSpots(recording);
   }
 
-  /** Resolves true once the relief is drawn, false when this browser cannot draw it. */
-  async start(): Promise<boolean> {
+  /** Resolves true once the relief is drawn, false when this browser cannot draw it. `cue` opens the story at that moment. */
+  async start(cue?: number): Promise<boolean> {
     const { canvas, scene } = this.parts;
     const small = scene.clientWidth < 700;
     const relief = await createRelief(canvas, this.island, { size: small ? 440 : 600, signal: this.stop.signal, keep: true });
@@ -122,7 +122,8 @@ export class StoryEngine {
     scene.addEventListener("pointerup", release, { signal });
     scene.addEventListener("pointercancel", release, { signal });
     this.fit();
-    this.report();
+    if (cue === undefined) this.report();
+    else this.show(cue);
     return true;
   }
 

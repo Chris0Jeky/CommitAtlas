@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { ChassisFooter, ConsoleHeader, GALLERY_LINKS } from "../chassis/console";
 import { buildGallery, type GalleryTile } from "@/lib/gallery";
 import { landingSnapshotSync } from "@/lib/landing";
-import { PAGE_ROBOTS, SITE_NAME } from "@/lib/site";
+import { PAGE_ROBOTS, SITE_NAME, sharePicture } from "@/lib/site";
 
 const description = "Every registered CommitAtlas output, grouped by family, from the synthetic demo snapshot.";
 const socialTitle = `Gallery — ${SITE_NAME}`;
+
+const picture = sharePicture("gallery", "The signal, in every form: cards and scenes from the CommitAtlas gallery, drawn from synthetic data.");
 
 export const metadata: Metadata = {
   title: "Gallery",
@@ -19,9 +21,9 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_GB",
     url: "/gallery",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "CommitAtlas Gallery" }],
+    images: [picture],
   },
-  twitter: { card: "summary_large_image", title: socialTitle, description, images: ["/og.png"] },
+  twitter: { card: "summary_large_image", title: socialTitle, description, images: [picture] },
 };
 
 // The demo's date window comes from the current UTC day (lib/portfolio.ts), so render per request:
