@@ -73,11 +73,12 @@ dates, a commit count and shares of change.
 The Stories page can also raise an island from one plain Git command, run inside a full clone:
 
 ```
-git log --no-show-signature --no-renames --name-only --decorate=full --decorate-refs=refs/tags --format="%x1e%H %P%x1f%ct%x1f%D%x1f%s" --output=history.txt
+git -c log.showRoot=true log --no-show-signature --no-relative --no-renames --name-only --decorate=full --decorate-refs=refs/tags --format="%x1e%H %P%x1f%ct%x1f%D%x1f%s" --output=history.txt
 ```
 
 The page reads `history.txt` in the browser and sends it nowhere. `packages/core/src/story-history.ts`
-parses it and calls the same builder, so both ways make the same recording. The file holds hashes,
+parses it and calls the same builder, so both ways make the same recording, except that this one ends on the day of the last commit: a file cannot
+prove how long the silence after it was. A log with a commit missing or repeated is refused. The file holds hashes,
 dates, tags, subjects and paths, and no person.
 
 ## The owner's words

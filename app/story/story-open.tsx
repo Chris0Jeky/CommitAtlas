@@ -22,6 +22,8 @@ export function StoryOpen({ command }: { command: string }) {
   const [over, setOver] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
 
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   useEffect(() => {
     if (!opened) return;
     stage.current?.scrollIntoView({ block: "start" });
@@ -50,8 +52,10 @@ export function StoryOpen({ command }: { command: string }) {
       } else {
         const repo = name.trim().replace(/^https:\/\/github\.com\//u, "").replace(/(?:\.git)?\/?$/u, "");
         if (!NAME.test(repo)) throw new Error("Write the repository as owner/name first, so that every moment can open its source.");
-        recording = readStoryHistory(text, repo, new Date(file.lastModified).toISOString().slice(0, 10));
+        recording = readStoryHistory(text, repo);
       }
+      // The reader may have left while the file was read; nothing would release the links made below.
+      if (gone.current) return;
       const save = (label: string, end: string, type: string, body: string) => ({
         label, file: `${storySlug(recording.repo)}${end}`, url: URL.createObjectURL(new Blob([body], { type })),
       });

@@ -10,6 +10,13 @@ const text = (max: number) => z.string().min(1).max(max).refine((value) => ![...
   const code = character.codePointAt(0)!;
   return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || DIRECTION_CONTROL.test(character);
 }), "Expected text without control characters");
+/** Any `@` in what Git says could name a person; the owner may write one, but never an address. */
+const ADDRESS = /[^\s@]@[^\s@]+\.[^\s@]/u;
+const HASH = "[0-9a-f]{40}(?:[0-9a-f]{24})?";
+/** What a moment read from Git may open: the commit or the release it names, or the recorded history between two days. */
+const COMMIT_SOURCE = new RegExp(`^/commit/${HASH}$`, "u");
+const RELEASE_SOURCE = /^\/releases\/tag\/[^/?#]+$/u;
+const RANGE_SOURCE = new RegExp(`^/commits/(${HASH})\\?since=(\\d{4}-\\d{2}-\\d{2})&until=(\\d{4}-\\d{2}-\\d{2})$`, "u");
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).refine(
   (value) => { const day = storyDay(value); return Number.isFinite(day) && storyDate(day) === value; }, "Expected a real date");
 const count = z.number().int().min(0).max(100_000_000);
@@ -57,6 +64,9 @@ const RecordingSchema = z.object({
     if (index > 0 && moment.date < value.moments[index - 1]!.date) fail("Moments must be in date order");
     if (ids.has(moment.id)) fail("Moment ids must be unique");
     ids.add(moment.id);
+    const words = [moment.title, moment.quote ?? "", moment.detail ?? ""];
+    if (words.some((value) => (moment.origin === "declared" ? ADDRESS.test(value) : value.includes("@")))) fail("A moment must not name a person or an address");
+    if ((moment.origin === "declared") !== (moment.mark === "declared")) fail("Only the owner's words are declared");
     if (moment.url === null) {
       if (moment.origin !== "declared") fail("A moment read from Git must name its source");
       continue;
@@ -64,7 +74,15 @@ const RecordingSchema = z.object({
     let canonical = "";
     try { canonical = new URL(moment.url).toString(); } catch { /* reported below */ }
     if (canonical !== moment.url || !(moment.url === prefix || moment.url.startsWith(`${prefix}/`))) fail("Moment sources must be inside the repository on github.com");
+    if (moment.origin === "declared") continue;
+    const source = moment.url.slice(prefix.length);
+    const range = RANGE_SOURCE.exec(source);
+    const fits = moment.mark === "release" ? RELEASE_SOURCE.test(source)
+      : moment.mark === "busiest" || moment.mark === "quiet" ? range !== null && range[1] === value.head && range[2] === moment.date && range[3] === (moment.until ?? moment.date)
+        : COMMIT_SOURCE.test(source);
+    if (!fits) fail("A moment read from Git must open the commit, release or days it names");
   }
+  if ([...value.areas.map((area) => area.label), ...value.chapters.flatMap((chapter) => [chapter.title, chapter.line]), ...value.limitations].some((words) => words.includes("@"))) fail("A recording must not name a person or an address");
   value.chapters.forEach((chapter, index) => {
     const expected = index === 0 ? value.span.from : storyDate(storyDay(value.chapters[index - 1]!.to) + 1);
     if (chapter.from !== expected || chapter.to < chapter.from) fail("Chapters must cover the recorded span without gaps");

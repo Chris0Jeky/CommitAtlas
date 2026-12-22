@@ -174,6 +174,7 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
     const late = commits.filter((commit) => commit.date > asOf).length;
     throw new Error(`${late} commits are dated after ${asOf}, the last day of the recording; choose a later as-of day`);
   }
+  if (input.merges.some((merge) => merge > asOf)) throw new Error(`A merge is dated after ${asOf}, the last day of the recording; choose a later as-of day`);
   const from = first.date;
   const fromDay = storyDay(from);
   const days = storyDay(asOf) - fromDay + 1;
@@ -279,7 +280,7 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
   interface Candidate { moment: StoryMoment; sha?: string }
   const candidates: Candidate[] = [];
   const commitUrl = (sha: string) => `https://github.com/${repo}/commit/${sha}`;
-  const rangeUrl = (since: string, until: string) => `https://github.com/${repo}/commits?since=${since}&until=${until}`;
+  const rangeUrl = (since: string, until: string) => `https://github.com/${repo}/commits/${head}?since=${since}&until=${until}`;
   const strongestBin = (commit: RecordedCommit, within?: StoryArea) => {
     const tally = new Map<number, number>();
     for (const bin of binsOf(commit)) if (!within || (bin >= within.from && bin < within.to)) tally.set(bin, (tally.get(bin) ?? 0) + 1);
@@ -367,7 +368,7 @@ export function buildStoryRecording(input: StoryBuildInput): StoryRecording {
     add("busiest", "busiest", "derived", undefined, {
       date: start, ...(end > start ? { until: end } : {}), bin: null,
       title: `The busiest ${stepDays === 1 ? "day" : `${stepDays} days`}: ${plural(ringCommits[busiestRing]!, "commit")}`,
-      detail: `Counted in steps of ${plural(stepDays, "day")}, merge commits not counted.`, url: rangeUrl(start, end),
+      detail: `Counted in steps of ${plural(stepDays, "day")}. Merge commits are not counted, though the source lists them.`, url: rangeUrl(start, end),
     });
   }
 

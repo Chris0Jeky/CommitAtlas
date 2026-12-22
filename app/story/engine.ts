@@ -60,6 +60,8 @@ export class StoryEngine {
     private readonly recording: StoryRecording,
     private readonly parts: StoryParts,
     private readonly tell: (now: StoryNow) => void,
+    /** The browser took the drawing surface away; the page shows the chart from here on. */
+    private readonly lost: () => void,
   ) {
     this.island = buildStoryIsland(recording);
     this.rings = this.island.rings;
@@ -95,7 +97,15 @@ export class StoryEngine {
     signal.addEventListener("abort", () => { size.disconnect(); seen.disconnect(); });
     document.addEventListener("visibilitychange", () => { this.last = 0; this.wake(); }, { signal });
     this.still.addEventListener("change", () => { this.touch(); }, { signal });
-    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); this.pause(); }, { signal });
+    canvas.addEventListener("webglcontextlost", () => {
+      this.at = this.score.seconds;
+      this.mode = "cover";
+      this.rewind = 0;
+      this.draw(this.rings);
+      this.report();
+      this.dispose();
+      this.lost();
+    }, { signal });
     scene.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || (event.target as Element).closest("a,button,input")) return;
       this.drag = { x: event.clientX, swing: this.swing };
@@ -150,7 +160,7 @@ export class StoryEngine {
     const target = this.score.cues[Math.min(this.score.cues.length - 1, Math.max(0, cue))];
     if (!target) return;
     this.rewind = 0;
-    this.at = cue === 0 ? target.end - 0.01 : target.start + 0.01;
+    this.at = target.start + 0.01;
     this.mode = "paused";
     this.touch();
     this.report();
@@ -264,7 +274,8 @@ export class StoryEngine {
     const position = `${((ring / this.rings) * 100).toFixed(3)}%`;
     timeline.style.setProperty("--played", position);
     const day = storyDateAt(this.recording, ring);
-    const held = cue ? this.recording.moments[cue.moment]!.date : day;
+    // The date and the land always agree. A moment has its own date beside its words.
+    const held = cue && ring <= cue.ring + 0.001 ? this.recording.moments[cue.moment]!.date : day;
     const words = storyDayText(held);
     if (date.textContent !== words) date.textContent = words;
     const { least, exact } = storyCommitsBy(this.recording, ring);

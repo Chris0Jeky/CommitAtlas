@@ -45,6 +45,18 @@ test("playback rests on every moment, at its own date, long enough to read it", 
   assert.equal(score.cueAt(0), null);
 });
 
+test("the island is on each moment's own day when it is reached, however close the moments are", () => {
+  const close = recording([moment("a", "2026-01-01"), moment("b", "2026-01-01"), moment("c", "2026-01-02"), moment("d", "2026-01-05"), moment("e", "2026-03-08")]);
+  const score = buildStoryScore(close);
+  score.cues.forEach((cue, index) => {
+    const own = storyRingAt(close, close.moments[index]!.date);
+    assert.ok(Math.abs(score.ringAt(cue.start + 0.001) - own) < 0.01, close.moments[index]!.id);
+    const next = close.moments[index + 1];
+    if (next) assert.ok(score.ringAt(cue.end - 0.001) <= storyRingAt(close, next.date) + 1e-9, close.moments[index]!.id);
+  });
+  assert.ok(score.ringAt(score.cues[1]!.end) > 0, "land rises while the first day is read");
+});
+
 test("a story with many moments is told in about a minute and a half", () => {
   const many = recording(Array.from({ length: 24 }, (_, index) => moment(`m${index}`, storyDateAt(three, (index / 24) * 10))));
   assert.ok(buildStoryScore(many).seconds < 115);

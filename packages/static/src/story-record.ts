@@ -152,7 +152,7 @@ async function readCommits(gitDir: string): Promise<RecordedCommit[]> {
     if (held === undefined) { paths.set(file, file); held = file; }
     files.push(held);
   });
-  await runGit(gitDir, ["log", "--no-merges", "--no-renames", "--name-only", "-z", `--format=tformat:%x00${mark}%x00%H%x00%ct%x00%s`, "HEAD"],
+  await runGit(gitDir, ["-c", "log.showRoot=true", "log", "--no-merges", "--no-relative", "--no-renames", "--name-only", "-z", `--format=tformat:%x00${mark}%x00%H%x00%ct%x00%s`, "HEAD"],
     (chunk) => tokens.push(chunk));
   tokens.end();
   finish();

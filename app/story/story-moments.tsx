@@ -31,7 +31,7 @@ export function StoryMoments({ recording }: { recording: StoryRecording }) {
             <div className="story-chapter"><h3>{chapter.title}</h3><p>{chapter.line}</p></div>
             <ol>
               {storyMomentsIn(recording, chapter).map((moment) => (
-                <li key={moment.id} data-origin={moment.origin}>
+                <li key={moment.id} id={storyMomentAnchor(moment)} data-origin={moment.origin}>
                   <time dateTime={moment.date}>{storyDayText(moment.date)}</time>
                   <div>
                     <h4><a href={`#${storyMomentAnchor(moment)}`}>{moment.title}</a></h4>

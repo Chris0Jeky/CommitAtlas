@@ -10,9 +10,12 @@ import { storyDate, type StoryRecording } from "./story.js";
  * open a block, and the subject is the last field of a one-line header, so it cannot forge one.
  */
 export const STORY_HISTORY_FILE = "history.txt";
-/** Asks Git for hashes, parents, committer dates, tags, subjects and paths. It never asks for a person. */
+/**
+ * Asks Git for hashes, parents, committer dates, tags, subjects and paths. It never asks for a person.
+ * The switches undo personal Git settings that would hide the first commit's files or shorten paths.
+ */
 export const STORY_HISTORY_COMMAND =
-  `git log --no-show-signature --no-renames --name-only --decorate=full --decorate-refs=refs/tags --format="%x1e%H %P%x1f%ct%x1f%D%x1f%s" --output=${STORY_HISTORY_FILE}`;
+  `git -c log.showRoot=true log --no-show-signature --no-relative --no-renames --name-only --decorate=full --decorate-refs=refs/tags --format="%x1e%H %P%x1f%ct%x1f%D%x1f%s" --output=${STORY_HISTORY_FILE}`;
 
 const RECORD = "\u001e";
 const UNIT = "\u001f";
@@ -37,14 +40,16 @@ export function readGitPath(line: string): string {
   return new TextDecoder().decode(Uint8Array.from(bytes));
 }
 
-/** `written` is the day the file was made. Silence after the last commit is recorded up to that day. */
-export function readStoryHistory(history: string, repo: string, written?: string): StoryRecording {
+/** The recording ends on the day of the last commit: the file cannot prove how long the silence after it was. */
+export function readStoryHistory(history: string, repo: string): StoryRecording {
   const text = history.startsWith("\ufeff") ? history.slice(1) : history;
   if (!text.startsWith(RECORD)) throw new Error(NOT_A_HISTORY);
   const commits: RecordedCommit[] = [];
   const merges: string[] = [];
   const tags: RecordedTag[] = [];
   const paths = new Map<string, string>();
+  const seen = new Set<string>();
+  const needed = new Set<string>();
   let head: string | null = null;
   let latest = "";
   for (let start = 0; start !== -1;) {
@@ -57,6 +62,9 @@ export function readStoryHistory(history: string, repo: string, written?: string
     const decorations = names.split(", ");
     if (decorations.includes("grafted")) throw new Error("This clone is shallow, so its history is cut short and would look like a young project. Run git fetch --unshallow, then the command again.");
     const date = storyDate(Math.floor(Number(seconds) / 86_400));
+    if (seen.has(sha)) throw new Error(NOT_A_HISTORY);
+    seen.add(sha);
+    for (const parent of parents) needed.add(parent);
     head ??= sha;
     // A clock can be wrong, so the newest commit is not always the one with the latest date.
     if (date > latest) latest = date;
@@ -72,6 +80,7 @@ export function readStoryHistory(history: string, repo: string, written?: string
     }
     commits.push({ sha, date, subject: subject.join(UNIT), files });
   }
+  for (const parent of needed) if (!seen.has(parent)) throw new Error("This history is cut short: it names an earlier commit that it does not hold. Run the command again in a full clone.");
   tags.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return buildStoryRecording({ repo, head: head!, commits: commits.reverse(), merges, tags, asOf: written !== undefined && written > latest ? written : latest });
+  return buildStoryRecording({ repo, head: head!, commits: commits.reverse(), merges, tags, asOf: latest });
 }

@@ -37,6 +37,21 @@ describe("buildStoryRecording", () => {
     expect(recording.moments.some((moment) => moment.mark === "quiet" && moment.title.startsWith("No commits since"))).toBe(true);
   });
 
+  it("refuses a merge dated after the last day, as it refuses a commit", () => {
+    expect(() => build([commit(1, "2020-01-01")], { merges: ["2020-04-01"], asOf: "2020-03-31" })).toThrow(/merge is dated after 2020-03-31/u);
+  });
+
+  it("accepts from an opened file only a source that fits the moment, and no address", () => {
+    const recording = build(history(20), { asOf: "2022-06-30" });
+    const change = (mark: string, fields: object) => ({ ...recording, moments: recording.moments.map((moment) => (moment.mark === mark ? { ...moment, ...fields } : moment)) });
+    expect(() => parseStoryRecording(change("first", { url: "https://github.com/owner/name/issues/new" }))).toThrow(/must open the commit/u);
+    expect(() => parseStoryRecording(change("quiet", { url: "https://github.com/owner/name/commits?since=2020-01-01&until=2020-01-02" }))).toThrow(/must open the commit/u);
+    expect(() => parseStoryRecording(change("first", { origin: "declared" }))).toThrow(/declared/u);
+    for (const field of ["title", "quote", "detail"]) {
+      expect(() => parseStoryRecording(change("first", { [field]: "Thanks to someone@example.invalid" }))).toThrow(/person or an address/u);
+    }
+  });
+
   it("is deterministic and independent of the input order of equal days", () => {
     expect(stringifyStoryRecording(build(history()))).toBe(stringifyStoryRecording(build(history())));
     expect(build([...history()].reverse())).toEqual(build(history()));

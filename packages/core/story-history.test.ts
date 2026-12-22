@@ -43,11 +43,25 @@ describe("readStoryHistory", () => {
     expect(readStoryHistory(text.replace(/\n/gu, "\r\n"), "owner/name")).toEqual(recording);
   });
 
-  it("records the silence up to the day the file was written", () => {
+  it("ends on the day of the last commit, since the file cannot prove any silence after it", () => {
     const text = `\u001e${"a".repeat(40)} \u001f1600000000\u001f\u001fOnly one\n\nREADME.md\n`;
     expect(readStoryHistory(text, "owner/name").span.to).toBe("2020-09-13");
-    expect(readStoryHistory(text, "owner/name", "2020-12-01").span.to).toBe("2020-12-01");
-    expect(readStoryHistory(text, "owner/name", "2019-01-01").span.to).toBe("2020-09-13");
+  });
+
+  it("refuses a log with a commit repeated or an earlier one missing", () => {
+    const block = (sha: string, parent: string) => `\u001e${sha.repeat(40)} ${parent && parent.repeat(40)}\u001f1600000000\u001f\u001fA step\n\nREADME.md\n`;
+    expect(() => readStoryHistory(`${block("b", "a")}${block("b", "a")}`, "owner/name")).toThrow(/not the file/u);
+    expect(() => readStoryHistory(block("b", "a"), "owner/name")).toThrow(/cut short/u);
+    expect(readStoryHistory(`${block("b", "a")}${block("a", "")}`, "owner/name").commits).toBe(2);
+  });
+
+  it("keeps the first commit's files whatever the reader's own Git settings", () => {
+    const { text } = realHistory((run, write) => {
+      run(["config", "log.showRoot", "false"]);
+      run(["config", "diff.relative", "true"]);
+      write("a.txt", "a"); run(["add", "a.txt"]); run(["commit", "-q", "-m", "Begin"]);
+    });
+    expect(readStoryHistory(text, "owner/name").areas).toMatchObject([{ label: "(top level)", touches: 1 }]);
   });
 
   it("refuses a shallow clone and any other file, and says what to do", () => {

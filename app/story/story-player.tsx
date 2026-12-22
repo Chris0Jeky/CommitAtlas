@@ -35,22 +35,36 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
       pins: [...overlay.current!.querySelectorAll<HTMLElement>("[data-pin]")],
       names: [...overlay.current!.querySelectorAll<HTMLElement>("[data-name]")],
     };
-    const running = new StoryEngine(recording, parts, setNow);
+    let ready = false;
+    const running = new StoryEngine(recording, parts, setNow, () => {
+      ready = false;
+      if (engine.current === running) setDrawn("flat");
+    });
     engine.current = running;
-    const follow = () => {
-      const index = recording.moments.findIndex((moment) => `#${storyMomentAnchor(moment)}` === window.location.hash);
-      if (index < 0) return;
+    // Without the scene a moment's link leads to its place in the list, as the browser does by itself.
+    const follow = (hash = window.location.hash) => {
+      const index = recording.moments.findIndex((moment) => `#${storyMomentAnchor(moment)}` === hash);
+      if (index < 0 || !ready) return;
       running.show(index);
       parts.scene.scrollIntoView({ block: "nearest" });
     };
     void running.start().then((live) => {
       if (engine.current !== running) return;
+      ready = live;
       setDrawn(live ? "live" : "flat");
       follow();
     }, () => { if (engine.current === running) setDrawn("flat"); });
-    window.addEventListener("hashchange", follow);
+    const changed = () => { follow(); };
+    // Choosing the same moment twice changes no address, so the click itself is followed.
+    const chosen = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+      if (link && link.hash === window.location.hash) window.setTimeout(() => { follow(link.hash); });
+    };
+    window.addEventListener("hashchange", changed);
+    document.addEventListener("click", chosen);
     return () => {
-      window.removeEventListener("hashchange", follow);
+      window.removeEventListener("hashchange", changed);
+      document.removeEventListener("click", chosen);
       engine.current = null;
       running.dispose();
     };

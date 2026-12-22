@@ -22,7 +22,7 @@
 .isle[data-drawn="live"] .isle-scene canvas { opacity: 1; }
 .isle-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 500ms ease; }
 .isle[data-drawn="flat"] .isle-poster { opacity: 1; }
-.isle[data-drawn="flat"] :is(.isle-title, .isle-start) { display: none; }
+.isle[data-drawn="flat"] :is(.isle-title, .isle-start, .isle-overlay, canvas) { display: none; }
 @media (scripting: none) { .isle-poster { opacity: 1; } .isle :is(.isle-title, .isle-start, .isle-deck) { display: none; } }
 
 .isle-overlay { position: absolute; inset: 0; pointer-events: none; }

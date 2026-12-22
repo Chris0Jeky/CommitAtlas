@@ -67,8 +67,10 @@ export function buildStoryScore(recording: StoryRecording): StoryScore {
     knots.push({ at: clock, ring: target });
     const start = clock;
     clock += Math.max(2, rests[index]! * squeeze);
-    // The first land rises while the first commit is being read.
-    ring = index === 0 ? Math.min(rings, Math.max(target, 0.9)) : target;
+    // The first land rises while the first day is being read, but never past the next moment's own day.
+    const next = recording.moments[index + 1];
+    ring = target < 0.9 && target === storyRingAt(recording, recording.moments[0]!.date)
+      ? Math.max(target, Math.min(0.9, rings, next ? storyRingAt(recording, next.date) : rings)) : target;
     knots.push({ at: clock, ring });
     cues.push({ moment: index, ring: target, start, end: clock });
   });
