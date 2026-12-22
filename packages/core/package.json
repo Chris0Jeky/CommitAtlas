@@ -23,6 +23,11 @@
       "import": "./dist/story.js",
       "default": "./dist/story.js"
     },
+    "./story-build": {
+      "types": "./dist/story-build.d.ts",
+      "import": "./dist/story-build.js",
+      "default": "./dist/story-build.js"
+    },
     "./story-recording": {
       "types": "./dist/story-recording.d.ts",
       "import": "./dist/story-recording.js",
