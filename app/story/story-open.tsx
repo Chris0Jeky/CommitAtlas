@@ -64,6 +64,8 @@ export function StoryOpen({ command }: { command: string }) {
         save("Chart, dark", ".svg", "image/svg+xml", chart({ theme: "ember", layout: "wide" })),
         save("Chart, light", "-light.svg", "image/svg+xml", chart({ theme: "paper", layout: "wide" })),
         save("Chart, tall", "-tall.svg", "image/svg+xml", chart({ theme: "ember", layout: "tall" })),
+        save("Growing chart, dark", "-grow.svg", "image/svg+xml", chart({ theme: "ember", layout: "wide", motion: "grow" })),
+        save("Growing chart, light", "-grow-light.svg", "image/svg+xml", chart({ theme: "paper", layout: "wide", motion: "grow" })),
         save("The recording", ".json", "application/json", stringifyStoryRecording(recording)),
       ];
       setOpened({ recording, poster: files[0]!.url, files });

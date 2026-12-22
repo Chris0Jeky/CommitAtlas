@@ -41,9 +41,16 @@ test("a story is found whatever the letter case, and an unknown one is not made 
 });
 
 test("the README Markdown points at tracked files and at the playable story", () => {
-  const markdown = storyMarkdown(STORIES[0]!.recording, "https://example.test");
-  const urls = [...markdown.matchAll(/(?:href|src|srcset)="([^"]+)"/gu)].map((match) => new URL(match[1]!));
-  assert.deepEqual(urls.map((url) => url.origin), Array(3).fill("https://example.test"));
-  assert.equal(urls[0]!.pathname, "/story/git/git");
-  for (const url of urls.slice(1)) assert.ok(existsSync(tracked(url.pathname)), url.pathname);
+  for (const readme of ["grow", "still"] as const) {
+    const markdown = storyMarkdown(STORIES[0]!.recording, readme, "https://example.test");
+    const urls = [...markdown.matchAll(/(?:href|src|srcset)="([^"]+)"/gu)].map((match) => new URL(match[1]!));
+    assert.deepEqual(urls.map((url) => url.origin), Array(readme === "grow" ? 5 : 3).fill("https://example.test"));
+    assert.equal(urls[0]!.pathname, "/story/git/git");
+    for (const url of urls.slice(1)) assert.ok(existsSync(tracked(url.pathname)), url.pathname);
+    const calm = [...markdown.matchAll(/<source media="[^"]*reduced-motion[^"]*" srcset="([^"]+)"/gu)].map((match) => match[1]);
+    assert.equal(calm.length, readme === "grow" ? 2 : 0);
+    assert.ok(calm.every((url) => !url!.includes("-grow")), "a reader who prefers less motion gets the still chart");
+    assert.ok(markdown.lastIndexOf("reduced-motion") < markdown.indexOf("-grow") || readme === "still", "and it is offered first");
+    assert.equal(markdown.includes("-grow"), readme === "grow");
+  }
 });

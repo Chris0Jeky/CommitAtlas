@@ -14,7 +14,9 @@ one, all as of 2026-12-22) are tracked in `lib/story/recordings/`, made from ful
 record`; the pages call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
 `declared`, and each one from Git opens its source.
 
-Still charts and pictures are static files in `public/islands/`, so the Worker renders none.
+Charts and pictures are static files in `public/islands/`, so the Worker renders none. The `-grow` charts raise the
+island from the first commit to the shore, twice in 44 seconds, and rest as the still chart; a reader who prefers less
+motion sees only that.
 `npm run story:charts` redraws the charts (`test:story` fails when a tracked chart is not what its
 recording draws); `scripts/story-pictures.mjs` retakes the pictures and needs a browser with WebGL.
 Without WebGL the page shows the chart in place of the scene. "Raise your own" reads one `git log` file in
