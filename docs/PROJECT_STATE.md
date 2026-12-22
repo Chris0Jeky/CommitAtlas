@@ -19,6 +19,8 @@ island from the first commit to the shore, twice in 44 seconds, and rest as the 
 motion sees only that.
 `npm run story:charts` redraws the charts (`test:story` fails when a tracked chart is not what its
 recording draws); `scripts/story-pictures.mjs` retakes the pictures and needs a browser with WebGL.
+"Make a film" records the story in the reader's browser with `MediaRecorder`, about 33 seconds, 1080 x 1350 or 1920 x
+1080, 7 to 9 MB; nothing is uploaded. `lib/story/film.ts` holds its pace and its choice of at most seven moments.
 Without WebGL the page shows the chart in place of the scene. "Raise your own" reads one `git log` file in
 the browser and sends nothing; a `commitatlas-story` export can then add the owner's words. The recorder is
 in the source CLI only: no Action output and no npm release. Rules: `docs/STORY_RECORDING.md`.

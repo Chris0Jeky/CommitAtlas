@@ -12,7 +12,7 @@ import { createRelief, type Relief } from "./relief";
  * Nothing is uploaded and no library is used. A film is recorded as fast as it plays, because that is
  * the only pace the browser's recorder has.
  */
-export interface StoryFilmFile { readonly blob: Blob; readonly end: "mp4" | "webm"; readonly seconds: number }
+export interface StoryFilmFile { readonly blob: Blob; readonly end: "mp4" | "webm"; readonly seconds: number; /** H.264, which every phone opens. */ readonly common: boolean }
 
 const FOAM = "233,239,226";
 const MIST = "163,176,171";
@@ -23,7 +23,7 @@ const SERIF = 'Georgia, "Times New Roman", serif';
 const BITS = 2_300_000;
 const FRAMES = 30;
 
-/** The first of these the browser can write. MP4 plays everywhere; WebM does not open on every phone. */
+/** The first of these the browser can write. H.264 plays everywhere; the others do not open on every phone. */
 const KINDS = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.4d4028", "video/mp4", "video/webm;codecs=vp9", "video/webm"] as const;
 
 export function storyFilmKind(): (typeof KINDS)[number] | null {
@@ -55,6 +55,8 @@ export async function filmStory(options: {
     if (signal.aborted) return null;
     throw new Error("This browser cannot draw the scene, so there is nothing to film.");
   }
+  // A phone may turn its screen off after 30 seconds, just before the end. Asking is free and may be refused.
+  const awake = await navigator.wakeLock?.request("screen").catch(() => null);
   try {
     relief.resize(width, height, 1);
     await document.fonts.ready;
@@ -66,6 +68,7 @@ export async function filmStory(options: {
       let at = 0; let last = 0; let frame = 0;
       const finish = () => { cancelAnimationFrame(frame); document.removeEventListener("visibilitychange", hidden); if (recorder.state !== "inactive") recorder.stop(); };
       const tick = (time: number) => {
+        if (document.hidden) { last = 0; frame = requestAnimationFrame(tick); return; }
         const gap = last ? Math.min(0.1, (time - last) / 1000) : 0;
         // The recorder takes 30 pictures a second; drawing more only costs heat.
         if (last && time - last < 1000 / FRAMES - 4) { frame = requestAnimationFrame(tick); return; }
@@ -84,10 +87,12 @@ export async function filmStory(options: {
       recorder.ondataavailable = (event) => { if (event.data.size > 0) parts.push(event.data); };
       recorder.onerror = () => { finish(); reject(new Error("The browser stopped recording.")); };
       recorder.onstop = () => {
+        // A browser asked for plain MP4 says here what it really wrote.
+        const wrote = recorder.mimeType || kind;
         const blob = new Blob(parts, { type: kind.split(";")[0]! });
         if (signal.aborted) resolve(null);
         else if (blob.size === 0 || at < film.seconds) reject(new Error("The browser stopped recording."));
-        else resolve({ blob, end: kind.startsWith("video/mp4") ? "mp4" : "webm", seconds: film.seconds });
+        else resolve({ blob, end: kind.startsWith("video/mp4") ? "mp4" : "webm", seconds: film.seconds, common: /avc[13]/u.test(wrote) });
       };
       signal.addEventListener("abort", finish, { once: true });
       document.addEventListener("visibilitychange", hidden);
@@ -95,6 +100,7 @@ export async function filmStory(options: {
       frame = requestAnimationFrame(tick);
     });
   } finally {
+    void awake?.release().catch(() => undefined);
     relief.dispose();
   }
 }
@@ -187,6 +193,7 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
     const ink = Math.max(0, frame.title * 2 - 1);
     if (ink <= 0) return;
     pen.globalAlpha = ink;
+    pen.shadowColor = `rgb(${NIGHT})`; pen.shadowBlur = 16;
     write(`The story of ${owner} /`, edge, edge + 28, `400 32px ${sans}`, `rgb(${MIST})`);
     const room = tall ? width - edge * 2 : width * 0.46;
     const font = fitted(name, tall ? 190 : 180, room, (size) => `italic 400 ${size}px ${SERIF}`);
@@ -203,6 +210,7 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
         write(address, edge, low, fitted(address, 34, tall ? width - edge * 2 : width * 0.6, (value) => `500 ${value}px ${sans}`), `rgb(${LAMP})`);
       } else write("Drawn from its own Git history with CommitAtlas", edge, low, `400 28px ${sans}`, `rgb(${MIST})`);
     }
+    pen.shadowBlur = 0;
     pen.globalAlpha = 1;
   };
 
@@ -248,9 +256,9 @@ function director({ recording, shape, address, pen, relief, sheet, film, island,
     const { ring } = frame;
     const shot = frame.up === undefined ? camera(frame.at) : rewindShot(camera(0), camera(film.score.seconds), frame.up);
     relief.draw({
-      ring, clock, lift: tall ? 0.47 : 0.45, aside: tall ? 0.5 : 0.62,
-      // A film is seen small, so the land fills more of it and the sea may run past the edges.
-      camera: { ...shot, distance: shot.distance * (tall ? 0.83 : 0.92) },
+      ring, clock, lift: tall ? 0.47 + 0.07 * frame.title : 0.44, aside: tall ? 0.5 : 0.62,
+      // A tall film is seen small, so the land fills more of it and the sea may run past the edges. The title needs room.
+      camera: { ...shot, distance: shot.distance * (tall ? 0.83 + 0.12 * frame.title : 0.97) },
     });
     pen.textBaseline = "alphabetic";
     pen.drawImage(sheet, 0, 0);

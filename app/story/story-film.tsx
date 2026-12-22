@@ -5,7 +5,7 @@ import type { StoryRecording } from "@commit-atlas/core/story";
 import { STORY_FILMS, type StoryFilmShape } from "@/lib/story/film";
 import { storySlug } from "@/lib/story/pictures";
 
-interface Made { readonly file: File; readonly url: string; readonly shape: StoryFilmShape; readonly seconds: number }
+interface Made { readonly file: File; readonly url: string; readonly shape: StoryFilmShape; readonly seconds: number; readonly common: boolean }
 type Stage = { readonly at: "idle" } | { readonly at: "filming"; readonly done: number; readonly whole: number } | { readonly at: "made"; readonly film: Made };
 
 /** Films the story in the reader's own browser, shows the film while it is made, and hands over the file. */
@@ -41,7 +41,7 @@ export function StoryFilm({ recording, address }: { recording: StoryRecording; a
       if (work.current !== own) return;
       if (!result) { setStage({ at: "idle" }); return; }
       const file = new File([result.blob], `${storySlug(recording.repo)}-film-${shape}.${result.end}`, { type: result.blob.type });
-      setStage({ at: "made", film: { file, url: URL.createObjectURL(file), shape, seconds: Math.round(result.seconds) } });
+      setStage({ at: "made", film: { file, url: URL.createObjectURL(file), shape, seconds: Math.round(result.seconds), common: result.common } });
     } catch (error) {
       if (work.current !== own) return;
       setProblem(error instanceof Error ? error.message : "The film could not be made.");
@@ -71,14 +71,14 @@ export function StoryFilm({ recording, address }: { recording: StoryRecording; a
         )}
         <p className="story-film-do">
           {filming ? <button type="button" className="story-button" onClick={() => work.current?.abort()}>Stop</button>
-            : !made && <button type="button" className="story-button story-film-go" disabled={!able} onClick={() => { void film(); }}>Make the film</button>}
+            : !made && able !== false && <button type="button" className="story-button story-film-go" disabled={able === null} onClick={() => { void film(); }}>Make the film</button>}
           {made && <a className="story-button story-film-go" href={made.url} download={made.file.name}>Save the film</a>}
           {sharable && <button type="button" className="story-button" onClick={() => { void navigator.share({ files: [made.file], title: `The story of ${recording.repo}` }).catch(() => undefined); }}>Share it</button>}
           {made && <button type="button" className="story-button" onClick={() => setStage({ at: "idle" })}>Make another</button>}
         </p>
         <p className="story-film-size" role="status">
           {filming ? (stage.whole ? `Filming: ${stage.done} of ${stage.whole} seconds. Keep this page in view.` : "Raising the island")
-            : made ? `${made.seconds} seconds, ${(made.file.size / 1_000_000).toFixed(1)} MB, ${made.file.type === "video/mp4" ? "MP4" : "WebM. Some phones cannot open WebM"}.` : ""}
+            : made ? `${made.seconds} seconds, ${(made.file.size / 1_000_000).toFixed(1)} MB, ${made.file.type === "video/mp4" ? "MP4" : "WebM"}.${made.common ? "" : " Some phones cannot open the kind this browser writes."}` : ""}
         </p>
         {problem && <p className="story-problem" role="alert">{problem}</p>}
       </div>
