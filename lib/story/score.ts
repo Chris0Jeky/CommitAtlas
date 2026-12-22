@@ -150,11 +150,12 @@ export function createStoryCamera(recording: StoryRecording, island: StoryIsland
     const part = to.at > from.at ? Math.min(1, Math.max(0, (at - from.at) / (to.at - from.at))) : 1;
     const ease = part * part * (3 - 2 * part);
     const finale = smooth((at - (score.seconds - 4.5)) / 4);
-    const grown = Math.min(1, reach) ** 0.85;
+    const grown = Math.min(1, reach);
     return {
       turn: from.turn + (to.turn - from.turn) * ease,
       tilt: 0.5 + 0.2 * grown + 0.1 * finale,
-      distance: 0.72 + 2.13 * grown + 0.12 * finale,
+      // Young land fills the frame as the finished island does, but the camera never comes closer than the first rock.
+      distance: Math.hypot(0.72, 2.76 * grown) + 0.12 * finale,
       x: middleX * grown, y: middleY * grown,
     };
   };

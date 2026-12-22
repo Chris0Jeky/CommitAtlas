@@ -194,6 +194,7 @@
   .isle-chapters span:not([data-now="true"]) { color: transparent; }
   .isle-chapters span[data-now="true"] { flex-wrap: nowrap; overflow: visible; }
   .isle-chapters span[data-late] { justify-content: flex-end; }
+  .isle-chapters span[data-late][data-now="true"] { border-left-color: transparent; }
   .isle-clock { grid-template-columns: 1fr auto; column-gap: 8px; }
   .isle-clock strong, .isle-clock span { grid-column: 1; justify-self: end; }
   .isle-clock button { grid-column: 2; grid-row: 1 / 3; min-height: 44px; }

@@ -80,6 +80,8 @@ export function readStoryHistory(history: string, repo: string): StoryRecording 
     }
     commits.push({ sha, date, subject: subject.join(UNIT), files });
   }
+  // Everything Git lists here is an ancestor of the first commit it lists, so each of the others is some commit's parent.
+  for (const sha of seen) if (sha !== head && !needed.has(sha)) throw new Error(NOT_A_HISTORY);
   for (const parent of needed) if (!seen.has(parent)) throw new Error("This history is cut short: it names an earlier commit that it does not hold. Run the command again in a full clone.");
   tags.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return buildStoryRecording({ repo, head: head!, commits: commits.reverse(), merges, tags, asOf: latest });

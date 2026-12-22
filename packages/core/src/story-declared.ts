@@ -42,11 +42,13 @@ export function addDeclaredStory(recording: StoryRecording, input: unknown): Sto
   if (recording.moments.some((moment) => moment.origin === "declared")) throw new Error("This recording already holds the owner's words");
   // An observed entry came from the same public record that Git holds, so only the owner's own words are added.
   const written = parsed.data.events.filter((event) => event.origin !== "observed");
-  const inside = written.filter((event) => event.date >= recording.span.from && event.date <= recording.span.to);
+  const inside = written.filter((event) => event.date >= recording.span.from && event.date <= recording.span.to
+    // A recording names nobody, and any `@` could be a mention or an address, so such an entry is left out and counted.
+    && !`${event.title}${event.detail ?? ""}`.includes("@"));
   const shown = inside.map((event, index) => ({ event, index }))
     .sort((a, b) => EVENT_KINDS.indexOf(a.event.kind) - EVENT_KINDS.indexOf(b.event.kind) || a.index - b.index)
     .slice(0, MAX_DECLARED_MOMENTS).sort((a, b) => (a.event.date < b.event.date ? -1 : a.event.date > b.event.date ? 1 : a.index - b.index));
-  if (shown.length === 0) throw new Error("No entry the owner wrote falls inside the recorded days");
+  if (shown.length === 0) throw new Error("No entry the owner wrote can be shown: each is outside the recorded days or holds an @");
 
   const prefix = `https://github.com/${parsed.data.repo.trim()}`.toLowerCase();
   let kept = [...recording.moments];

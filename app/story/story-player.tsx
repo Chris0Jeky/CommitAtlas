@@ -65,6 +65,7 @@ export function StoryPlayer({ recording, poster }: { recording: StoryRecording; 
     return () => {
       window.removeEventListener("hashchange", changed);
       document.removeEventListener("click", chosen);
+      ready = false;
       engine.current = null;
       running.dispose();
     };

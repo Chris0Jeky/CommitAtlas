@@ -108,6 +108,8 @@ export async function createRelief(
 ): Promise<Relief | null> {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, preserveDrawingBuffer: options.keep ?? false, powerPreference: "low-power" });
   if (!gl) return null;
+  // A page that is gone gives its context back at once. One still in the page may be opened again on this canvas.
+  const quit = (always: boolean) => { if (always || !canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext(); return null; };
   const linear = gl.getExtension("OES_texture_float_linear") !== null;
   const size = options.size ?? 560;
   const born = new Float32Array(size * size);
@@ -115,13 +117,13 @@ export async function createRelief(
   for (let row = 0; row < size; row += 24) {
     island.fillField(born, size, row, row + 24);
     await rest();
-    if (options.signal?.aborted) return null;
+    if (options.signal?.aborted) return quit(false);
   }
   for (let index = 0; index < born.length; index += 1) born[index]! /= island.rings;
   for (let pass = 0; pass < 4; pass += 1) soften(born, size);
   await rest();
   const light = await shade(born, size, rest);
-  if (options.signal?.aborted) return null;
+  if (options.signal?.aborted) return quit(false);
   const around = blur(blur(born, size, 7), size, 7);
   const texels = new Float32Array(size * size * 4);
   for (let index = 0; index < born.length; index += 1) {
@@ -132,7 +134,7 @@ export async function createRelief(
   }
   const land = program(gl, LAND_VERTEX, LAND_FRAGMENT);
   const sea = program(gl, SEA_VERTEX, SEA_FRAGMENT);
-  if (!land || !sea) return null;
+  if (!land || !sea) return quit(true);
 
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);

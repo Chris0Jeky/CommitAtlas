@@ -10,8 +10,6 @@ const text = (max: number) => z.string().min(1).max(max).refine((value) => ![...
   const code = character.codePointAt(0)!;
   return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || DIRECTION_CONTROL.test(character);
 }), "Expected text without control characters");
-/** Any `@` in what Git says could name a person; the owner may write one, but never an address. */
-const ADDRESS = /[^\s@]@[^\s@]+\.[^\s@]/u;
 const HASH = "[0-9a-f]{40}(?:[0-9a-f]{24})?";
 /** What a moment read from Git may open: the commit or the release it names, or the recorded history between two days. */
 const COMMIT_SOURCE = new RegExp(`^/commit/${HASH}$`, "u");
@@ -65,7 +63,9 @@ const RecordingSchema = z.object({
     if (ids.has(moment.id)) fail("Moment ids must be unique");
     ids.add(moment.id);
     const words = [moment.title, moment.quote ?? "", moment.detail ?? ""];
-    if (words.some((value) => (moment.origin === "declared" ? ADDRESS.test(value) : value.includes("@")))) fail("A moment must not name a person or an address");
+    // Any `@` could be a mention or an address.
+    if (words.some((value) => value.includes("@"))) fail("A moment must not name a person or an address");
+    if (moment.mark === "count" && !(Number(/^count-(\d+)$/u.exec(moment.id)?.[1]) <= value.commits)) fail("A counted commit is past the last one recorded");
     if ((moment.origin === "declared") !== (moment.mark === "declared")) fail("Only the owner's words are declared");
     if (moment.url === null) {
       if (moment.origin !== "declared") fail("A moment read from Git must name its source");
