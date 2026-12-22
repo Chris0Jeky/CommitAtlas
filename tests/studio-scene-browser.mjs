@@ -70,6 +70,8 @@ try {
   });
   await page.goto(`${origin}/studio`, { waitUntil: "domcontentloaded", timeout: 45_000 });
   await page.waitForFunction(() => [...document.querySelectorAll("input")].some(element => Object.keys(element).some(key => key.startsWith("__reactProps"))));
+  // Scene, card and project settings sit in disclosure groups below the workbench.
+  await page.evaluate(() => document.querySelectorAll("details.studio-group").forEach(group => { group.open = true; }));
   const runPreview = async () => {
     await page.locator('button[type="submit"]').click();
     // Old images remain visible while JSON refresh is pending and must not approve copying.

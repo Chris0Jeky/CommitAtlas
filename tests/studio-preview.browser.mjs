@@ -95,7 +95,7 @@ try {
 
   await page.evaluate(() => { window.__studioFixture.failContributions = true; });
   await page.getByLabel("GitHub handle", { exact: true }).fill("octo-alt");
-  await page.getByLabel("Card theme", { exact: true }).selectOption("paper");
+  await page.getByRole("radio", { name: "Paper" }).check();
   await submit.click();
   await page.waitForFunction(() => document.querySelector('[role="status"]').textContent.includes("unavailable for this preview"));
   await page.locator(".card-atlas img").waitFor();
