@@ -1072,7 +1072,7 @@ test("the stories are served without calling GitHub, and every moment opens a so
   const shelf = await load("/story");
   assert.equal(shelf.status, 200);
   const stories = [...new Set([...(await shelf.text()).matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
-  assert.equal(stories.length, 5);
+  assert.equal(stories.length, 10);
   for (const path of stories) {
     const response = await load(path);
     assert.equal(response.status, 200, path);
