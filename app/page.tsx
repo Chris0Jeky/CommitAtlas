@@ -68,7 +68,6 @@ export default function Home() {
       <EvidenceProvider evidence={evidence}>
         <main id="main" tabIndex={-1}>
           <section className="hero shell" aria-labelledby="hero-title">
-            <span className="watermark" aria-hidden="true">01//</span>
             <div className="hero-copy">
               <p className="eyebrow"><span aria-hidden="true" /> 00 // One open-source instrument for the whole trail</p>
               <h1 id="hero-title">

@@ -42,7 +42,6 @@ export function ConsoleHeader({
 }
 
 export const LANDING_LINKS = [
-  { href: "#capabilities", label: "Capabilities" },
   { href: "#cards", label: "Examples" },
   { href: "/story", label: "Stories" },
   { href: "/gallery", label: "Gallery" },

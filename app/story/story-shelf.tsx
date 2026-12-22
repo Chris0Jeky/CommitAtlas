@@ -22,7 +22,7 @@ export function StoryShelf({ except }: { except?: string }) {
             <Link href={storyPath(recording.repo)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={storyPicturePath(recording.repo, "scene")} alt="" width={STORY_PICTURES.scene.width} height={STORY_PICTURES.scene.height} loading="lazy" />
-              <span className="shelf-name"><small>{owner}</small> <strong>{name}</strong></span>
+              <span className="shelf-name"><small>{owner} /</small> <strong>{name}</strong></span>
               <span className="shelf-about">{about}</span>
               <span className="shelf-sum">{storyLength(recording.span)} · {storyCount(recording.commits)} commits</span>
             </Link>

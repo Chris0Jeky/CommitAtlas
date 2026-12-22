@@ -283,19 +283,6 @@ button, input, select, textarea { font: inherit; }
   box-shadow: 0 0 14px currentColor;
 }
 
-/* Oversized outlined watermark numeral. Decorative; hidden from assistive tech. */
-.watermark {
-  position: absolute;
-  top: 30px;
-  right: 12px;
-  z-index: 0;
-  color: transparent;
-  font: 700 clamp(96px, 14vw, 210px)/1 var(--font-geist-sans), sans-serif;
-  letter-spacing: -0.06em;
-  pointer-events: none;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--chrome) 13%, transparent);
-}
-
 /* Corner-cut plate. 26px on chassis panels, 18px on tiles, 14px on chips. */
 .cut { clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%); }
 .cut-sm { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%); }
@@ -443,8 +430,8 @@ button, input, select, textarea { font: inherit; }
    ========================================================================== */
 
 .hero { position: relative; padding: 58px 0 36px; }
-/* The copy block is narrower than the shell, but the shell is what the watermark and the console
-   above it are measured against — so the block is constrained, not the section. */
+/* The copy block is narrower than the shell, but the shell is what the console
+   above it is measured against — so the block is constrained, not the section. */
 .hero-copy { max-width: 900px; }
 .hero h1 {
   position: relative;
@@ -1495,7 +1482,6 @@ button, input, select, textarea { font: inherit; }
   .research-bridge-status, .research-bridge-outcome a { width: 100%; }
   .research-bridge-metrics, .research-bridge-boundary { grid-template-columns: 1fr; }
   .research-bridge-metrics > div { padding: 16px; }
-  .watermark { display: none; }
   /* 4D: the fascia stacks — plotter full width, then one instrument per row. */
   .fascia-bays { grid-template-columns: 1fr; }
   .bay { border-right: 0; border-bottom: 1px solid var(--hairline); padding: 20px 18px; }
