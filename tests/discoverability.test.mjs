@@ -57,10 +57,10 @@ test("sitemap.xml lists every indexable page and claims nothing it cannot observ
   const body = await response.text();
   assert.match(body, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
   assert.match(body, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
-  for (const path of ["/", "/studio", "/gallery"]) {
+  for (const path of ["/", "/studio", "/gallery", "/story", "/story/git/git"]) {
     assert.ok(body.includes(`<loc>${new URL(path, ORIGIN).href}</loc>`), `sitemap is missing ${path}`);
   }
-  assert.equal((body.match(/<loc>/g) ?? []).length, 3);
+  assert.equal((body.match(/<loc>/g) ?? []).length, 9);
   for (const loc of body.match(/<loc>([^<]+)<\/loc>/g) ?? []) {
     assert.ok(loc.includes(`<loc>${ORIGIN}/`), `sitemap loc is not on the canonical origin: ${loc}`);
   }

@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { parseStoryRecording } from "@commit-atlas/core/story-recording";
 import { STORIES, findStory } from "./catalog";
 import { drawStoryChart } from "./charts";
-import { STORY_CHARTS, storyMarkdown, storyPicturePath } from "./pictures";
+import { INDEXABLE_PAGES } from "../site";
+import { STORY_CHARTS, storyMarkdown, storyPath, storyPicturePath } from "./pictures";
 
 const tracked = (path: string) => new URL(`../../public${path}`, import.meta.url);
 
@@ -28,6 +29,11 @@ for (const { recording, about } of STORIES) {
     }
   });
 }
+
+test("every story is listed for search engines, once", () => {
+  const listed = INDEXABLE_PAGES.filter((page) => page.startsWith("/story/"));
+  assert.deepEqual(listed.toSorted(), STORIES.map(({ recording }) => storyPath(recording.repo)).toSorted());
+});
 
 test("a story is found whatever the letter case, and an unknown one is not made up", () => {
   assert.equal(findStory("GIT", "Git")?.recording.repo, "git/git");
