@@ -66,7 +66,8 @@ export function readRepoName(text: string): string | null {
 
 interface Row { readonly sha: string; readonly date: string; readonly subject: string; readonly tree: string; readonly parents: readonly string[] }
 interface List { readonly rows: readonly Row[]; readonly last: number; readonly name: string | null }
-type Tree = Readonly<Record<string, string>>;
+/** Path to content hash. A map, because a file may be called `constructor`. */
+type Tree = ReadonlyMap<string, string>;
 
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const record = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? value as Record<string, unknown> : {});
@@ -99,10 +100,10 @@ function readList(body: unknown, link: string | null, today: string): List {
 function readTree(body: unknown): Tree | null {
   const { tree, truncated } = record(body);
   if (truncated !== false) return null;
-  const files: Record<string, string> = Object.create(null) as Record<string, string>;
+  const files = new Map<string, string>();
   for (const entry of items(tree)) {
     const { path, type, sha } = record(entry);
-    if ((type === "blob" || type === "commit") && typeof path === "string") files[path] = text(sha);
+    if ((type === "blob" || type === "commit") && typeof path === "string") files.set(path, text(sha));
   }
   return files;
 }
@@ -228,13 +229,13 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     return files;
   };
   const lastTree = await tree(head.tree);
-  const affordable = Math.max(6, Math.floor(TREE_BYTES / (Math.max(1, Object.keys(lastTree).length) * FILE_BYTES)));
+  const affordable = Math.max(6, Math.floor(TREE_BYTES / (Math.max(1, lastTree.size) * FILE_BYTES)));
 
   const compare = async (wantedTrees: readonly { readonly ring: number; readonly tree: string }[]): Promise<readonly StoryComparison[]> => {
     const trees = await Promise.all(wantedTrees.map(({ tree: sha }) => tree(sha)));
     return trees.map((files, index) => {
-      const before = trees[index - 1] ?? {};
-      return { ring: wantedTrees[index]!.ring, files: [...Object.keys(files).filter((path) => files[path] !== before[path]), ...Object.keys(before).filter((path) => !(path in files))] };
+      const before: Tree = trees[index - 1] ?? new Map();
+      return { ring: wantedTrees[index]!.ring, files: [...[...files.keys()].filter((path) => files.get(path) !== before.get(path)), ...[...before.keys()].filter((path) => !files.has(path))] };
     });
   };
   const arrivalsOf = async (from: string, stepDays: number, compared: readonly StoryComparison[]) => {

@@ -8,13 +8,16 @@ import { StoryKeep } from "../../story-keep";
 import { StoryPlayer } from "../../story-player";
 import { StoryMoments, StoryReading } from "../../story-moments";
 import { STORY_LINKS, StoryShelf } from "../../story-shelf";
+import { StoryVisit } from "../../story-visit";
 import { findStory } from "@/lib/story/catalog";
+import { STORY_REPO } from "@/lib/story/github";
+import { decodeStoryOutline } from "@/lib/story/outline";
 import { STORY_PICTURES, storyMomentPath, storyMomentPicturePath, storyPath, storyPictureAlt, storyPicturePath } from "@/lib/story/pictures";
 import { PAGE_ROBOTS, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
 import { storyCount, storyLength, storyMomentTitle } from "@/lib/story/words";
 import "../../story.css";
 
-type Props = { params: Promise<{ owner: string; repo: string }>; searchParams: Promise<{ at?: string | string[] }> };
+type Props = { params: Promise<{ owner: string; repo: string }>; searchParams: Promise<{ at?: string | string[]; i?: string | string[] }> };
 
 /** The moment a shared link names. Anything else is the whole story, never an error. */
 function momentAt(recording: StoryRecording, at: string | string[] | undefined): number | undefined {
@@ -22,10 +25,27 @@ function momentAt(recording: StoryRecording, at: string | string[] | undefined):
   return index < 0 ? undefined : index;
 }
 
+/** What a link to any other repository shows. The shape comes from the link itself, so no number is claimed here. */
+function visitMetadata(repo: string, given: string | string[] | undefined): Metadata {
+  if (!STORY_REPO.test(repo)) return {};
+  const title = `The story of ${repo}`;
+  const description = `Open it and watch ${repo} rise out of the sea as an island: the first commit is the summit, today is the shore. Your own browser reads its public history from GitHub.`;
+  const outline = typeof given === "string" && decodeStoryOutline(given) ? given : null;
+  const url = `${storyPath(repo)}${outline ? `?i=${outline}` : ""}`;
+  const { width, height } = STORY_PICTURES.share;
+  const picture = { url: `${storyPath(repo)}/picture.png${outline ? `?i=${outline}` : ""}`, width, height, alt: `${repo} as an island in a dark sea.` };
+  return {
+    // Any name leads to such a page, whether or not the repository exists, so none of them belongs in a search engine.
+    title, description, robots: { index: false, follow: true },
+    openGraph: { type: "website", siteName: SITE_NAME, url, title, description, images: [picture] },
+    twitter: { card: "summary_large_image", title, description, images: [picture] },
+  };
+}
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { owner, repo } = await params;
   const entry = findStory(owner, repo);
-  if (!entry) return {};
+  if (!entry) return visitMetadata(`${owner}/${repo}`, (await searchParams).i);
   const { recording } = entry;
   const start = momentAt(recording, (await searchParams).at);
   const moment = start === undefined ? null : recording.moments[start]!;
@@ -49,7 +69,26 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function StoryPage({ params, searchParams }: Props) {
   const { owner, repo } = await params;
   const entry = findStory(owner, repo);
-  if (!entry) notFound();
+  if (!entry) {
+    // Not one of ours: the reader's own browser asks GitHub. This server never does, so it cannot know whether it exists.
+    const name = `${owner}/${repo}`;
+    if (!STORY_REPO.test(name)) notFound();
+    const { at } = await searchParams;
+    return (
+      <>
+        <ConsoleHeader section="Story" reference="READ BY YOU" links={STORY_LINKS} />
+        <main className="story-page">
+          <StoryVisit key={name} repo={name} at={typeof at === "string" ? at : undefined} />
+          <noscript><p className="shell story-lead">Your own browser reads this repository from GitHub, and that needs JavaScript. The stories below work without it.</p></noscript>
+          <section className="shell" aria-labelledby="others-title">
+            <h2 className="story-heading" id="others-title">Ready <em>to watch</em></h2>
+            <StoryShelf />
+          </section>
+        </main>
+        <ChassisFooter note="Read from GitHub by your own browser" />
+      </>
+    );
+  }
   const { recording, about } = entry;
   const start = momentAt(recording, (await searchParams).at);
   return (

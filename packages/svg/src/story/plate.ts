@@ -764,7 +764,10 @@ function cartouche(recording: StoryRecording, look: Look, frame: Frame, growth: 
   }
   // credit
   const creditY = tall ? frame.height - 38 : frame.height - 46;
-  out.push(`<text x="${tall ? frame.width / 2 : x}" y="${creditY}" font-family="${SERIF}" font-style="italic" font-size="${tall ? 13.5 : 12}" fill="${look.muted}"${anchor}>drawn from Git history by CommitAtlas</text>`);
+  const { reading } = recording;
+  const credit = !reading ? "drawn from Git history by CommitAtlas"
+    : `${reading.every ? "read" : "partly read"} from GitHub on ${formatDate(reading.on)}, drawn by CommitAtlas`;
+  out.push(`<text x="${tall ? frame.width / 2 : x}" y="${creditY}" font-family="${SERIF}" font-style="italic" font-size="${tall ? 13.5 : 12}" fill="${look.muted}"${anchor}>${credit}</text>`);
   return out;
 }
 

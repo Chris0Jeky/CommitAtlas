@@ -18,12 +18,16 @@ const SPEEDS = [1, 2, 0.5] as const;
  * The playable scene. The server sends the finished chart, the words and the timeline, so the page
  * is complete before any script runs; the relief replaces the chart when the browser can draw it.
  */
-export function StoryPlayer({ recording, poster, start, shared = false }: {
-  recording: StoryRecording; poster: string;
+export function StoryPlayer({ recording, poster, start, shared = false, outline }: {
+  recording: StoryRecording;
+  /** The finished chart. Undefined while the browser is still drawing it. */
+  poster: string | undefined;
   /** The moment to open at, when a link names one. */
   start?: number | undefined;
   /** This site has a page for the story, so a moment has a link to share. */
   shared?: boolean;
+  /** The shape of the island, for a story whose preview picture has to be drawn from its link. */
+  outline?: string;
 }) {
   const scene = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -110,7 +114,7 @@ export function StoryPlayer({ recording, poster, start, shared = false }: {
     <section className="isle" data-mode={now.mode} data-drawn={drawn} aria-label={`The story of ${recording.repo}`} onKeyDown={keys}>
       <div className="isle-scene" ref={scene}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="isle-poster" src={poster} alt={`Chart of ${recording.repo} as an island: ${storyLength(recording.span)} of history, ${storyCount(recording.commits)} commits.`} />
+        {poster && <img className="isle-poster" src={poster} alt={`Chart of ${recording.repo} as an island: ${storyLength(recording.span)} of history, ${storyCount(recording.commits)} commits.`} />}
         <canvas ref={canvas} aria-hidden="true" />
         <div className="isle-overlay" ref={overlay} aria-hidden="true">
           {recording.areas.map((area) => <span key={area.label} data-name="" className="isle-name">{area.label}</span>)}
@@ -140,7 +144,7 @@ export function StoryPlayer({ recording, poster, start, shared = false }: {
               {moment.quote && <blockquote>{moment.quote}</blockquote>}
               {moment.detail && <p className="isle-detail">{moment.detail}</p>}
               <p className="isle-source" data-origin={moment.origin}><span>{STORY_ORIGIN_WORDS[moment.origin]}</span><StorySource moment={moment} />
-                {shared && <StoryShare path={storyMomentPath(recording.repo, moment)} title={storyMomentTitle(recording.repo, moment)} onShare={() => engine.current?.pause()} />}
+                {shared && <StoryShare path={storyMomentPath(recording.repo, moment, outline)} title={storyMomentTitle(recording.repo, moment)} onShare={() => engine.current?.pause()} />}
               </p>
             </article>
           ) : !cover && now.mode !== "ended" && (

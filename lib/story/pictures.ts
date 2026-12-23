@@ -44,8 +44,8 @@ export function storyPicturePath(repo: string, picture: StoryPicture): string {
 }
 
 /** The story opened at one of its moments. */
-export function storyMomentPath(repo: string, moment: Pick<StoryMoment, "id">): string {
-  return `${storyPath(repo)}?at=${encodeURIComponent(moment.id)}`;
+export function storyMomentPath(repo: string, moment: Pick<StoryMoment, "id">, outline?: string): string {
+  return `${storyPath(repo)}?at=${encodeURIComponent(moment.id)}${outline ? `&i=${outline}` : ""}`;
 }
 
 /** The size is `STORY_PICTURES.share`. */
