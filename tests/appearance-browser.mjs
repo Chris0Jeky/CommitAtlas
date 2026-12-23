@@ -40,7 +40,6 @@ const screenshot = async (name, locator = page, options = {}) => {
   const bytes = await locator.screenshot({ path: path.join(out, name), ...options });
   report.screenshots[name] = { sha256: digest(bytes), bytes: bytes.length };
 };
-let measured = false;
 try {
   if (process.env.EXPECTED_BROWSER_VERSION) assert.equal(report.browser, process.env.EXPECTED_BROWSER_VERSION, "selected browser must match the qualification pin");
   await page.route("**/*", async route => {
@@ -49,13 +48,8 @@ try {
     if (url.pathname.startsWith("/api/v1/") && url.pathname !== "/api/v1/health") {
       assert.equal(url.searchParams.get("demo"), "true", "appearance QA must never request live GitHub data");
     }
-    try {
-      const response = await route.fetch({ url: production ? url.href : `${backend}${url.pathname}${url.search}`, timeout: 30_000 });
-      await route.fulfill({ response });
-    } catch (error) {
-      // The last page still asks for scripts while it is taken down. Until everything is measured, a failed answer fails the run.
-      if (!measured) throw error;
-    }
+    const response = await route.fetch({ url: production ? url.href : `${backend}${url.pathname}${url.search}`, timeout: 30_000 });
+    await route.fulfill({ response });
   });
   await page.goto(`${origin}/gallery`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { level: 1 }).waitFor();
@@ -179,8 +173,8 @@ try {
   await writeFile(path.join(out, "failure.json"), `${JSON.stringify(report, null, 2)}\n`);
   throw error;
 } finally {
-  // The last page may still be fetching a script. Closing under a request that is being answered fails the whole run.
-  measured = true;
-  await page.unrouteAll({ behavior: "wait" });
+  // Everything is measured by now. The last page may still be fetching a script, and Playwright can refuse the
+  // answer to it ("Route is already handled") while the page is taken down, which must not fail a finished run.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   await browser.close();
 }

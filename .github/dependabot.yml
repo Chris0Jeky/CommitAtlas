@@ -15,7 +15,7 @@ updates:
         update-types: ["version-update:semver-major"]
       # typescript-eslint accepts TypeScript below 6.1 (8.77.0, 2026-12-23). Remove this when it takes 7.
       - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
+        versions: [">=6.1"]
       # Version 2 reads cloudflare.config.ts and no longer wrangler.jsonc, which the deploy script and the
       # Worker type check still use. Remove this with that migration.
       - dependency-name: "@cloudflare/vite-plugin"

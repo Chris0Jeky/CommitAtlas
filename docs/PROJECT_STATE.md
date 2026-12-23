@@ -139,13 +139,14 @@ timestamp, age/skew and count guards remain.
 
 The read-only `profile-adoption-browser-evidence.yml` workflow qualifies the actual logged-out
 profile in pinned Chromium 143.0.7499.4 and Firefox 144.0.2. Its checked-in target binds the exact
-published profile commit and successful refresh named above, and checks selected URL/body hashes, semantic readings, responsive geometry, stable
-DOM identity, measured ambient movement and exact still frames. On reviewed source
+published profile commit and successful refresh named above, and checks selected URL/body hashes,
+semantic readings, responsive geometry, stable DOM identity, measured ambient movement and exact still frames. The receipt
+below is from the pin before this one (`0e62a1b`, refresh `49931669628`). On reviewed source
 `db627c9393f8854d79002de9da3814e761d99972`, [Profile evidence 49961367124](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124)
 passed both browsers with 16 accepted rows, 48 timed frames and 32 adjacent-frame comparisons; every
 ambient row moves, every reduced-motion row is pixel-identical, and maximum screenshot lateness was
 106.9 ms (Chromium) and 157 ms (Firefox), under the unchanged 1,000 ms bound. Every selected final
-SVG body matches the pinned manifest, through GitHub raw redirect to `raw.githubusercontent.com`.
+SVG body matched the manifest pinned then, through GitHub raw redirect to `raw.githubusercontent.com`.
 Artifacts: [Chromium 17074756658](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074756658),
 [Firefox 17074780428](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074780428).
 The same source passed [Quality gate 49961367146](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367146)
