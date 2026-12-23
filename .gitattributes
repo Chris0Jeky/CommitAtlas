@@ -1,3 +1,5 @@
 tests/fixtures/motion-probes/*.svg text eol=lf
 public/pulseboard.js text eol=lf
 action/dist/* text eol=lf
+research-contracts/lens-projection/v1/showcase.fixture.json text eol=lf
+packages/static/tests/fixtures/story/* text eol=lf

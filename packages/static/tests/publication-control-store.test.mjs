@@ -253,12 +253,13 @@ test("ancestor swaps after the target check stop writes and cleanup before outsi
 });
 
 test("a swap inside exclusive open is detected before payload bytes are written", async t => {
-  let victim, directory, outside, armed = false;
+  let victim, directory, outside, armed = false, swapped = false;
   const storage = { ...nodePublicationStorage, async open(file, ...args) {
     if (armed && file === victim) {
       armed = false;
       await fs.rename(directory, `${directory}-saved`);
       await fs.symlink(outside, directory, process.platform === "win32" ? "junction" : "dir");
+      swapped = true;
     }
     return fs.open(file, ...args);
   } };
@@ -270,8 +271,14 @@ test("a swap inside exclusive open is detected before payload bytes are written"
   await fs.mkdir(outside);
   armed = true;
   await assert.rejects(f.store.writeArtifact(f.id, 0, "atlas.svg", "staged", f.next.get("0:atlas.svg")));
+  assert.ok(swapped, "the directory was swapped before the open");
   // Path-based open can still create an empty file: this is a production blocker.
-  assert.equal((await fs.stat(path.join(outside, "atlas.svg"))).size, 0);
+  // Windows may refuse the exclusive create through a junction (EEXIST), which leaves no file at all.
+  const escaped = await fs.stat(path.join(outside, "atlas.svg")).catch(error => {
+    if (process.platform === "win32" && error.code === "ENOENT") return { size: 0 };
+    throw error;
+  });
+  assert.equal(escaped.size, 0);
 });
 
 test("regular-file entry checks reject directories, hard links and file symlinks", async t => {
