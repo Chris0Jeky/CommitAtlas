@@ -968,6 +968,7 @@ test("a first commit too far back for one question is found from a commit halfwa
   assert.equal(recording.commits, plain.commits);
   assert.ok(fake.asked.length <= MOST_CALLS);
   assert.equal(fake.asked.filter((path) => path.endsWith("&per_page=100&page=30")).length, 1, "the page that failed is not asked again");
+  assert.deepEqual(fake.asked.filter((path) => path.includes("&per_page=1&page=")).map((path) => path.split("&page=")[1]), ["1500"], "nor the numbered commits beside it");
 });
 
 test("with few questions left the way over a commit halfway ends in the next hour", async () => {

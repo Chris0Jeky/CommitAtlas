@@ -428,7 +428,8 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const versions = releases.some(({ name }) => weigh(name)) ? []
     : (await tagList()).flatMap((tag) => { const weight = weigh(tag.name); return weight ? [{ ...tag, tier: weight.tier }] : []; });
   const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
-  const wantedNumbers = [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2);
+  // The early numbered commits lie nearly as far back as the first one. Out of its reach, they are too.
+  const wantedNumbers = whole.path === commits ? [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2) : [];
   const older = missingMajors([...releases, ...versions].map(({ name }) => name), repo.split("/")[1]);
   const spread = <T,>(all: readonly T[], most: number) => Array.from({ length: Math.min(most, all.length) }, (_, index) => all[Math.floor(index * (all.length / Math.min(most, all.length)))]!);
   const wantedMajors = spread(older, Math.max(GUESSED_TAGS, DATED_TAGS - best.length)).map((name) => ({ name, at: `refs/tags/${encodeURIComponent(name)}`, guessed: true }));
