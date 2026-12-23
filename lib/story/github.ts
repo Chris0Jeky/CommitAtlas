@@ -206,6 +206,11 @@ class Questions {
     return new StoryReadError("hour", "The questions GitHub answers in one hour are used up.", until, this.done);
   }
 
+  /** What GitHub still answers in this hour, as far as it said. */
+  get rest(): number { return this.left; }
+  /** Counts a question whose failure is remembered, so that the plan stays the same. */
+  pass() { this.step(); }
+
   private step() { this.done += 1; this.tell(this.doing, this.planned); }
   private async turn() {
     if (this.busy >= AT_ONCE) await new Promise<void>((go) => { this.waiting.push(go); });
@@ -289,7 +294,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const { left } = await questions.hour();
   const begun = await reader.store?.get("budget");
   if (typeof begun !== "number" && left < FEWEST_CALLS) throw questions.over();
-  const budget = typeof begun === "number" ? begun : Math.min(MOST_CALLS, left);
+  let budget = typeof begun === "number" ? begun : Math.min(MOST_CALLS, left);
   if (budget !== begun) await reader.store?.set("budget", budget);
 
   questions.tell("Finding the first page of its history", 12);
@@ -400,10 +405,16 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     : await list(`${commits}&per_page=100&page=${newest.last}`, newest.last * 100 > (reader.far ?? FAR) ? "extra" : newest.last * 100 > slow ? "second" : "must");
   let total = (newest.last - 1) * 100 + (oldest?.rows.length ?? 0);
   if (!oldest || oldest.failed) {
+    if (!oldest) questions.pass();
     oldest = null;
     await reader.store?.set("halfway", true);
-    // With too few left for this way the reading makes a new plan in the next hour.
-    if (budget - questions.done < FEWEST_CALLS - 3 + HALFWAY_CALLS) { await reader.store?.set("budget", null); throw questions.fail(questions.over()); }
+    // A plan too small for this way is made anew, now or in the next hour. None of its later questions were asked yet.
+    const enough = () => budget - questions.done >= FEWEST_CALLS - 3 + HALFWAY_CALLS;
+    if (!enough()) {
+      budget = Math.min(MOST_CALLS, questions.done + questions.rest);
+      await reader.store?.set("budget", enough() ? budget : null);
+      if (!enough()) throw questions.fail(questions.over());
+    }
     // Too far for one question, so it is asked again from a commit about halfway, which has a last page of its own.
     const all = await list(`${commits}&per_page=1`);
     total = all.last;

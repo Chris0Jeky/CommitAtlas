@@ -1,5 +1,5 @@
 import {
-  MAX_STORY_MOMENTS, STORY_BINS, STORY_RECORDING_KIND, STORY_RECORDING_VERSION, storyDate, storyDay,
+  MAX_STORY_MOMENTS, STORY_BINS, STORY_RECORDING_KIND, STORY_RECORDING_VERSION, storyDate, STORY_NEAR_FIRST, storyDay,
   type StoryArea, type StoryMoment, type StoryRecording, type StoryRing,
 } from "./story.js";
 import {
@@ -210,7 +210,7 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
     const quote = quoteSubject(commit.subject);
     candidates.push({ moment: { ...moment, date: commit.date, ...(quote ? { quote } : {}), url: commitUrl(commit.sha) }, sha: commit.sha });
   };
-  tell({ id: "first", mark: "first", origin: "observed", title: !history.every && history.near ? "The earliest commit found" : "The first commit", bin: null }, known[0]!);
+  tell({ id: "first", mark: "first", origin: "observed", title: !history.every && history.near ? STORY_NEAR_FIRST : "The first commit", bin: null }, known[0]!);
 
   for (const { tag, version } of chooseVersions(input.tags, repo, from, days)) {
     candidates.push({

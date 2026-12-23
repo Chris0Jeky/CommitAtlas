@@ -120,3 +120,8 @@ export function storyRingAt(recording: Pick<StoryRecording, "span" | "stepDays" 
   const ring = (storyDay(date) - storyDay(recording.span.from)) / recording.stepDays;
   return Math.min(recording.rings.length, Math.max(0, ring));
 }
+
+/** The title of the first moment when the reading could not tell that nothing is older. */
+export const STORY_NEAR_FIRST = "The earliest commit found";
+/** What the summit is: the first commit, or only the earliest one a reading found. */
+export const storySummit = (recording: Pick<StoryRecording, "moments">) => (recording.moments.some(({ mark, title }) => mark === "first" && title === STORY_NEAR_FIRST) ? "the earliest commit found" : "the first commit");

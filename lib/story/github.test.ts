@@ -990,6 +990,35 @@ test("with few questions left the way over a commit halfway ends in the next hou
   assert.equal(fake.asked.filter((path) => path.endsWith("&per_page=100&page=30")).length, 1, "what was out of reach is not asked again");
 });
 
+test("cut off anywhere on the way over a commit halfway, a reading goes on with the same plan", async () => {
+  const history = longHistory();
+  for (const remaining of [41, 60]) {
+    const github = () => { const fake = new FakeGitHub(history); fake.reach = 1_700; fake.remaining = remaining; return fake; };
+    const whole = github();
+    const straight = await read(whole, LONG_TODAY, { store: new MemoryStore(), far: 1_000 });
+    assert.ok(whole.answered.length > 30);
+    for (let stop = 3; stop < whole.answered.length; stop += 1) {
+      const store = new MemoryStore();
+      const fake = github();
+      fake.takenByOthersAfter = stop;
+      assert.equal((await troubleOf(read(fake, LONG_TODAY, { store, far: 1_000 }))).trouble, "hour", `after ${stop}`);
+      fake.takenByOthersAfter = Infinity; fake.remaining = 60;
+      assert.deepEqual(await read(fake, LONG_TODAY, { store, far: 1_000 }), straight, `after ${stop} of ${remaining}`);
+      assert.equal(new Set(fake.answered).size, fake.answered.length, "nothing answered is asked twice");
+    }
+  }
+});
+
+test("a small plan from an hour that has passed is made anew at once", async () => {
+  const store = new MemoryStore();
+  await store.set("budget", 15);
+  const fake = new FakeGitHub(longHistory());
+  fake.reach = 1_700;
+  const recording = await read(fake, LONG_TODAY, { store, far: 1_000 });
+  assert.equal(recording.reading!.short, false);
+  assert.ok(fake.asked.length <= MOST_CALLS);
+});
+
 test("any number of questions left is enough for the way over a commit halfway, or waits for the hour", async () => {
   const history = longHistory("tags");
   for (const mostFiles of [Infinity, history.head!.files.size - 1]) for (const reach of [1_700, 1_300]) for (let left = 12; left <= 60; left += 1) {

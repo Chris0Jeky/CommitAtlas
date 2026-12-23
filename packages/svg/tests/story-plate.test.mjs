@@ -106,6 +106,15 @@ test("the plate is a well-formed, sized, accessible image with a real title and 
   }
 });
 
+test("a first commit that may not be the first is not called so", () => {
+  const plain = recording();
+  const near = renderStoryPlate(recording({ moments: plain.moments.map((moment) => (moment.mark === "first" ? { ...moment, title: "The earliest commit found" } : moment)) }));
+  assert.match(near, /Summit: the earliest commit found\./u);
+  assert.match(near, /The summit is the earliest commit found,/u);
+  assert.doesNotMatch(near, /the first commit/iu);
+  assert.match(renderStoryPlate(plain), /Summit: the first commit\./u);
+});
+
 test("title, description and visible numbers match the recording exactly", () => {
   const svg = renderStoryPlate(heavy("git/git"), { layout: "tall" });
   const document = assertWellFormedXml(svg);
