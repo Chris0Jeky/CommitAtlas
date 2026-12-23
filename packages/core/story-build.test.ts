@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAX_STORY_RECORDING_BYTES, STORY_BINS, storyDate, storyDay } from "./src/story.js";
-import { buildStoryRecording, quoteSubject, stringifyStoryRecording, versionWeight, type RecordedCommit } from "./src/story-build.js";
+import { buildStoryRecording, quoteSubject, missingMajors, stringifyStoryRecording, versionWeight, type RecordedCommit } from "./src/story-build.js";
 import { parseStoryRecording } from "./src/story-recording.js";
 
 const HEAD = "a".repeat(40);
@@ -144,6 +144,15 @@ describe("buildStoryRecording", () => {
     const tagged = build(history(), { tags: [{ name: "name-3_0_0", sha: sha(60), date: plus("2020-01-01", 180) }] });
     expect(tagged.moments.filter((moment) => moment.mark === "release").map((moment) => [moment.title, moment.detail])).toEqual([["Version 3.0.0", "Git tag name-3_0_0."]]);
     for (const name of ["rc-8_24_0", "tiny-curl-8_4_0", "curl-8_10_0-pre1", "curl8_10_0", "8_10.0", "curl-8_10.0", "2026_12_22"]) expect(versionWeight(name, "curl"), name).toBeUndefined();
+  });
+
+  it("spells the older major versions like the newest one, and leaves out those it has", () => {
+    expect(missingMajors(["v4.2.1", "v4.0.0", "v2.0.0", "nightly"])).toEqual(["v1.0.0", "v3.0.0"]);
+    expect(missingMajors(["curl-8_10_0"], "curl").slice(0, 2)).toEqual(["curl-1_0_0", "curl-2_0_0"]);
+    expect(missingMajors(["release-3.1"])).toEqual(["release-1.0", "release-2.0", "release-3.0"]);
+    expect(missingMajors(["12"])).toHaveLength(11);
+    expect(missingMajors(["v3.1.1.2", "v3.1.0"])).toEqual(["v1.0.0", "v2.0.0", "v3.0.0"]);
+    for (const names of [[], ["nightly"], ["v0.9.0"], ["2024.1.0"], ["v1.0.0", "v1.4.0"]]) expect(missingMajors(names)).toEqual([]);
   });
 
   it("finds quiet stretches, counting merges as commits, and the return after one", () => {

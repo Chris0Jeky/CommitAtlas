@@ -98,7 +98,11 @@ at most 48 (`lib/story/github.ts`):
 | a longer one: the first page of all, then the count and the last commit at up to 19 equal steps of time | up to 19 |
 | the whole file tree at the end of each step, where it changed | up to 26 |
 | the first commit in each of the 4 largest late areas | up to 4 |
-| releases or tags; the day of up to 5 tags; the two numbered commits | up to 9 |
+| releases, or tags where no release is a version; up to 5 tags for their day; the two numbered commits | up to 9 |
+
+GitHub lists only the newest 100 releases, which for a busy project are all of one or two major versions. So the first
+version of each older major number is asked for by the name it would have (`v2.0.0` when the newest is `v8.4.0`), at
+most 5 of them, spread evenly. A name that does not exist is an answer too, and tells nothing on the page.
 
 Two neighbouring file trees are compared, which gives exactly the files that differ between the two dates and
 nothing of what happened in between. Such a recording has a `reading` block: `on` (the day), `calls`, `every`

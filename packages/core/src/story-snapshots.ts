@@ -262,7 +262,7 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
       history.every ? "Merge commits are not counted." : "Merge commits are counted, because GitHub's own count includes them.",
       "Dates are committer dates, so rebased or imported history can sit later than it was written. A commit dated after the last day is shown on it.",
       "File changes measure where work happened, not quality, effort or impact. A rename counts in both places.",
-      "At most the newest 100 releases or tags were looked at.",
+      history.every ? "At most the newest 100 tags were looked at." : "At most the newest 100 releases or tags were looked at, and up to 5 older major versions were asked for by name.",
       "No author, committer or email is kept.",
     ],
   };

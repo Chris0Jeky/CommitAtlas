@@ -170,7 +170,10 @@ class FakeGitHub {
     const since = query.get("since");
     const until = query.get("until");
     const path = query.get("path");
-    const rows = this.reachable(query.get("sha") ?? this.history.head?.sha ?? "").filter((commit) => (!since || Date.parse(commit.at) >= Date.parse(since))
+    const asked = query.get("sha") ?? this.history.head?.sha ?? "";
+    const start = asked.startsWith("refs/tags/") ? this.history.tags.find(({ name }) => name === asked.slice("refs/tags/".length))?.sha : asked;
+    if (start === undefined) return this.reply(404, { message: "Not Found" });
+    const rows = this.reachable(start).filter((commit) => (!since || Date.parse(commit.at) >= Date.parse(since))
       && (!until || Date.parse(commit.at) <= Date.parse(until))
       && (!path || (commit.parents.length < 2 && [...commit.changes.keys()].some((file) => file === path || file.startsWith(`${path}/`)))));
     return this.page(url, rows, (commit) => ({
@@ -543,6 +546,24 @@ test("a subject with an address in it is not kept, not even for resuming", async
   const store = new MemoryStore();
   const recording = await read(new FakeGitHub(history), SHORT_TODAY, { store });
   assert.doesNotMatch(inspect([store.kept, recording], { depth: Infinity, maxArrayLength: Infinity }), /jane/u);
+});
+
+test("the first of each older major version is found by its name, and one that never was costs nothing but the question", async () => {
+  const history = longHistory("tags");
+  const all = history.all();
+  // GitHub lists the newest hundred releases, all of the ninth and tenth major version.
+  for (let minor = 0; minor < 100; minor += 1) history.releases.push({ tag: `v${minor < 50 ? 10 : 9}.${minor % 50}.0`, date: day(1_500 - minor) });
+  history.tags.splice(4, 1); // no v5.0.0
+  const fake = new FakeGitHub(history);
+  const store = new MemoryStore();
+  const recording = await read(fake, LONG_TODAY, { store });
+  const named = fake.asked.filter((path) => path.includes("refs/tags/")).map((path) => /refs\/tags\/([^&]+)/u.exec(path)![1]);
+  assert.deepEqual(named, ["v1.0.0", "v2.0.0", "v4.0.0", "v5.0.0", "v7.0.0"]);
+  const versions = momentsOf(recording, "release").map(({ title }) => title);
+  for (const version of ["1.0.0", "2.0.0", "4.0.0", "7.0.0"]) assert.ok(versions.includes(`Version ${version}`), `${version} in ${versions.join()}`);
+  assert.ok(!versions.includes("Version 5.0.0"));
+  assert.equal(momentsOf(recording, "release").find(({ title }) => title === "Version 1.0.0")!.date, all[330]!.at.slice(0, 10));
+  assert.ok(fake.asked.length <= MOST_CALLS);
 });
 
 /* What GitHub may answer. */
