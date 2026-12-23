@@ -9,7 +9,7 @@ Hosted last-good resilience uses one non-secret Workers KV binding.
 | Piece | Source | Deployed as |
 | --- | --- | --- |
 | App Router server, `/api/v1/*` routes, all eight SVG cards | `app/`, `lib/`, `worker/index.ts` | The Worker script (`dist/server/index.js`) |
-| Landing page and Studio client bundles, `og.png` | `app/`, `public/` | Worker static assets (`dist/client/`) |
+| Landing page and Studio client bundles, share pictures | `app/`, `public/` | Worker static assets (`dist/client/`) |
 
 `vite build` writes both, plus a deploy-ready `dist/server/wrangler.json` derived from the root
 [`wrangler.jsonc`](../wrangler.jsonc). Do not hand-edit the generated file — change `wrangler.jsonc`.

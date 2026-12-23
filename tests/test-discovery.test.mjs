@@ -8,6 +8,9 @@ import test from "node:test";
 const RUN_ELSEWHERE = new Map([
   ["packages/core/core.test.ts", "packages/core/vitest.config.ts include"],
   ["packages/core/lens.test.ts", "packages/core/vitest.config.ts include"],
+  ["packages/core/story-build.test.ts", "packages/core/vitest.config.ts include"],
+  ["packages/core/story-declared.test.ts", "packages/core/vitest.config.ts include"],
+  ["packages/core/story-history.test.ts", "packages/core/vitest.config.ts include"],
 ]);
 
 const root = new URL("..", import.meta.url);

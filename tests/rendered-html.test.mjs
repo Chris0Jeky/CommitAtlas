@@ -44,7 +44,7 @@ function htmlSecurityPolicy(response) {
 }
 
 test("the built Worker hardens every HTML document, including its not-found page", async () => {
-  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/missing-security-fixture", 404]]) {
+  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/story", 200], ["/story/git/git", 200], ["/story/octocat/nothing", 404], ["/missing-security-fixture", 404]]) {
     const response = await render(path);
     assert.equal(response.status, status, path);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
@@ -58,6 +58,7 @@ test("the built Worker hardens every HTML document, including its not-found page
     assert.deepEqual(policy.get("style-src"), ["'self'", "'unsafe-inline'"]);
     assert.deepEqual(policy.get("font-src"), ["'self'"]);
     assert.deepEqual(policy.get("img-src"), ["'self'", "data:", "blob:"]);
+    assert.deepEqual(policy.get("media-src"), ["'self'", "blob:"], "a film made in the browser plays from a blob");
     assert.deepEqual(policy.get("connect-src"), ["'self'", "https://pulseboard-observatory.commit-atlas.workers.dev"]);
     await response.text();
   }
@@ -1066,6 +1067,25 @@ async function registeredGalleryCount() {
   return cardCount + sceneCount + findingCount;
 }
 
+test("the stories are served without calling GitHub, and every moment opens a source inside its repository", async () => {
+  const load = (path) => withMockedFetch(() => { throw new Error("stories must not call GitHub"); }, () => request(path));
+  const shelf = await load("/story");
+  assert.equal(shelf.status, 200);
+  const stories = [...new Set([...(await shelf.text()).matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
+  assert.equal(stories.length, 10);
+  for (const path of stories) {
+    const response = await load(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    const repo = path.slice("/story/".length);
+    const moments = /<section\b[^>]*id="moments"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const sources = [...moments.matchAll(/href="(https:[^"]+)"/g)].map((match) => match[1]);
+    assert.ok(sources.length >= 5, path);
+    for (const source of sources) assert.ok(source.startsWith(`https://github.com/${repo}/`), source);
+    assert.match(html, /What this recording does not know/, path);
+  }
+});
+
 test("the gallery lists every registered output without calling GitHub", async () => {
   const load = () => withMockedFetch(() => {
     throw new Error("gallery must not call GitHub");
@@ -1154,4 +1174,10 @@ test("the gallery lists every registered output without calling GitHub", async (
   assert.equal(cached.headers.get("etag"), etag);
   assert.deepEqual(htmlSecurityPolicy(cached), htmlSecurityPolicy(first));
   assert.equal(await cached.text(), "");
+});
+
+test("the home page shows the island before it explains itself", async () => {
+  const html = await (await render("/")).text();
+  const order = ['id="hero-title"', 'class="hero-story"', 'class="lede"'].map((mark) => html.indexOf(mark));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order));
 });

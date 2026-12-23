@@ -6,14 +6,16 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const clientSource = fs.readFileSync(path.join(root, "app/studio/studio-client.tsx"), "utf8");
-// Shared repository rule mirrored from packages/github/src/validation.ts (do not change the API rule).
-const REPOSITORY = /^(?!\.\.?$)[a-z\d._-]{1,100}$/i;
+// The rule the API enforces, read from its source: a looser copy in the Studio lets a refused name through unexplained.
+const ruleOf = (source, name) => new RegExp(`const ${name} = (/.+/i);`, "u").exec(source)?.[1];
+const sharedSource = fs.readFileSync(path.join(root, "packages/github/src/validation.ts"), "utf8");
+const urlsSource = fs.readFileSync(path.join(root, "app/studio/studio-urls.ts"), "utf8");
+const sharedRule = ruleOf(sharedSource, "REPOSITORY");
+const REPOSITORY = new RegExp(sharedRule.slice(1, -2), "i");
 
 test("invalid repo name is blocked before any board fetch with a validation notice", () => {
-  assert.ok(
-    clientSource.includes("^(?!\\.\\.?$)[a-z\\d._-]{1,100}$"),
-    "studio client must mirror the shared REPOSITORY rule",
-  );
+  assert.equal(ruleOf(clientSource, "REPOSITORY"), sharedRule, "studio client must mirror the shared REPOSITORY rule");
+  assert.equal(ruleOf(urlsSource, "STUDIO_HANDLE_PATTERN"), ruleOf(sharedSource, "HANDLE"), "the Studio must mirror the shared HANDLE rule");
   assert.match(clientSource, /REPOSITORY\.test\(/);
 
   const validationIndex = clientSource.indexOf("REPOSITORY.test(");

@@ -14,6 +14,9 @@ import { summariseCiStates } from "@/lib/health";
 import { compactCount, signedPercent } from "@/lib/instruments";
 import { LANDING_DAYS, landingSnapshotSync } from "@/lib/landing";
 import { PAGE_ROBOTS, SOURCE_REPOSITORY } from "@/lib/site";
+import { STORIES } from "@/lib/story/catalog";
+import { STORY_PICTURES, storyPath, storyPictureAlt, storyPicturePath } from "@/lib/story/pictures";
+import { storyCount, storyLength } from "@/lib/story/words";
 
 // Only the indexing directive. Title, description, canonical, and the social cards all come from
 // the root layout, which already describes this page.
@@ -31,6 +34,19 @@ export const dynamic = "force-dynamic";
  * value on this page is typed in, and none of it costs a GitHub request, so the front page cannot
  * be taken down by a rate limit and cannot drift away from what the routes actually render.
  */
+/** One real project, drawn from its own Git history, as the way in to the stories. */
+function HeroStory() {
+  const { recording } = STORIES[0]!;
+  const { width, height } = STORY_PICTURES.scene;
+  return (
+    <Link className="hero-story" href={storyPath(recording.repo)}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={storyPicturePath(recording.repo, "scene")} alt={storyPictureAlt(recording)} width={width} height={height} />
+      <span><strong>{storyLength(recording.span)} of {recording.repo.split("/")[1]}, as an island</strong><small>{storyCount(recording.commits)} real commits. Play the story <i aria-hidden="true">→</i></small></span>
+    </Link>
+  );
+}
+
 export default function Home() {
   const snapshot = landingSnapshotSync();
   const { metrics, profile } = snapshot;
@@ -52,20 +68,22 @@ export default function Home() {
       <EvidenceProvider evidence={evidence}>
         <main id="main" tabIndex={-1}>
           <section className="hero shell" aria-labelledby="hero-title">
-            <span className="watermark" aria-hidden="true">01//</span>
             <div className="hero-copy">
               <p className="eyebrow"><span aria-hidden="true" /> 00 // One open-source instrument for the whole trail</p>
               <h1 id="hero-title">
                 Your GitHub work,<br />
                 <em>mapped clearly.</em>
               </h1>
+            </div>
+            <HeroStory />
+            <div className="hero-rest">
               <p className="lede">
                 Explore a clearly labelled synthetic example, then generate your own portfolio from
                 public GitHub evidence. CommitAtlas ships hosted SVG cards and scenes, ten static card
                 types, an HTML project dashboard, and a credential-free GitHub Action.
               </p>
               <p className="hero-disclosure">
-                This landing page uses deterministic octocat data. It does not represent your account
+                The cards on this page use deterministic octocat data. They do not represent your account
                 until you run a Studio preview or generate a static snapshot.
               </p>
               <div className="hero-actions">

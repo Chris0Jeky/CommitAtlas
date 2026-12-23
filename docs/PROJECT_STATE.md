@@ -5,6 +5,34 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Project stories — 2026-12-22
+
+`/story` and `/story/<owner>/<name>` play a repository's Git history as an island: summit = first commit,
+shore = last day recorded, contour = a step of time, direction = a place in the file tree, silence = a
+cliff. Ten recordings of public repositories (git, cpython, react, curl, redis, d3, jquery, excalidraw, kilo and this
+one, all as of 2026-12-22) are tracked in `lib/story/recordings/`, made from full clones by `commitatlas
+record`; the pages call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
+`declared`, and each one from Git opens its source.
+
+Charts and pictures are static files in `public/islands/`, so the Worker renders none. The `-grow` charts raise the
+island from the first commit to the shore, twice in 44 seconds, and rest as the still chart; a reader who prefers less
+motion sees only that.
+The top of `/story` lays every story in one sea (`renderStoryArchipelago`, at most 12 projects): a colour is one date on
+every island, breadth is the logarithm of the commits, and a place in the sea means nothing. "Raise your own" does the
+same for the histories opened on one visit.
+`npm run story:charts` redraws the charts (`test:story` fails when a tracked chart is not what its
+recording draws); `scripts/story-pictures.mjs` retakes the pictures and needs a browser with WebGL.
+`/story/<owner>/<name>?at=<moment id>` opens a story at one moment, and "Share this moment" hands on that link. A preview
+of it shows the island as it stood that day (`public/islands/<owner>--<name>/<id>.jpg`). The other pages' previews are
+`public/share/*.jpg`, from the same script (`--only pages`).
+"Make a film" records the story in the reader's browser with `MediaRecorder`, about 33 seconds, 1080 x 1350 or 1920 x
+1080, 7 to 9 MB; nothing is uploaded. `lib/story/film.ts` holds its pace and its choice of at most seven moments.
+Without WebGL the page shows the chart in place of the scene. "Raise your own" reads one `git log` file in
+the browser and sends nothing; a `commitatlas-story` export can then add the owner's words. The recorder is
+in the source CLI only: no Action output and no npm release. Rules: `docs/STORY_RECORDING.md`.
+
+The Studio's first screen now shows a card beside its controls at once, on a phone too (#493).
+
 ## Repository story export — 2026-12-20
 
 The static generator's optional `story` config emits `story.json` (`commitatlas-story` v1) and a

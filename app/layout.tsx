@@ -4,13 +4,14 @@ import "./globals.css";
 import { ObservatoryRouteBridge } from "./observatory-route-bridge";
 import { PULSEBOARD_ROUTE_BOOTSTRAP } from "@/lib/observatory-route";
 import { CHASSIS_THEMES, CHASSIS_THEME_BOOTSTRAP, DEFAULT_CHASSIS_THEME } from "@/lib/chassis";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN, SITE_TAGLINE } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN, SITE_TAGLINE, sharePicture } from "@/lib/site";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const title = `${SITE_NAME} — ${SITE_TAGLINE}`;
 const social = "Accessible GitHub cards and a truthful project-health dashboard in one open-source toolkit.";
+const picture = sharePicture("home", "Your GitHub work, mapped clearly. Beside the words, 21 years of git/git drawn as an island.");
 
 /**
  * Site-wide metadata only.
@@ -44,9 +45,9 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_GB",
     url: "/",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "CommitAtlas — your GitHub work, mapped clearly" }],
+    images: [picture],
   },
-  twitter: { card: "summary_large_image", title, description: social, images: ["/og.png"] },
+  twitter: { card: "summary_large_image", title, description: social, images: [picture] },
 };
 
 export const viewport: Viewport = {

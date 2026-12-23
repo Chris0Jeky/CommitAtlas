@@ -51,6 +51,21 @@ import {
   whenPulseboardReady,
 } from "@/lib/pulseboard";
 import { fetchJson } from "./studio-fetch";
+import { StudioBenchStage, StudioThemeSwatches } from "./studio-bench";
+import {
+  resolveStudioStage,
+  studioDraftFromPreview,
+  hasDuplicateStudioRepository,
+  studioFieldIssues,
+  studioFieldMessageId,
+  studioProjectFieldId,
+  studioDraftMatchesPreview,
+  studioMotionHint,
+  studioPreviewRetention,
+  studioRetainedNote,
+  studioStageNote,
+  STUDIO_HANDLE_FIELD_ID,
+} from "./studio-draft";
 import { StudioCardPreview } from "./studio-card-preview-image";
 import { StudioScenePreview } from "./studio-scene-preview-image";
 import { StudioPreviewButtons } from "./studio-svg-preview";
@@ -129,6 +144,8 @@ interface PreviewConfiguration {
   scenes: readonly string[];
   hasContributions: boolean;
   hasLanguages: boolean;
+  /** The projects exactly as typed when this preview ran, which "Restore last preview settings" writes back. */
+  draftProjects: ProjectDraft[];
 }
 
 const starterProjects: ProjectDraft[] = [
@@ -166,7 +183,20 @@ const starterContributions: ContributionSnapshot = {
 let nextProjectId = 3;
 const PLACEHOLDER_BASE_URL = "https://your-commitatlas-host.example";
 // Client-side mirror of the shared REPOSITORY rule in packages/github/src/validation.ts.
-const REPOSITORY = /^(?!\.\.?$)[a-z\d._-]{1,100}$/i;
+const REPOSITORY = /^(?!\.{1,2}$)(?!.*\.\.)[a-z\d._-]{1,100}$/i;
+
+/** Moves focus to a refused field once the render that opens its group has committed. */
+function focusStudioField(fieldId: string | undefined) {
+  if (!fieldId) return;
+  globalThis.setTimeout(() => {
+    if (typeof document === "undefined") return;
+    const field = document.getElementById(fieldId);
+    if (!field) return;
+    // A group the person closed by hand must not swallow the focus: open every panel around the field.
+    for (let panel = field.closest("details"); panel; panel = panel.parentElement?.closest("details") ?? null) panel.open = true;
+    field.focus();
+  }, 0);
+}
 
 export default function StudioClient() {
   const [handle, setHandle] = useState("octocat");
@@ -196,7 +226,7 @@ export default function StudioClient() {
   const [contributions, setContributions] = useState<ContributionSnapshot | null>(starterContributions);
   const [board, setBoard] = useState<ProjectBoardSnapshot | null>(null);
   const [phase, setPhase] = useState<"ready" | "loading" | "error">("ready");
-  const [notice, setNotice] = useState("Synthetic starter data — run Preview to refresh it through the API.");
+  const [notice, setNotice] = useState("Synthetic starter data. Run Preview to refresh it through the API.");
   const [previewCanvas, setPreviewCanvas] = useState<"auto" | "dark" | "light">("auto");
   const [validatedPreview, setValidatedPreview] = useState<{ key: string; origin: string } | null>(null);
   // Configuration keys whose preview request has not produced a validated result.
@@ -216,6 +246,7 @@ export default function StudioClient() {
     scenes: [],
     hasContributions: true,
     hasLanguages: true,
+    draftProjects: starterProjects,
   });
 
   // Usage signal for the Studio itself: no props, and a no-op when the SDK is absent or blocked.
@@ -268,7 +299,45 @@ export default function StudioClient() {
   // The gallery keeps rendering the last validated payload, so it is labelled
   // retained whenever the configuration moved on *or* the newest run for this
   // configuration has not confirmed it yet.
-  const previewIsRetained = configurationKey !== previewConfigurationKey || refreshUnresolved;
+  const retention = studioPreviewRetention(configurationKey, validatedPreview?.key ?? null, previewConfigurationKey, refreshUnresolved);
+  const previewIsRetained = retention !== "current";
+  const retainedNote = studioRetainedNote(retention, phase === "loading", previewConfiguration.owner);
+  // Inline field feedback reads the draft, so it persists until the value is fixed and adds no state.
+  const fieldIssues = studioFieldIssues({ handle, projects }, (name) => REPOSITORY.test(name));
+  const shownIssues = phase === "error" ? fieldIssues : [];
+  const issueFor = (fieldId: string) => shownIssues.find((issue) => issue.fieldId === fieldId)?.message;
+  const fieldProps = (fieldId: string) => {
+    const message = issueFor(fieldId);
+    return {
+      id: fieldId,
+      "aria-invalid": message ? true : undefined,
+      "aria-describedby": message ? studioFieldMessageId(fieldId) : undefined,
+    };
+  };
+  // Synthetic drafts draw at once (a demo render costs no GitHub request); live drafts wait for Preview.
+  const stage = resolveStudioStage({
+    draft: { owner: handle.trim(), projects: activeProjects, theme, demo, motion, layout },
+    preview: {
+      owner: previewConfiguration.owner, projects: previewConfiguration.projects, theme: previewConfiguration.theme,
+      demo: previewConfiguration.demo, motion: previewConfiguration.motion, layout: previewConfiguration.layout,
+    },
+    issueCount: fieldIssues.length,
+  });
+  const stageUrl = buildStudioRouteUrl("atlas", {
+    owner: stage.config.owner,
+    projects: stage.config.projects,
+    theme: stage.config.theme,
+    demo: stage.config.demo,
+    days: STUDIO_PREVIEW_DAYS,
+    motion: stage.config.motion,
+    layout: stage.config.layout,
+    target: "studio",
+  });
+  // Restore only exists once a real preview succeeded, and links count: they are part of the draft too.
+  const canRestore = validatedPreview !== null && !studioDraftMatchesPreview(
+    { owner: handle, demo, theme, motion, layout, pack, scenes: [...selectedScenes], projects },
+    { ...previewConfiguration, projects: previewConfiguration.draftProjects },
+  );
   const baseUrl = resolveStudioBaseUrl(configurationKey, validatedPreview, PLACEHOLDER_BASE_URL);
   const galleryAvailability = {
     demo: previewConfiguration.demo,
@@ -361,6 +430,7 @@ export default function StudioClient() {
     if (!isValidStudioOwner(login)) {
       setPhase("error");
       setNotice(retainedPreviewNotice("Enter a valid GitHub handle before previewing.", profile.login));
+      focusStudioField(fieldIssues[0]?.fieldId);
       return;
     }
 
@@ -368,12 +438,21 @@ export default function StudioClient() {
     if (invalidRepo) {
       setPhase("error");
       setNotice(retainedPreviewNotice("Enter a valid repository name before previewing.", profile.login));
+      focusStudioField(fieldIssues[0]?.fieldId);
+      return;
+    }
+
+    if (hasDuplicateStudioRepository(activeProjects)) {
+      setPhase("error");
+      setNotice(retainedPreviewNotice("List each repository once before previewing.", profile.login));
+      focusStudioField(fieldIssues[0]?.fieldId);
       return;
     }
 
     if (activeProjects.some((project) => !isValidStudioWorkflowInput(project.workflow))) {
       setPhase("error");
       setNotice(retainedPreviewNotice("Enter a valid workflow before previewing: a file name or path such as ci.yml without . or .. segments or control characters, or leave it blank", profile.login));
+      focusStudioField(fieldIssues[0]?.fieldId);
       return;
     }
 
@@ -428,6 +507,7 @@ export default function StudioClient() {
         scenes: [...selectedScenes].sort(),
         hasContributions: contributionResult.value !== null,
         hasLanguages: !nextProfile.repositoriesTruncated,
+        draftProjects: projects,
       });
       setValidatedPreview({ key: requestedConfigurationKey, origin: window.location.origin });
       // Resolve only this run's key; any other configuration left unconfirmed stays so.
@@ -460,6 +540,21 @@ export default function StudioClient() {
       const reason = error instanceof Error ? error.message : "The preview could not be loaded.";
       setNotice(retainedPreviewNotice(reason, profile.login));
     }
+  }
+
+  function restoreLastPreview() {
+    const restored = studioDraftFromPreview(previewConfiguration);
+    setHandle(restored.handle);
+    setDemo(restored.demo);
+    setTheme(restored.theme);
+    setMotion(restored.motion);
+    setLayout(restored.layout);
+    setPack(restored.pack);
+    setSceneOverride(restored.scenes);
+    setProjects(restored.projects);
+    setPhase("ready");
+    setNotice("Restored the settings from your last preview.");
+    focusStudioField(STUDIO_HANDLE_FIELD_ID);
   }
 
   function updateProject(id: number, patch: Partial<ProjectDraft>) {
@@ -504,115 +599,23 @@ export default function StudioClient() {
       <ConsoleHeader section="Studio" reference="ATL/CH-REV-B" links={STUDIO_LINKS} />
 
       <main className="studio-page">
-      <header className="studio-hero shell">
-        <p className="eyebrow"><span aria-hidden="true" /> 00 // Interactive Studio</p>
-        <h1>Build the signal layer<br /><em>your work deserves.</em></h1>
-        <p>Configure only what you can support with evidence. Preview the result, inspect provenance, and copy portable README Markdown.</p>
-      </header>
-      <WorkflowMap compact />
+      <form className="studio-workspace shell" onSubmit={preview} id="configure" tabIndex={-1} noValidate>
+        <section className="studio-bench" aria-labelledby="bench-title">
+          <header className="bench-head">
+            <p className="eyebrow"><span aria-hidden="true" /> Interactive Studio</p>
+            <h1 id="bench-title">Build a card.<br /><em>See it first.</em></h1>
+            <p>Pick a handle and a theme. Synthetic mode makes no GitHub request.</p>
+          </header>
 
-      <form className="studio-workspace shell" onSubmit={preview} id="configure" tabIndex={-1}>
-        <aside className="config-panel" aria-labelledby="config-title">
-          <div className="panel-heading"><span>01</span><div><p>Configuration</p><h2 id="config-title">Your atlas</h2></div></div>
-
-          <label className="field-label" htmlFor="studio-handle">GitHub handle</label>
-          <div className="text-field prefixed"><span aria-hidden="true">@</span><input id="studio-handle" value={handle} onChange={(event) => setHandle(event.target.value)} maxLength={39} autoComplete="off" required /></div>
-
-          <fieldset className="segmented-field">
-            <legend>Data source</legend>
-            <label><input type="radio" name="mode" checked={demo} onChange={() => setDemo(true)} /><span><strong>Synthetic</strong><small>Safe preview</small></span></label>
-            <label><input type="radio" name="mode" checked={!demo} onChange={() => setDemo(false)} /><span><strong>Live public</strong><small>GitHub API</small></span></label>
-          </fieldset>
-
-          <label className="field-label" htmlFor="theme">Card theme</label>
-          <select id="theme" className="select-field" value={theme} onChange={(event) => setTheme(event.target.value)}>
-            <option value="ember">Ember</option><option value="aurora">Aurora</option><option value="midnight">Midnight</option><option value="paper">Paper</option>
-          </select>
-
-          <fieldset className="segmented-field">
-            <legend>Atlas layout</legend>
-            <label><input type="radio" name="layout" checked={layout === "wide"} onChange={() => setLayout("wide")} /><span><strong>Wide</strong><small>README hero</small></span></label>
-            <label><input type="radio" name="layout" checked={layout === "compact"} onChange={() => setLayout("compact")} /><span><strong>Compact</strong><small>Mobile friendly</small></span></label>
-          </fieldset>
-
-          <fieldset className="segmented-field">
-            <legend>Load motion</legend>
-            <label><input type="radio" name="motion" checked={motion === "subtle"} onChange={() => setMotion("subtle")} /><span><strong>Subtle</strong><small>Reduced-motion safe</small></span></label>
-            <label><input type="radio" name="motion" checked={motion === "ambient"} onChange={() => setMotion("ambient")} /><span><strong>Ambient</strong><small>Subtle-compatible</small></span></label>
-            <label><input type="radio" name="motion" checked={motion === "none"} onChange={() => setMotion("none")} /><span><strong>Still</strong><small>Static export</small></span></label>
-          </fieldset>
-
-          <fieldset className="segmented-field">
-            <legend>Scene pack</legend>
-            {STUDIO_SCENE_PACKS.map((value) => (
-              <label key={value}>
-                <input type="radio" name="pack" checked={pack === value} onChange={() => setPack(value)} />
-                <span><strong>{value[0].toUpperCase() + value.slice(1)}</strong><small>{value === "survey" ? "Default geometry" : "Alternate geometry"}</small></span>
-              </label>
-            ))}
-          </fieldset>
-
-          <fieldset className="card-picker">
-            <legend>Scenes to show &amp; copy</legend>
-            {STUDIO_SCENE_IDS.map((id) => (
-              <label key={id}>
-                <input type="checkbox" checked={selectedScenes.has(id)} onChange={() => setSceneOverride((current) => {
-                  const next = new Set(current ?? selectedScenes);
-                  if (next.has(id)) next.delete(id);
-                  else next.add(id);
-                  return next;
-                })} />
-                <span>{STUDIO_SCENE_LABELS[id]}</span>
-              </label>
-            ))}
-          </fieldset>
-
-          <fieldset className="preview-tools">
-            <legend>Preview tools</legend>
-            <p>Apply to all card and scene previews. Each image also has its own controls.</p>
-            <StudioPreviewButtons view={sceneView} choose={changeSceneView} disabled={selectedScenes.size === 0 && selectedCards.size === 0} />
-          </fieldset>
-
-          <fieldset className="card-picker">
-            <legend>Cards to show &amp; copy</legend>
-            {STUDIO_CARD_KINDS.map((kind) => {
-              const available = isStudioCardAvailable(kind, { demo, hasCurrentContributions, hasCurrentLanguages });
-              return (
-                <label key={kind}>
-                  <input type="checkbox" checked={selectedCards.has(kind)} disabled={!available} onChange={() => toggleCard(kind)} />
-                  <span>{STUDIO_CARD_LABELS[kind]}</span>
-                </label>
-              );
-            })}
-            {!demo && refreshUnresolved && (
-              <p className="card-availability-note">{unconfirmedEvidenceNotice()}</p>
-            )}
-            {!demo && !refreshUnresolved && !hasCurrentContributions && (
-              <p className="card-availability-note">Atlas, Streak, Breakdown, Rhythm, and Activity are omitted until this live preview has contribution history.</p>
-            )}
-            {!demo && !refreshUnresolved && !hasCurrentLanguages && (
-              <p className="card-availability-note">Languages stays selected but is omitted until this live preview has a complete public repository list.</p>
-            )}
-          </fieldset>
-
-          <div className="project-config-heading"><div><span>02</span><h2>Projects</h2></div><button type="button" aria-label={`Add project (${projects.length} of 6 configured)`} onClick={() => projects.length < 6 && setProjects((current) => [...current, { id: nextProjectId++, repo: "", lifecycle: "planned", workflow: "", docs: "", install: "", download: "" }])} disabled={projects.length >= 6}>+ Add</button></div>
-          <p className="field-help">Declare lifecycle yourself. CommitAtlas never guesses it from commit recency.</p>
-          <div className="project-config-list">
-            {projects.map((project, index) => (
-              <details key={project.id} open={index === 0}>
-                <summary><span>{String(index + 1).padStart(2, "0")}</span><strong>{project.repo || "New project"}</strong><small>{project.lifecycle}</small></summary>
-                <div className="project-fields">
-                  <label>Repository<input aria-label={`Project ${index + 1} repository`} value={project.repo} onChange={(event) => updateProject(project.id, { repo: event.target.value })} maxLength={100} placeholder="repository-name" /></label>
-                  <label>Lifecycle<select aria-label={`Project ${index + 1} lifecycle`} value={project.lifecycle} onChange={(event) => updateProject(project.id, { lifecycle: event.target.value as Lifecycle })}><option value="planned">Planned</option><option value="active">Active</option><option value="maintenance">Maintenance</option><option value="paused">Paused</option><option value="archived">Archived</option></select></label>
-                  <label>Workflow (optional)<input aria-label={`Project ${index + 1} workflow (optional)`} value={project.workflow} onChange={(event) => updateProject(project.id, { workflow: event.target.value })} maxLength={120} placeholder="ci.yml" /></label>
-                  <label>Docs URL (optional)<input aria-label={`Project ${index + 1} docs URL (optional)`} type="text" value={project.docs} onChange={(event) => updateProject(project.id, { docs: event.target.value })} maxLength={500} placeholder="https://…" inputMode="url" /></label>
-                  <label>Install URL (optional)<input aria-label={`Project ${index + 1} install URL (optional)`} type="text" value={project.install} onChange={(event) => updateProject(project.id, { install: event.target.value })} maxLength={500} placeholder="https://…" inputMode="url" /></label>
-                  <label>Download URL (optional)<input aria-label={`Project ${index + 1} download URL (optional)`} type="text" value={project.download} onChange={(event) => updateProject(project.id, { download: event.target.value })} maxLength={500} placeholder="https://…" inputMode="url" /></label>
-                  <button className="remove-project" type="button" aria-label={`Remove ${project.repo || "project"}, project ${index + 1}`} onClick={() => setProjects((current) => current.filter((item) => item.id !== project.id))}>Remove {project.repo || "project"}</button>
-                </div>
-              </details>
-            ))}
+          <div className="bench-handle">
+            <label className="field-label" htmlFor={STUDIO_HANDLE_FIELD_ID}>GitHub handle</label>
+            <div className="text-field prefixed">
+              <span aria-hidden="true">@</span>
+              <input {...fieldProps(STUDIO_HANDLE_FIELD_ID)} value={handle} onChange={(event) => setHandle(event.target.value)} maxLength={39} autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+            </div>
+            {issueFor(STUDIO_HANDLE_FIELD_ID) && <p className="field-error" id={studioFieldMessageId(STUDIO_HANDLE_FIELD_ID)}>{issueFor(STUDIO_HANDLE_FIELD_ID)}</p>}
           </div>
+
           {/*
             This `disabled` is load-bearing for the unresolved-evidence invariant, not
             just a double-submit guard. It is the only thing keeping two preview runs
@@ -622,12 +625,148 @@ export default function StudioClient() {
             one. Allowing concurrent runs requires a monotonic run id, so that a
             resolving run clears the marker only if it is still the newest for its key.
           */}
-          <button className="preview-button" type="submit" disabled={phase === "loading"}>{phase === "loading" ? "Loading signals…" : "Preview atlas"}<span aria-hidden="true">→</span></button>
-        </aside>
+          <div className="bench-action">
+            <button className="preview-button" type="submit" disabled={phase === "loading"}>{phase === "loading" ? "Loading…" : "Preview atlas"}<span aria-hidden="true">→</span></button>
+          </div>
+
+          <StudioThemeSwatches value={theme} onChange={setTheme} />
+
+          <StudioBenchStage target={{ url: stageUrl, login: stage.config.owner, demo: stage.config.demo, layout: stage.config.layout }} run={validatedPreview} retention={phase === "loading" && retention === "unconfirmed" ? "refreshing" : retention} waiting={!demo && stage.basis === "live-waiting"} note={studioStageNote(stage.basis, configurationIsValidated && !refreshUnresolved)}>
+            <div className="bench-options">
+              <fieldset>
+                <legend>Layout</legend>
+                <label><input type="radio" name="layout" checked={layout === "wide"} onChange={() => setLayout("wide")} /><span>Wide</span></label>
+                <label><input type="radio" name="layout" checked={layout === "compact"} onChange={() => setLayout("compact")} /><span>Compact</span></label>
+              </fieldset>
+              <fieldset>
+                <legend>Motion</legend>
+                <label><input type="radio" name="motion" checked={motion === "subtle"} onChange={() => setMotion("subtle")} /><span>Subtle</span></label>
+                <label><input type="radio" name="motion" checked={motion === "ambient"} onChange={() => setMotion("ambient")} /><span>Ambient</span></label>
+                <label><input type="radio" name="motion" checked={motion === "none"} onChange={() => setMotion("none")} /><span>Still</span></label>
+                <p className="options-hint">{studioMotionHint(motion)}</p>
+              </fieldset>
+            </div>
+          </StudioBenchStage>
+
+          <fieldset className="bench-source">
+            <legend>Data source</legend>
+            <label><input type="radio" name="mode" checked={demo} onChange={() => setDemo(true)} /><span><strong>Synthetic</strong></span></label>
+            <label><input type="radio" name="mode" checked={!demo} onChange={() => setDemo(false)} /><span><strong>Live public</strong></span></label>
+            <p>{demo ? "Made-up numbers. No request goes to GitHub." : "Public GitHub data. It is requested only when you press Preview."}</p>
+          </fieldset>
+
+          <div className="bench-note">
+            <p className={`studio-notice ${phase}`} role="status" aria-live="polite">{visibleNotice}</p>
+            {canRestore && (
+              <button className="restore-button" type="button" onClick={restoreLastPreview} disabled={phase === "loading"}>Restore last preview settings</button>
+            )}
+          </div>
+
+        </section>
+
+        <section className="studio-more" aria-labelledby="more-title">
+          <div className="panel-heading"><span>01</span><div><p>Optional</p><h2 id="more-title">More settings</h2></div></div>
+
+          {/* Arriving from the Gallery with a card or scene chosen: show the group that holds the choice. */}
+          <details className="studio-group" open={gallerySelection.scene ? true : undefined}>
+            <summary><strong>Scene pack and scenes</strong><small>{selectedScenes.size} scene{selectedScenes.size === 1 ? "" : "s"} · {pack}</small></summary>
+            <div className="studio-group-body">
+              <p className="group-help">Scenes are extra plates drawn from the same data. Pick a pack for their geometry.</p>
+              <fieldset className="segmented-field">
+                <legend>Scene pack</legend>
+                {STUDIO_SCENE_PACKS.map((value) => (
+                  <label key={value}>
+                    <input type="radio" name="pack" checked={pack === value} onChange={() => setPack(value)} />
+                    <span><strong>{value[0].toUpperCase() + value.slice(1)}</strong><small>{value === "survey" ? "Default geometry" : "Alternate geometry"}</small></span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <fieldset className="card-picker">
+                <legend>Scenes to show &amp; copy</legend>
+                {STUDIO_SCENE_IDS.map((id) => (
+                  <label key={id}>
+                    <input type="checkbox" checked={selectedScenes.has(id)} onChange={() => setSceneOverride((current) => {
+                      const next = new Set(current ?? selectedScenes);
+                      if (next.has(id)) next.delete(id);
+                      else next.add(id);
+                      return next;
+                    })} />
+                    <span>{STUDIO_SCENE_LABELS[id]}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+          </details>
+
+          <details className="studio-group" open={gallerySelection.card ? true : undefined}>
+            <summary><strong>Cards and preview views</strong><small>{selectedCards.size} card{selectedCards.size === 1 ? "" : "s"}</small></summary>
+            <div className="studio-group-body">
+              <p className="group-help">Choose which cards appear below and go into the README Markdown.</p>
+              <fieldset className="card-picker">
+                <legend>Cards to show &amp; copy</legend>
+                {STUDIO_CARD_KINDS.map((kind) => {
+                  const available = isStudioCardAvailable(kind, { demo, hasCurrentContributions, hasCurrentLanguages });
+                  return (
+                    <label key={kind}>
+                      <input type="checkbox" checked={selectedCards.has(kind)} disabled={!available} onChange={() => toggleCard(kind)} />
+                      <span>{STUDIO_CARD_LABELS[kind]}</span>
+                    </label>
+                  );
+                })}
+                {!demo && refreshUnresolved && (
+                  <p className="card-availability-note">{unconfirmedEvidenceNotice()}</p>
+                )}
+                {!demo && !refreshUnresolved && !hasCurrentContributions && (
+                  <p className="card-availability-note">Atlas, Streak, Breakdown, Rhythm, and Activity are omitted until this live preview has contribution history.</p>
+                )}
+                {!demo && !refreshUnresolved && !hasCurrentLanguages && (
+                  <p className="card-availability-note">Languages stays selected but is omitted until this live preview has a complete public repository list.</p>
+                )}
+              </fieldset>
+
+              <fieldset className="preview-tools">
+                <legend>Preview tools</legend>
+                <p>Apply to the card and scene previews below. Each image also has its own controls.</p>
+                <StudioPreviewButtons view={sceneView} choose={changeSceneView} disabled={selectedScenes.size === 0 && selectedCards.size === 0} />
+              </fieldset>
+            </div>
+          </details>
+
+          <details className="studio-group">
+            <summary><strong>Projects</strong><small>{projects.length} of 6</small></summary>
+            <div className="studio-group-body">
+              <p className="field-help">Declare lifecycle yourself. CommitAtlas never guesses it from commit recency.</p>
+              <div className="project-config-list">
+                {projects.map((project, index) => {
+                  const repoId = studioProjectFieldId(project.id, "repo");
+                  const workflowId = studioProjectFieldId(project.id, "workflow");
+                  const repoIssue = issueFor(repoId);
+                  const workflowIssue = issueFor(workflowId);
+                  return (
+                    <details key={project.id} open={index === 0}>
+                      <summary><span>{String(index + 1).padStart(2, "0")}</span><strong>{project.repo || "New project"}</strong><small>{project.lifecycle}</small></summary>
+                      <div className="project-fields">
+                        <label>Repository<input {...fieldProps(repoId)} aria-label={`Project ${index + 1} repository`} value={project.repo} onChange={(event) => updateProject(project.id, { repo: event.target.value })} maxLength={100} placeholder="repository-name" />{repoIssue && <small className="field-error" id={studioFieldMessageId(repoId)}>{repoIssue}</small>}</label>
+                        <label>Lifecycle<select aria-label={`Project ${index + 1} lifecycle`} value={project.lifecycle} onChange={(event) => updateProject(project.id, { lifecycle: event.target.value as Lifecycle })}><option value="planned">Planned</option><option value="active">Active</option><option value="maintenance">Maintenance</option><option value="paused">Paused</option><option value="archived">Archived</option></select></label>
+                        <label>Workflow (optional)<input {...fieldProps(workflowId)} aria-label={`Project ${index + 1} workflow (optional)`} value={project.workflow} onChange={(event) => updateProject(project.id, { workflow: event.target.value })} maxLength={120} placeholder="ci.yml" />{workflowIssue && <small className="field-error" id={studioFieldMessageId(workflowId)}>{workflowIssue}</small>}</label>
+                        <label>Docs URL (optional)<input aria-label={`Project ${index + 1} docs URL (optional)`} type="text" value={project.docs} onChange={(event) => updateProject(project.id, { docs: event.target.value })} maxLength={500} placeholder="https://…" inputMode="url" /></label>
+                        <label>Install URL (optional)<input aria-label={`Project ${index + 1} install URL (optional)`} type="text" value={project.install} onChange={(event) => updateProject(project.id, { install: event.target.value })} maxLength={500} placeholder="https://…" inputMode="url" /></label>
+                        <label>Download URL (optional)<input aria-label={`Project ${index + 1} download URL (optional)`} type="text" value={project.download} onChange={(event) => updateProject(project.id, { download: event.target.value })} maxLength={500} placeholder="https://…" inputMode="url" /></label>
+                        <button className="remove-project" type="button" aria-label={`Remove ${project.repo || "project"}, project ${index + 1}`} onClick={() => setProjects((current) => current.filter((item) => item.id !== project.id))}>Remove {project.repo || "project"}</button>
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+              <button className="add-project" type="button" aria-label={`Add project (${projects.length} of 6 configured)`} onClick={() => projects.length < 6 && setProjects((current) => [...current, { id: nextProjectId++, repo: "", lifecycle: "planned", workflow: "", docs: "", install: "", download: "" }])} disabled={projects.length >= 6}>+ Add project</button>
+            </div>
+          </details>
+        </section>
 
         <section className="studio-preview-panel" id="preview" aria-labelledby="preview-title">
-          <div className="panel-heading preview-heading"><span>03</span><div><p>Evidence preview</p><h2 id="preview-title">@{profile.login}</h2></div><div className={`mode-chip ${profile.freshness.mode}`}><i />{profile.freshness.mode === "demo" ? "Synthetic" : profile.freshness.mode}</div></div>
-          <p className={`studio-notice ${phase}`} role="status" aria-live="polite">{visibleNotice}</p>
+          <div className="panel-heading preview-heading"><span>02</span><div><p>Evidence preview</p><h2 id="preview-title">@{profile.login}</h2></div><div className={`mode-chip ${profile.freshness.mode}`}><i />{profile.freshness.mode === "demo" ? "Synthetic" : profile.freshness.mode}</div></div>
+          {retainedNote && <p className="retained-note">{retainedNote}</p>}
 
           <div className="gallery-heading">
             <div><p>Selected cards &amp; scenes</p><h3>{previewCount} preview{previewCount === 1 ? "" : "s"}</h3></div>
@@ -678,6 +817,7 @@ export default function StudioClient() {
                 view={sceneView}
                 token={scenePreviewToken(previewConfigurationKey, id, sceneView, sceneReplay)}
                 onRendered={markSceneRendered}
+                retained={previewIsRetained}
               />
             ))}
           </div>
@@ -709,6 +849,7 @@ export default function StudioClient() {
         </section>
       </form>
 
+      <WorkflowMap compact />
       </main>
       <ChassisFooter note="Unknown stays unknown · Stale stays stale · Your work stays yours" />
     </>

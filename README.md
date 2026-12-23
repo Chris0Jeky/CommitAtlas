@@ -11,9 +11,19 @@ Source-backed GitHub analytics, README graphics, project-health views, and a liv
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-ffc857.svg)](tsconfig.json)
 
 [Open the live Studio](https://commit-atlas.commit-atlas.workers.dev/studio) ·
+[Play a project's story](https://commit-atlas.commit-atlas.workers.dev/story) ·
 [Run the demonstration](docs/DEMO_GUIDE.md) ·
 [Product direction](docs/PRODUCT_DIRECTION.md) ·
 [Live project state](docs/PROJECT_STATE.md)
+
+<a href="https://commit-atlas.commit-atlas.workers.dev/story/git/git">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="public/islands/git--git-light.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="public/islands/git--git.svg">
+    <source media="(prefers-color-scheme: light)" srcset="public/islands/git--git-grow-light.svg">
+    <img src="public/islands/git--git-grow.svg" alt="The history of git/git drawn as an island: the summit is the first commit in 2005, each contour is a step of time, and the shore is December 2026." width="900">
+  </picture>
+</a>
 
 </div>
 
@@ -38,6 +48,7 @@ The product direction is a deterministic, privacy-aware generative profile graph
 - The source CLI and bundled Node 24 Action support eleven card types: the hosted eight plus static Cadence, Releases, and opt-in Delivery. The ten ordinary types share one public portfolio snapshot; Delivery requires a GitHub token and separate public PR-flow evidence.
 - The current source exports the CSS/SMIL motion compiler, deterministic scene engine, and thirteen registered scenes, including the first Developer Signature, Project constellation, Craft ring, Delivery loop, Contribution city, Reactor, and System weather. All thirteen support the `survey` pack, and Reactor also supports `orbital`, `spectral`, and `terminal`; pack grids render dimmed behind readings.
 - [Developer Signature](docs/SIGNATURE_SCENE.md) renders the complete validated synthetic C0 Lens projection through the static generator. It supports `none | ambient`, prints every exact axis reading and the complete coverage/privacy/freshness context, and stays still when stale. Its Gallery evidence is Derived with a separate Stale state. The rebuilt Action delivers the same paired artifacts. Signature has no hosted endpoint or selectable Studio scene. The [CI receipt](docs/SIGNATURE_EVIDENCE.md) records its merged source, 312 geometry cases, 14 playback/control rows and verified delivery.
+- [Stories](docs/STORY_RECORDING.md) play a repository's real Git history as an island that grows: the summit is the first commit, a contour is a step of time, a direction is a place in the file tree and a silence is a cliff. Ten public histories are recorded, from CPython's 1990 to this project's 2026; the page can also raise an island from a clone on your own computer, and nothing is uploaded. Every moment from Git opens its source.
 - Dark and light bundles can be rendered from one fetch, with exact artifact validation and SHA-256 manifests.
 - The optional design fascia, rack, and evidence ladder explain the visual system; they are not additional cards or a monitoring service.
 - A bounded, pinned Developer Lens C0 method-trial summary can appear on the landing page. It is invented research evidence with explicit limitations, not a person-level signal.
@@ -171,7 +182,7 @@ Hosted requests may optionally use a server-side classic public-only token, but 
 
 ### Usage measurement
 
-The two HTML pages (`/` and `/studio`), and the 404 page that shares their layout (recorded as `other`), load a first-party copy of the [Pulseboard](https://github.com/Chris0Jeky/Pulseboard) SDK. A one-line **Beta** bar says CommitAtlas collects usage and diagnostics to improve it, with no names, emails or IPs; **Choose** opens three switches:
+The HTML pages (`/`, `/studio`, and the rest, such as `/gallery`, `/story` and the 404 page, recorded together as `other`) load a first-party copy of the [Pulseboard](https://github.com/Chris0Jeky/Pulseboard) SDK. A one-line **Beta** bar says CommitAtlas collects usage and diagnostics to improve it, with no names, emails or IPs; **Choose** opens three switches:
 
 - **Usage counts** — daily aggregate counts per route bucket (`home`, `studio`, `other`) and product event, with coarse device, referral and colour-scheme totals. On by default.
 - **Diagnostics** — web-vital timings, JavaScript error summaries, visible time and scroll depth. On by default outside the EEA; in the EEA, or when the region is unknown, off until you click OK.

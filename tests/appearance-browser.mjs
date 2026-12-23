@@ -172,4 +172,8 @@ try {
   await page.screenshot({ path: path.join(out, "failure.png"), fullPage: true }).catch(() => {});
   await writeFile(path.join(out, "failure.json"), `${JSON.stringify(report, null, 2)}\n`);
   throw error;
-} finally { await browser.close(); }
+} finally {
+  // The last page may still be fetching a script. Closing under a request that is being answered fails the whole run.
+  await page.unrouteAll({ behavior: "wait" });
+  await browser.close();
+}
