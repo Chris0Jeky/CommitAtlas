@@ -17,7 +17,7 @@ const commit = (n: number, offset: number, subject = `change ${n}`): SeenCommit 
 function listed(days: number, offsets: readonly number[], more: Partial<SnapshotBuildInput> & { merges?: readonly number[] } = {}): SnapshotBuildInput {
   const { merges = [], ...rest } = more;
   return {
-    repo: "owner/name", head: HEAD, from: FROM, asOf: day(days - 1), stepDays: 10, calls: 9, tags: [],
+    repo: "owner/name", head: HEAD, from: FROM, asOf: day(days - 1), stepDays: 10, calls: 9, short: false, tags: [],
     compared: [{ ring: 0, files: ["src/a.ts"] }],
     history: { every: true, commits: offsets.map((offset, n) => commit(n, offset)), merges: merges.map(day) },
     ...rest,
@@ -29,7 +29,7 @@ function counted(counts: readonly number[], stepDays: number, more: Partial<Snap
   const { numbered = [], ...rest } = more;
   const days = counts.length * stepDays;
   return {
-    repo: "owner/name", head: HEAD, from: FROM, asOf: day(days - 1), stepDays, calls: 30, tags: [],
+    repo: "owner/name", head: HEAD, from: FROM, asOf: day(days - 1), stepDays, calls: 30, short: false, tags: [],
     compared: [{ ring: 0, files: ["src/a.ts"] }],
     history: { every: false, counts, first: commit(0, 0), latest: commit(1, days - 1), numbered },
     ...rest,
@@ -247,8 +247,8 @@ describe("what a recording says about how it was read", () => {
   it("says only partly read exactly when commits were counted", () => {
     const whole = buildSnapshotRecording(listed(40, [0, 39]));
     const part = buildSnapshotRecording(counted([4, 4], 30));
-    expect(whole.reading).toEqual({ from: "github-api", on: day(39), calls: 9, every: true, compared: 1 });
-    expect(part.reading).toEqual({ from: "github-api", on: day(59), calls: 30, every: false, compared: 1 });
+    expect(whole.reading).toEqual({ from: "github-api", on: day(39), calls: 9, every: true, compared: 1, short: false });
+    expect(part.reading).toEqual({ from: "github-api", on: day(59), calls: 30, every: false, compared: 1, short: false });
     expect(whole.limitations.join(" ")).not.toMatch(/only partly read/iu);
     expect(whole.limitations).toContain("Every commit was read: its date and its subject.");
     expect(whole.limitations).toContain("Merge commits are not counted.");

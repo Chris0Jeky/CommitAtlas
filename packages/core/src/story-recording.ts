@@ -44,7 +44,7 @@ const RecordingSchema = z.object({
   chapters: z.array(z.object({ from: date, to: date, title: text(60), line: text(200), commits: count }).strict())
     .min(1).max(MAX_STORY_CHAPTERS),
   reading: z.object({
-    from: z.literal("github-api"), on: date, calls: z.number().int().min(1).max(10_000), every: z.boolean(), compared: z.number().int().min(1).max(MAX_STORY_RINGS),
+    from: z.literal("github-api"), on: date, calls: z.number().int().min(1).max(10_000), every: z.boolean(), compared: z.number().int().min(1).max(MAX_STORY_RINGS), short: z.boolean(),
   }).strict().optional(),
   limitations: z.array(text(300)).min(1).max(10),
 }).strict().superRefine((value, context) => {

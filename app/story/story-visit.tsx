@@ -14,11 +14,15 @@ import { StoryShare } from "./story-share";
 type Stage =
   | { readonly at: "looking" }
   | { readonly at: "reading"; readonly progress: StoryProgress }
-  | { readonly at: "trouble"; readonly trouble: StoryTrouble | "other"; readonly until: number | undefined; readonly done: number }
-  | { readonly at: "raised"; readonly recording: StoryRecording; readonly fresh: boolean; readonly short: boolean };
+  | { readonly at: "trouble"; readonly trouble: StoryTrouble | "other"; readonly until: number | undefined; readonly done: number; /** It was a reading made again, over a kept one. */ readonly again: boolean }
+  | { readonly at: "raised"; readonly recording: StoryRecording; readonly fresh: boolean };
 
 /** GitHub renews the hour on the second; a few more keep two clocks from disagreeing. */
 const GRACE_MS = 5_000;
+/** A clock that runs ahead of GitHub's must not make this page ask again every few seconds. */
+const LEAST_WAIT_MS = 60_000;
+/** Up to about here a history can be listed, given a full hour (`lib/story/github.ts`). */
+const LISTED_COMMITS = 2_400;
 
 /**
  * The story of a repository this site holds no recording of. The reader's own browser asks GitHub, tells
@@ -36,22 +40,21 @@ export function StoryVisit({ repo, at }: { repo: string; at?: string | undefined
     try {
       const keeper = await openStoryKeeper();
       const kept = again ? null : await keeper.story(repo);
-      if (kept) { tell({ at: "raised", recording: kept.recording, fresh: false, short: false }); return; }
+      if (kept) { tell({ at: "raised", recording: kept.recording, fresh: false }); return; }
       const { readStoryFromGitHub } = await import("@/lib/story/github");
       const { store, today } = await keeper.resume(repo);
       if (own.signal.aborted) return;
       tell({ at: "reading", progress: { done: 0, planned: 12, doing: "Asking GitHub" } });
-      let short = false;
       const recording = await readStoryFromGitHub(repo, {
-        fetch: (...request) => window.fetch(...request), store, today, signal: own.signal, onProgress: (progress) => { tell({ at: "reading", progress }); }, onShort: () => { short = true; },
+        fetch: (...request) => window.fetch(...request), store, today, signal: own.signal, onProgress: (progress) => { tell({ at: "reading", progress }); },
       });
       if (own.signal.aborted) return;
       await keeper.keep(recording, repo);
-      tell({ at: "raised", recording, fresh: true, short });
+      tell({ at: "raised", recording, fresh: true });
     } catch (error) {
       if (own.signal.aborted) return;
       const { StoryReadError } = await import("@/lib/story/github");
-      tell(error instanceof StoryReadError ? { at: "trouble", trouble: error.trouble, until: error.until, done: error.done } : { at: "trouble", trouble: "other", until: undefined, done: 0 });
+      tell(error instanceof StoryReadError ? { at: "trouble", trouble: error.trouble, until: error.until, done: error.done, again } : { at: "trouble", trouble: "other", until: undefined, done: 0, again });
     }
   }, [repo]);
 
@@ -61,14 +64,15 @@ export function StoryVisit({ repo, at }: { repo: string; at?: string | undefined
   }, [read]);
 
   const until = stage.at === "trouble" && stage.trouble === "hour" ? stage.until : undefined;
+  const again = stage.at === "trouble" && stage.again;
   useEffect(() => {
     if (until === undefined) return;
-    const timer = window.setTimeout(() => { void read(false); }, Math.max(GRACE_MS, until - Date.now() + GRACE_MS));
+    const timer = window.setTimeout(() => { void read(again); }, Math.max(LEAST_WAIT_MS, until - Date.now() + GRACE_MS));
     return () => { window.clearTimeout(timer); };
-  }, [until, read]);
+  }, [until, again, read]);
 
   if (stage.at === "raised") {
-    return <Raised recording={stage.recording} asked={repo} fresh={stage.fresh} short={stage.short} at={at} onAgain={() => { void read(true); }} onForget={async () => {
+    return <Raised recording={stage.recording} asked={repo} fresh={stage.fresh} at={at} onAgain={() => { void read(true); }} onForget={async () => {
       await (await openStoryKeeper()).forget(stage.recording.repo);
     }} />;
   }
@@ -78,7 +82,7 @@ export function StoryVisit({ repo, at }: { repo: string; at?: string | undefined
       <div className="shell">
         <p>{stage.at === "trouble" ? repo.split("/")[0] : `The story of ${repo.split("/")[0]}`} /</p>
         <h1 data-long={repo.split("/")[1]!.length > 9 || undefined}><em>{repo.split("/")[1]}</em></h1>
-        {stage.at === "trouble" ? <Trouble stage={stage} repo={repo} onAgain={() => { void read(false); }} /> : (
+        {stage.at === "trouble" ? <Trouble stage={stage} repo={repo} onAgain={() => { void read(stage.again); }} /> : (
           <>
             <p className="story-wait-doing" aria-live="polite">{stage.at === "looking" ? "Looking on this device first" : stage.progress.doing}</p>
             <p className="story-wait-count">{stage.at === "reading" && stage.progress.done > 0 ? `${stage.progress.done} of about ${stage.progress.planned} questions answered` : "\u00a0"}</p>
@@ -111,7 +115,7 @@ function Trouble({ stage, repo, onAgain }: { stage: Extract<Stage, { at: "troubl
   }
 }
 
-function Raised({ recording, asked, fresh, short, at, onAgain, onForget }: { recording: StoryRecording; asked: string; fresh: boolean; short: boolean; at: string | undefined; onAgain: () => void; onForget: () => Promise<void> }) {
+function Raised({ recording, asked, fresh, at, onAgain, onForget }: { recording: StoryRecording; asked: string; fresh: boolean; at: string | undefined; onAgain: () => void; onForget: () => Promise<void> }) {
   const [forgotten, setForgotten] = useState(false);
   const outline = useMemo(() => encodeStoryOutline(recording), [recording]);
   const index = at === undefined ? -1 : recording.moments.findIndex(({ id }) => id === at);
@@ -129,9 +133,9 @@ function Raised({ recording, asked, fresh, short, at, onAgain, onForget }: { rec
           <h2 id="told-title">{reading.every ? <>Every commit, <em>fewer looks at the files</em></> : <>Only <em>partly read</em></>}</h2>
           <p className="story-lead">{reading.every
             ? `All ${storyCount(recording.commits)} commits were listed, and the files were compared at ${dates}. What was changed and changed back in between is not seen.`
-            : `This history is too long to list from a browser. GitHub counted its commits at ${recording.rings.length} dates, ${storyCount(recording.commits)} in all with merges, and the files were compared at ${dates}. What happened in between is not told.`}</p>
+            : `${recording.commits > LISTED_COMMITS ? "This history is too long to list from a browser." : "The commits were not listed one by one."} GitHub counted its commits at ${recording.rings.length} dates, ${storyCount(recording.commits)} in all with merges, and the files were compared at ${dates}. What happened in between is not told.`}</p>
           <p className="story-lead">{fresh ? `Read just now, in ${reading.calls} questions to GitHub.` : `Read on ${storyDayText(reading.on)} and kept on this device, so this visit asked GitHub nothing.`}
-            {short && " Few questions were left in this hour, so it was read less closely than it can be. Read it again later for more."}
+            {reading.short && " Few questions were left in GitHub's hour then, so it was read less closely than it can be. Read it again for more."}
             {asked.toLowerCase() !== recording.repo.toLowerCase() && ` GitHub now calls ${asked} ${recording.repo}.`}</p>
         </div>
         <div className="story-told-do">

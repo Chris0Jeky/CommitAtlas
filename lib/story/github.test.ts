@@ -483,6 +483,59 @@ test("without a store, a reading still takes at most 48 questions", async () => 
   assert.ok(fake.asked.length <= MOST_CALLS, `${fake.asked.length} questions`);
 });
 
+test("after the first failure a reading says nothing more, while answers on their way are still kept", async () => {
+  for (const fail of ["offline", "hour", "large"] as const) {
+    const history = shortHistory();
+    for (let n = 0; n < 900; n += 1) history.commit(510, ["src/a.ts"]);
+    const fake = new FakeGitHub(history);
+    const store = new MemoryStore();
+    let ended = false; let asked = 0;
+    const late: string[] = [];
+    const release: (() => void)[] = [];
+    const slow: typeof fetch = async (input, init) => {
+      const path = String(input);
+      if (!/[?&]page=/u.test(path) && !(fail === "large" && path.includes("git/trees"))) return fake.fetch(input, init);
+      if (fail === "large" && !path.includes("git/trees")) return fake.fetch(input, init);
+      asked += 1;
+      if (asked === (fail === "large" ? 1 : 4) + (fail === "large" ? 1 : 0)) {
+        if (fail === "offline") throw new TypeError("fetch failed");
+        if (fail === "large") return fake.reply(200, { sha: "x", truncated: true, tree: [] });
+        return fake.reply(403, {}, { "retry-after": "60" });
+      }
+      if (fail === "large" && asked === 1) return fake.fetch(input, init);
+      await new Promise<void>((go) => { release.push(go); });
+      return fake.fetch(input, init);
+    };
+    const trouble = await troubleOf(readStoryFromGitHub(fake.name, { fetch: slow, today: SHORT_TODAY, store, onProgress: ({ doing }) => { if (ended) late.push(doing); } }));
+    ended = true;
+    assert.equal(trouble.trouble, fail);
+    const before = store.kept.size; const known = asked;
+    release.forEach((go) => { go(); });
+    await settle();
+    assert.deepEqual(late, [], fail);
+    assert.equal(asked, known, "nothing more is asked");
+    assert.ok(release.length > 0 && store.kept.size === before + release.length, "what was on its way is kept");
+  }
+});
+
+test("a reading with few questions left says that it is coarser, and only then", async () => {
+  for (const [make, today] of [[shortHistory, SHORT_TODAY], [longHistory, LONG_TODAY]] as const) {
+    for (const [left, short] of [[14, true], [60, false]] as const) {
+      const fake = new FakeGitHub(make());
+      fake.remaining = left;
+      assert.equal((await read(fake, today)).reading!.short, short, `${left} left`);
+    }
+  }
+});
+
+test("a subject with an address in it is not kept, not even for resuming", async () => {
+  const history = shortHistory();
+  history.commit(505, ["src/a.ts"], { message: "Ask jane@example.invalid first" });
+  const store = new MemoryStore();
+  const recording = await read(new FakeGitHub(history), SHORT_TODAY, { store });
+  assert.doesNotMatch(inspect([store.kept, recording], { depth: Infinity, maxArrayLength: Infinity }), /jane/u);
+});
+
 /* What GitHub may answer. */
 
 const refusals: readonly [string, number, Record<string, string>, StoryTrouble][] = [

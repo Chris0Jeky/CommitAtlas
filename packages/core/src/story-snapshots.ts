@@ -35,6 +35,7 @@ export interface SnapshotBuildInput {
   readonly asOf: string;
   readonly stepDays: number;
   readonly calls: number;
+  readonly short: boolean;
   readonly history:
     /** Every commit that is not a merge, and the day of every merge. */
     | { readonly every: true; readonly commits: readonly SeenCommit[]; readonly merges: readonly string[] }
@@ -251,16 +252,16 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
     span: { from, to: asOf }, stepDays, areas, rings,
     moments: settled.slice(0, MAX_STORY_MOMENTS),
     chapters: writeChapters({ from, days, stepDays, ringCount, commits: total, areas, silences, dayCommits, dayAreaTouches, perChapter: 5 }),
-    reading: { from: "github-api", on: asOf, calls, every: history.every, compared: compared.length },
+    reading: { from: "github-api", on: asOf, calls, every: history.every, compared: compared.length, short: input.short },
     limitations: [
       `Read from GitHub's public API on ${asOf}, up to ${head.slice(0, 7)}, in ${plural(calls, "request")}.`,
       history.every ? "Every commit was read: its date and its subject."
-        : `Only partly read: the history is too long to list, so GitHub was asked how many commits there were at ${plural(ringCount, "date")}.`,
+        : `Only partly read: the commits were not listed, and GitHub was asked how many there were at ${plural(ringCount, "date")}.`,
+      ...(input.short ? ["Few questions were left in GitHub's hour, so the steps are coarser than they could be."] : []),
       `The files were compared at ${plural(compared.length, "date")}. A change that was undone between two of them is not seen, and a file changed many times between them counts once.${history.every ? "" : " Each time it is the newest commit on that date, which can stand on a branch that was merged later."}`,
       history.every ? "Merge commits are not counted." : "Merge commits are counted, because GitHub's own count includes them.",
-      "Dates are committer dates, so rebased or imported history can sit later than it was written.",
-      "File changes measure where work happened, not quality, effort or impact.",
-      "A rename counts as a change in both places.",
+      "Dates are committer dates, so rebased or imported history can sit later than it was written. A commit dated after the last day is shown on it.",
+      "File changes measure where work happened, not quality, effort or impact. A rename counts in both places.",
       "At most the newest 100 releases or tags were looked at.",
       "No author, committer or email is kept.",
     ],

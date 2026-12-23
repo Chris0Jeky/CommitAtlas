@@ -47,6 +47,16 @@ test("a cut-off reading goes on with its answers and its own day, past midnight"
   assert.equal(await (await keeper.resume("d3/d3-array")).store.get("a"), undefined);
 });
 
+test("what another repository's cut-off reading left behind goes once it is too old", async () => {
+  const { clock, shelf, keeper } = keeperAt();
+  await (await keeper.resume("d3/d3")).store.set("a", 1);
+  clock.now += 10 * HOUR;
+  await (await keeper.resume("git/git")).store.set("b", 1);
+  clock.now += 11 * HOUR;
+  await keeper.resume("curl/curl");
+  assert.deepEqual([...await shelf.keys("answers")].sort(), ["curl/curl begun", "git/git b", "git/git begun"]);
+});
+
 test("answers from yesterday are dropped, and so are those of a finished story", async () => {
   const { clock, keeper } = keeperAt();
   await (await keeper.resume("d3/d3")).store.set("a", 1);

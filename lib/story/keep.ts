@@ -28,6 +28,7 @@ interface Shelf {
   get(name: "stories" | "answers", key: string): Promise<unknown>;
   put(name: "stories" | "answers", key: string, value: unknown): Promise<void>;
   all(name: "stories"): Promise<readonly unknown[]>;
+  keys(name: "answers"): Promise<readonly string[]>;
   remove(name: "stories" | "answers", key: string): Promise<void>;
   /** Removes every key that starts with this. */
   drop(name: "stories" | "answers", prefix: string): Promise<void>;
@@ -39,6 +40,7 @@ export function memoryShelf(): Shelf {
     get: async (name, key) => shelves[name].get(key),
     put: async (name, key, value) => { shelves[name].set(key, value); },
     all: async (name) => [...shelves[name].values()],
+    keys: async (name) => [...shelves[name].keys()],
     remove: async (name, key) => { shelves[name].delete(key); },
     drop: async (name, prefix) => { for (const key of shelves[name].keys()) if (key.startsWith(prefix)) shelves[name].delete(key); },
   };
@@ -60,6 +62,7 @@ async function browserShelf(): Promise<Shelf> {
     get: (name, key) => finished(store(name, "readonly").get(key)),
     put: async (name, key, value) => { await finished(store(name, "readwrite").put(value, key)); },
     all: (name) => finished(store(name, "readonly").getAll()),
+    keys: async (name) => (await finished(store(name, "readonly").getAllKeys())).map(String),
     remove: async (name, key) => { await finished(store(name, "readwrite").delete(key)); },
     drop: async (name, prefix) => { await finished(store(name, "readwrite").delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`))); },
   };
@@ -72,6 +75,7 @@ function forgiving(shelf: Shelf): Shelf {
     get: async (name, key) => await spare.get(name, key) ?? await shelf.get(name, key).catch(() => undefined),
     put: (name, key, value) => shelf.put(name, key, value).catch(() => spare.put(name, key, value)),
     all: async (name) => [...await shelf.all(name).catch(() => []), ...await spare.all(name)],
+    keys: async (name) => [...await shelf.keys(name).catch(() => []), ...await spare.keys(name)],
     remove: async (name, key) => { await spare.remove(name, key); await shelf.remove(name, key).catch(() => undefined); },
     drop: async (name, prefix) => { await spare.drop(name, prefix); await shelf.drop(name, prefix).catch(() => undefined); },
   };
@@ -109,8 +113,13 @@ export function createStoryKeeper(shelf: Shelf, now: () => number = Date.now): S
     },
     async resume(repo) {
       const prefix = answers(repo);
+      const current = (begun: unknown): begun is number => typeof begun === "number" && now() - begun < RESUME_MS && now() >= begun;
+      // What other readings left behind goes too, once it is too old to go on with.
+      for (const key of await shelf.keys("answers")) {
+        if (key.endsWith(" begun") && !current(await shelf.get("answers", key))) await shelf.drop("answers", key.slice(0, -"begun".length));
+      }
       const begun = await shelf.get("answers", `${prefix}begun`);
-      let start = typeof begun === "number" && now() - begun < RESUME_MS && now() >= begun ? begun : null;
+      let start = current(begun) ? begun : null;
       if (start === null) {
         await shelf.drop("answers", prefix);
         start = now();

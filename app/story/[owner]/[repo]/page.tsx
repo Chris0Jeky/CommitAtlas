@@ -27,17 +27,19 @@ function momentAt(recording: StoryRecording, at: string | string[] | undefined):
 }
 
 /** What a link to any other repository shows. The shape comes from the link itself, so no number is claimed here. */
-function visitMetadata(repo: string, given: string | string[] | undefined): Metadata {
+function visitMetadata(repo: string, given: string | string[] | undefined, at: string | string[] | undefined): Metadata {
   if (!STORY_REPO.test(repo)) return {};
   const title = `The story of ${repo}`;
   const description = `Open it and watch ${repo} rise out of the sea as an island: the first commit is the summit, today is the shore. Your own browser reads its public history from GitHub.`;
   const outline = typeof given === "string" && decodeStoryOutline(given) ? given : null;
-  const url = `${storyPath(repo)}${outline ? `?i=${outline}` : ""}`;
+  // Which moment it is cannot be told from here, but a link followed from its preview still has to open there.
+  const query = [typeof at === "string" && /^[a-z0-9-]{1,60}$/u.test(at) ? `at=${at}` : "", outline ? `i=${outline}` : ""].filter(Boolean).join("&");
+  const url = `${storyPath(repo)}${query ? `?${query}` : ""}`;
   const { width, height } = STORY_PICTURES.share;
   const picture = { url: `${storyPath(repo)}/picture.png${outline ? `?i=${outline}` : ""}`, width, height, alt: `${repo} as an island in a dark sea.` };
   return {
     // Any name leads to such a page, whether or not the repository exists, so none of them belongs in a search engine.
-    title, description, robots: { index: false, follow: true },
+    title, description, robots: { index: false, follow: true }, alternates: { canonical: storyPath(repo) },
     openGraph: { type: "website", siteName: SITE_NAME, url, title, description, images: [picture] },
     twitter: { card: "summary_large_image", title, description, images: [picture] },
   };
@@ -46,7 +48,7 @@ function visitMetadata(repo: string, given: string | string[] | undefined): Meta
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { owner, repo } = await params;
   const entry = findStory(owner, repo);
-  if (!entry) return visitMetadata(`${owner}/${repo}`, (await searchParams).i);
+  if (!entry) { const { i, at } = await searchParams; return visitMetadata(`${owner}/${repo}`, i, at); }
   const { recording } = entry;
   const start = momentAt(recording, (await searchParams).at);
   const moment = start === undefined ? null : recording.moments[start]!;

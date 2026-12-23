@@ -79,6 +79,8 @@ export interface StoryReadingWay {
   readonly every: boolean;
   /** How many file trees were compared. */
   readonly compared: number;
+  /** Few questions were left in GitHub's hour, so the steps are coarser than they could have been. */
+  readonly short: boolean;
 }
 
 export interface StoryRecording {

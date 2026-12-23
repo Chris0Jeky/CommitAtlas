@@ -48,8 +48,6 @@ export interface StoryReader {
   readonly today: string;
   readonly signal?: AbortSignal;
   readonly onProgress?: (progress: StoryProgress) => void;
-  /** Told when the hour holds so few questions that the story is read less closely than it could be. */
-  readonly onShort?: (left: number) => void;
 }
 
 export type StoryTrouble = "name" | "missing" | "empty" | "hour" | "large" | "refused" | "offline";
@@ -86,8 +84,8 @@ function readList(body: unknown, link: string | null, today: string): List {
       sha: text(sha), tree: treeSha,
       // A clock set ahead would put a commit after the last day there is.
       date: date > today ? today : date,
-      // Trailers name people, and some follow the subject without an empty line.
-      subject: text(message).split(/\r?\n(?:\s*\r?\n|(?=[A-Za-z-]+-by:))/iu)[0]!.replace(/\s*\r?\n\s*/gu, " ").trim().slice(0, 1_000),
+      // Trailers name people, and some follow the subject without an empty line. A subject with an address in it is never quoted, so it is not kept.
+      subject: text(message).split(/\r?\n(?:\s*\r?\n|(?=[A-Za-z-]+-by:))/iu)[0]!.replace(/\s*\r?\n\s*/gu, " ").trim().slice(0, 1_000).replace(/^.*@.*$/u, ""),
       parents: items(parents).map((parent) => text(record(parent).sha)),
     });
   }
@@ -115,8 +113,8 @@ class Questions {
   private busy = 0;
   /** The same tree can stand at the end of several steps, and is one question. */
   private readonly asked = new Map<string, Promise<unknown>>();
-  /** Once GitHub has refused, the questions still waiting are not asked. */
-  private refused: StoryReadError | null = null;
+  /** The first failure ends the reading: nothing waiting is asked, and what is still on its way is kept without a word. */
+  private failed: unknown = null;
   constructor(private readonly reader: StoryReader, private readonly now: () => number = Date.now) {}
 
   /** What the hour still holds. Asking for this is free. */
@@ -136,24 +134,31 @@ class Questions {
 
   private async answer<T>(path: string, reduce: (body: unknown, link: string | null) => T): Promise<T> {
     const kept = await this.reader.store?.get(path);
+    if (this.failed) throw this.failed;
     if (kept !== undefined) { this.step(); return kept as T; }
     try {
       await this.turn();
       this.left -= 1;
       let response = await this.send(path);
       if (response.status >= 500 && this.left > 0) response = await this.send(path);
-      if (!response.ok) throw this.refused = this.refusal(response);
+      if (!response.ok) throw this.refusal(response);
       const value = reduce(await this.body(response), response.headers.get("link"));
       await this.reader.store?.set(path, value);
       this.step();
       return value;
+    } catch (error) {
+      throw this.fail(error);
     } finally {
       this.busy -= 1;
       this.waiting.shift()?.();
     }
   }
 
+  /** Remembers the first failure, which is the one to tell. */
+  fail(error: unknown): unknown { return (this.failed ??= error); }
+
   tell(doing: string, planned: number) {
+    if (this.failed) return;
     this.doing = doing;
     this.planned = Math.max(planned, this.done);
     this.reader.onProgress?.({ done: this.done, planned: this.planned, doing });
@@ -168,8 +173,8 @@ class Questions {
     // Taken before anything can fail, and given back by the caller whatever happens.
     this.busy += 1;
     this.reader.signal?.throwIfAborted();
-    if (this.left <= 0 && this.now() < this.reset) this.refused ??= this.over();
-    if (this.refused) throw this.refused;
+    if (this.failed) throw this.failed;
+    if (this.left <= 0 && this.now() < this.reset) throw this.over();
   }
   private async body(response: Response): Promise<unknown> {
     try { return await response.json(); } catch {
@@ -233,7 +238,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const asOf = reader.today;
   const tree = async (sha: string) => {
     const files = await questions.ask(`${at}/git/trees/${sha}?recursive=1`, readTree);
-    if (!files) throw new StoryReadError("large", "This project holds more files than GitHub hands over in one piece.", undefined, questions.done);
+    if (!files) throw questions.fail(new StoryReadError("large", "This project holds more files than GitHub hands over in one piece.", undefined, questions.done));
     return files;
   };
   const lastTree = await tree(head.tree);
@@ -279,19 +284,20 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     const spare = budget - questions.done;
     const lookups = Math.min(ARRIVALS, Math.floor(spare / 3));
     // The tree of the last step is the one read already.
-    const plan = planSnapshots(from, asOf, line, Math.min(MOST_TREES, affordable, spare - lookups + 1));
+    const most = Math.min(MOST_TREES, affordable);
+    const plan = planSnapshots(from, asOf, line, Math.min(most, spare - lookups + 1));
     questions.tell("Comparing the files, step by step", questions.done + plan.trees.length - 1 + lookups);
     const compared = await compare(plan.trees);
     const arrivals = await arrivalsOf(from, plan.stepDays, compared, lookups);
     return buildSnapshotRecording({
       repo, head: head.sha, from, asOf, stepDays: plan.stepDays, calls: questions.done, compared, arrivals,
+      short: budget < MOST_CALLS && planSnapshots(from, asOf, line, Math.min(most, MOST_CALLS - newest.last - 1 - ARRIVALS)).stepDays < plan.stepDays,
       // GitHub lists the newest first.
       history: { every: true, commits: every.reverse().filter(({ parents }) => parents.length < 2).map(seen), merges: every.filter(({ parents }) => parents.length > 1).map(({ date }) => date) },
       tags: tags.flatMap(({ name, sha }) => { const row = rows.get(sha); return row ? [{ name, sha, date: row.date }] : []; }),
     });
   }
 
-  if (budget < MOST_CALLS) reader.onShort?.(budget);
   questions.tell("Finding the first commit", budget);
   const oldest = await list(`${commits}&per_page=100&page=${newest.last}`);
   const total = (newest.last - 1) * 100 + oldest.rows.length;
@@ -330,7 +336,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const compared = await compare(trees);
   const arrivals = await arrivalsOf(from, stepDays, compared, lookups);
   return buildSnapshotRecording({
-    repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, arrivals,
+    repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, arrivals, short: budget < MOST_CALLS,
     history: {
       every: false, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => Math.max(0, count - (totals[ring - 1] ?? 0))),

@@ -102,7 +102,7 @@ at most 48 (`lib/story/github.ts`):
 
 Two neighbouring file trees are compared, which gives exactly the files that differ between the two dates and
 nothing of what happened in between. Such a recording has a `reading` block: `on` (the day), `calls`, `every`
-(false when commits were only counted) and `compared` (how many trees). With `every: false` merge commits are
+(false when commits were only counted), `compared` (how many trees) and `short` (few questions were left, so the steps are coarser). With `every: false` merge commits are
 among those counted, there is no `sweep` or `return`, and a silence is told only as "at least". The page says "Only partly
 read" and the chart's credit line says "partly read from GitHub". At the end of a step GitHub names the newest commit on
 any branch merged since, so a comparison can meet work that was merged later; a tree that loses more than half
