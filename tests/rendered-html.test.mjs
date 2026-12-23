@@ -1071,7 +1071,8 @@ test("the stories are served without calling GitHub, and every moment opens a so
   const load = (path) => withMockedFetch(() => { throw new Error("stories must not call GitHub"); }, () => request(path));
   const shelf = await load("/story");
   assert.equal(shelf.status, 200);
-  const stories = [...new Set([...(await shelf.text()).matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
+  const shelved = /<ul class="story-shelf">[\s\S]*?<\/ul>/.exec(await shelf.text())?.[0] ?? "";
+  const stories = [...new Set([...shelved.matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
   assert.equal(stories.length, 10);
   for (const path of stories) {
     const response = await load(path);
