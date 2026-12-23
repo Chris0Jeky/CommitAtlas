@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
+import { inspect } from "node:util";
 import { storyDate, storyDay, type StoryRecording } from "@commit-atlas/core/story";
 import { parseStoryRecording } from "@commit-atlas/core/story-recording";
 import { MOST_CALLS, readRepoName, readStoryFromGitHub, StoryReadError, type StoryReader, type StoryStore, type StoryTrouble } from "./github";
@@ -149,14 +150,15 @@ class FakeGitHub {
   private reachable(head: string): readonly FakeCommit[] {
     let list = this.listed.get(head);
     if (!list) {
+      // As git does: from the head on, the newest of the commits whose child has been listed.
       const found = new Set<FakeCommit>();
-      const next = [head];
-      for (let sha = next.pop(); sha !== undefined; sha = next.pop()) {
-        const commit = this.history.commits.get(sha);
-        if (commit && !found.has(commit)) { found.add(commit); next.push(...commit.parents); }
+      const next = new Set([this.history.commits.get(head)!].filter(Boolean));
+      while (next.size > 0) {
+        const newest = [...next].reduce((best, commit) => (commit.at > best.at || (commit.at === best.at && commit.index > best.index) ? commit : best));
+        next.delete(newest); found.add(newest);
+        for (const sha of newest.parents) { const parent = this.history.commits.get(sha)!; if (!found.has(parent)) next.add(parent); }
       }
-      // GitHub lists the newest first.
-      list = [...found].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.index - a.index);
+      list = [...found];
       this.listed.set(head, list);
     }
     return list;
@@ -194,10 +196,11 @@ class FakeGitHub {
   }
 }
 
+/** Copies on the way in and out, as a browser's database does: a map stays a map. */
 class MemoryStore implements StoryStore {
-  readonly kept = new Map<string, string>();
-  async get(key: string): Promise<unknown> { const value = this.kept.get(key); return value === undefined ? undefined : JSON.parse(value); }
-  async set(key: string, value: unknown): Promise<void> { this.kept.set(key, JSON.stringify(value)); }
+  readonly kept = new Map<string, unknown>();
+  async get(key: string): Promise<unknown> { return structuredClone(this.kept.get(key)); }
+  async set(key: string, value: unknown): Promise<void> { this.kept.set(key, structuredClone(value)); }
 }
 
 const read = (fake: FakeGitHub, today: string, more: Partial<StoryReader> = {}, asked = fake.name) =>
@@ -221,7 +224,7 @@ function shortHistory(): History {
     const offset = n * 2;
     const file = offset >= 200 && n % 3 === 0 ? `docs/page${n % 4}.md` : `src/file${n % 9}.ts`;
     if (n % 23 === 11 && history.commits.size <= 248) history.merge(offset, history.side(offset, [file]));
-    else history.commit(offset, [file], { message: `step ${n}\n\nCo-authored-by: ${AUTHOR} <${AUTHOR_EMAIL}>` });
+    else history.commit(offset, [file], { message: `step ${n}${n % 2 ? "\n" : "\n\n"}Co-authored-by: ${AUTHOR} <${AUTHOR_EMAIL}>` });
   }
   const all = history.all();
   history.tags.push({ name: "v1.0.0", sha: all[60]!.sha }, { name: "v2.0.0", sha: all[180]!.sha });
@@ -356,7 +359,7 @@ test("no author's or committer's name or address is stored or recorded", async (
     const sent = await (await fake.fetch(`${API}repos/owner/name/commits?per_page=1`)).text();
     for (const person of PEOPLE) assert.ok(sent.includes(person), `the fake does send ${person}`);
     assert.ok(store.kept.size > 10);
-    const everything = `${JSON.stringify([...store.kept])}${JSON.stringify(recording)}`;
+    const everything = `${inspect(store.kept, { depth: Infinity, maxArrayLength: Infinity, maxStringLength: Infinity })}${JSON.stringify(recording)}`;
     for (const person of PEOPLE) assert.ok(!everything.includes(person), person);
     assert.ok(!everything.includes("@"));
   }
@@ -634,7 +637,7 @@ test("a removed file is a changed file, whatever it is called", async () => {
   assertRings(recording, history, false);
 });
 
-test("a counted history compares what the main branch held, not a branch not yet merged", async () => {
+test("a counted history can meet a branch that is merged later, and says so", async () => {
   const history = new History();
   let branch: FakeCommit | undefined;
   // Two commits a day for 1,900 days; in each step of 100 days the main line changes one file of its own.
@@ -649,7 +652,56 @@ test("a counted history compares what the main branch held, not a branch not yet
   const recording = await read(new FakeGitHub(history), day(1_899), { store: new MemoryStore() });
   assert.equal(recording.stepDays, 100);
   assert.equal(recording.reading!.every, false);
-  assert.deepEqual([4, 5].map((ring) => sum(recording.rings[ring]!.touches)), [1, 2], "files the main branch changed in the fifth and sixth step");
+  // GitHub answers with the newest commit of that day, and does not say which branch it stood on.
+  assert.deepEqual([4, 5, 6].map((ring) => sum(recording.rings[ring]!.touches)), [5, 6, 1]);
+  assert.ok(recording.limitations.some((line) => line.includes("a branch that was merged later")));
+});
+
+test("a commit that came from another project's history is no comparison", async () => {
+  const history = new History();
+  let other: FakeCommit | undefined;
+  for (let offset = 0; offset < 1_900; offset += 1) {
+    for (let n = 0; n < 2; n += 1) history.commit(offset, [`core/step${Math.floor(offset / 100)}.ts`, `docs/step${Math.floor(offset / 100)}.md`]);
+    // The other project holds one file of its own, and none of these.
+    if (offset === 1_099) other = history.side(1_099, ["viewer.tcl"], { time: "23:00:00", remove: [...history.head!.files.keys()] });
+    if (offset === 1_101) history.merge(1_101, { ...other!, changes: new Map([["viewer.tcl", "0"]]) });
+  }
+  history.releases.push({ tag: "v1.0.0", date: day(1_000) });
+  const recording = await read(new FakeGitHub(history), day(1_899), { store: new MemoryStore() });
+  assert.equal(recording.reading!.compared, 18, "one of nineteen dates is left out");
+  assert.equal(sum(recording.rings[10]!.touches), 0);
+  assert.ok(sum(recording.rings[11]!.touches) <= 5, String(sum(recording.rings[11]!.touches)));
+});
+
+test("a latest commit dated before the first one, and a first commit from 1970, still give a recording", async () => {
+  for (const [first, last] of [[300, 100], [-18_000, 960]] as const) {
+    const history = new History();
+    history.commit(first, ["src/a.ts"]);
+    for (let n = 0; n < 2_600; n += 1) history.commit(300 + Math.floor(n / 4), [`src/f${n % 40}.ts`]);
+    history.commit(last, ["src/z.ts"]);
+    const recording = await read(new FakeGitHub(history), day(1_000), { store: new MemoryStore() });
+    assert.ok(recording.stepDays <= 3_660);
+    assert.equal(recording.reading!.every, false);
+  }
+});
+
+test("releases that name no version leave the tags to say which there were", async () => {
+  const history = longHistory("tags");
+  history.releases.push({ tag: "nightly", date: day(900) });
+  const recording = await read(new FakeGitHub(history), LONG_TODAY, { store: new MemoryStore() });
+  assert.ok(momentsOf(recording, "release").length >= 3);
+});
+
+test("whatever is left of the hour, a reading that begins also ends", async () => {
+  for (const make of [() => shortHistory(), () => longHistory(), () => longHistory("tags")]) {
+    const history = make();
+    for (let left = 12; left <= 48; left += 1) {
+      const fake = new FakeGitHub(history);
+      fake.remaining = left;
+      await read(fake, history.commits.size > 1_000 ? LONG_TODAY : SHORT_TODAY);
+      assert.ok(fake.asked.length <= left, `${fake.asked.length} of ${left}`);
+    }
+  }
 });
 
 /* Names. */
