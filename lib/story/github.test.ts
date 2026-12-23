@@ -528,6 +528,14 @@ test("a reading with few questions left says that it is coarser, and only then",
   }
 });
 
+test("a small repository that loses nothing to a short hour is not called coarse", async () => {
+  const history = new History();
+  for (let n = 0; n < 4; n += 1) history.commit(n * 30, ["src/a.ts"]);
+  const fake = new FakeGitHub(history);
+  fake.remaining = 12;
+  assert.equal((await read(fake, day(100))).reading!.short, false);
+});
+
 test("a subject with an address in it is not kept, not even for resuming", async () => {
   const history = shortHistory();
   history.commit(504, ["src/a.ts"], { message: "Ask jane@example.invalid first" });

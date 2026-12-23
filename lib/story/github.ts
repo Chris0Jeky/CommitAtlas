@@ -262,14 +262,15 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const arrivalsOf = async (from: string, stepDays: number, compared: readonly StoryComparison[], most: number) => {
     const found = new Map<string, SeenCommit>();
     questions.tell("Looking up what appeared when", questions.planned);
-    await Promise.all(findStoryArrivals({ from, asOf, stepDays, compared }).slice(0, most).map(async ({ label, missing, seen: until }) => {
+    const late = findStoryArrivals({ from, asOf, stepDays, compared }).slice(0, ARRIVALS);
+    await Promise.all(late.slice(0, most).map(async ({ label, missing, seen: until }) => {
       const since = new Date(Date.parse(`${missing}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
       const { rows, last } = await list(`${commits}&path=${encodeURIComponent(label.replace(/\/$/u, ""))}&since=${since}T00:00:00Z&until=${until}T23:59:59Z&per_page=100`);
       // On a second page there would be an earlier one.
       const oldest = last > 1 ? undefined : rows.reduce<Row | undefined>((best, row) => (!best || row.date <= best.date ? row : best), undefined);
       if (oldest && oldest.date >= since && oldest.date <= until) found.set(label, seen(oldest));
     }));
-    return found;
+    return { arrivals: found, passedOver: late.length > most };
   };
 
   // Listing every commit costs one question a hundred; counting costs one for every tree. Take what leaves more trees.
@@ -290,10 +291,10 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     const plan = planSnapshots(from, asOf, line, Math.min(most, spare - lookups + 1));
     questions.tell("Comparing the files, step by step", questions.done + plan.trees.length - 1 + lookups);
     const compared = await compare(plan.trees);
-    const arrivals = await arrivalsOf(from, plan.stepDays, compared, lookups);
+    const { arrivals, passedOver } = await arrivalsOf(from, plan.stepDays, compared, lookups);
     return buildSnapshotRecording({
       repo, head: head.sha, from, asOf, stepDays: plan.stepDays, calls: questions.done, compared, arrivals,
-      short: budget < MOST_CALLS && (lookups < ARRIVALS || planSnapshots(from, asOf, line, Math.min(most, MOST_CALLS - newest.last - 1 - ARRIVALS)).stepDays < plan.stepDays),
+      short: budget < MOST_CALLS && (passedOver || planSnapshots(from, asOf, line, Math.min(most, MOST_CALLS - newest.last - 1 - ARRIVALS)).stepDays < plan.stepDays),
       // GitHub lists the newest first.
       history: { every: true, commits: every.reverse().filter(({ parents }) => parents.length < 2).map(seen), merges: every.filter(({ parents }) => parents.length > 1).map(({ date }) => date) },
       tags: tags.flatMap(({ name, sha }) => { const row = rows.get(sha); return row ? [{ name, sha, date: row.date }] : []; }),
@@ -328,7 +329,8 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const tagged = Array.from({ length: dating }, (_, index) => best[Math.floor(index * (best.length / dating))]!);
   const spent = questions.done + tagged.length + numbers.length + lookups;
   const { stepDays, ends } = planCounts(from, asOf, stepsFor(budget, spent));
-  const short = numbers.length < wantedNumbers.length || lookups < ARRIVALS || dating < wantedDates || stepsFor(budget, spent) < full;
+  // With a full hour a history this short would have been listed.
+  const fewer = newest.last <= MOST_CALLS / 2 || numbers.length < wantedNumbers.length || dating < wantedDates || stepsFor(budget, spent) < full;
   questions.tell("Counting its commits, step by step", spent + (ends.length - 1) * 2);
   const [steps, dates, numbered] = await Promise.all([
     Promise.all(ends.slice(0, -1).map((end) => list(`${commits}&until=${end}T23:59:59Z&per_page=1`))),
@@ -340,9 +342,9 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   [...steps.map(({ rows }) => rows[0]), head].forEach((row, ring) => { if (row && row.tree !== trees.at(-1)?.tree) trees.push({ ring, tree: row.tree }); });
   questions.tell("Comparing the files, step by step", questions.done + trees.length - 1 + lookups);
   const compared = await compare(trees);
-  const arrivals = await arrivalsOf(from, stepDays, compared, lookups);
+  const { arrivals, passedOver } = await arrivalsOf(from, stepDays, compared, lookups);
   return buildSnapshotRecording({
-    repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, arrivals, short,
+    repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, arrivals, short: fewer || passedOver,
     history: {
       every: false, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => Math.max(0, count - (totals[ring - 1] ?? 0))),
