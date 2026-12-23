@@ -18,8 +18,9 @@ const NEAR = 4;
 const MIXED_MOST = 184;
 
 /**
- * Working memory shared by every canvas. Filling never waits, so two pictures cannot meet in it.
- * `cells` holds what the edges of one fill add to the cover, `dirty` one bit a column that was touched.
+ * Working memory shared by every canvas, so only the newest canvas is good: a picture is drawn and
+ * encoded without waiting on anything, and two cannot meet in it. `cells` holds what the edges of one
+ * fill add to the cover, `dirty` one bit for each column that was touched.
  */
 let canvas = new Uint8Array(0);
 let cells = new Float32Array(0);
