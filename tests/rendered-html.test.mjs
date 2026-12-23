@@ -1071,7 +1071,8 @@ test("the stories are served without calling GitHub, and every moment opens a so
   const load = (path) => withMockedFetch(() => { throw new Error("stories must not call GitHub"); }, () => request(path));
   const shelf = await load("/story");
   assert.equal(shelf.status, 200);
-  const stories = [...new Set([...(await shelf.text()).matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
+  const shelved = /<ul class="story-shelf">[\s\S]*?<\/ul>/.exec(await shelf.text())?.[0] ?? "";
+  const stories = [...new Set([...shelved.matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
   assert.equal(stories.length, 10);
   for (const path of stories) {
     const response = await load(path);
@@ -1114,6 +1115,12 @@ test("the form that opens a repository cannot be sent before the script has read
     assert.match(form, /<button type="submit" disabled=""/, path);
     assert.doesNotMatch(form, /<input[^>]* name=/, path);
   }
+});
+
+test("the repositories to try are plain links that work without a script", async () => {
+  const line = /<p class="story-try">[\s\S]*?<\/p>/.exec(await (await render("/story")).text())?.[0] ?? "";
+  assert.deepEqual([...line.matchAll(/<a href="\/story\/([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([, path, name]) => [path, name]),
+    ["vitejs/vite", "rust-lang/rust", "torvalds/linux"].map((repo) => [repo, repo]));
 });
 
 test("the gallery lists every registered output without calling GitHub", async () => {
