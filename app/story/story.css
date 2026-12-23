@@ -239,7 +239,7 @@
 .story-ask > p[data-problem] { color: var(--fail-ink); }
 
 .story-wait { --sea: #05070a; --foam: #e9efe2; --mist: #a3b0ab; --lamp: #ffd166; position: relative; min-height: clamp(520px, calc(100svh - 150px), 960px); display: grid; align-items: end; overflow: hidden; color: var(--foam); background: radial-gradient(circle at 68% 48%, #0b2226, var(--sea) 62%); color-scheme: dark; }
-.story-wait-rings { position: absolute; left: 68%; top: 48%; width: max(112%, 900px); translate: -50% -50%; fill: none; }
+.story-wait-rings { position: absolute; left: 68%; top: 48%; width: max(112%, 900px); translate: -50% -50%; fill: none; mask-image: radial-gradient(circle closest-side, #000 62%, transparent); }
 .story-wait-rings path { stroke: rgba(150, 214, 204, 0.1); stroke-width: 0.5; transition: stroke 700ms ease, stroke-width 700ms ease; }
 .story-wait-rings path[data-lit] { stroke: color-mix(in oklab, #ffd9a8 calc(var(--ring) * 100%), #2f9b8b); stroke-width: 0.9; }
 .story-wait[data-stage="reading"] .story-wait-rings { animation: story-swell 7s ease-in-out infinite alternate; }

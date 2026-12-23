@@ -15,7 +15,7 @@ type Stage =
   | { readonly at: "looking" }
   | { readonly at: "reading"; readonly progress: StoryProgress }
   | { readonly at: "trouble"; readonly trouble: StoryTrouble | "other"; readonly until: number | undefined; readonly done: number }
-  | { readonly at: "raised"; readonly recording: StoryRecording; readonly fresh: boolean };
+  | { readonly at: "raised"; readonly recording: StoryRecording; readonly fresh: boolean; readonly short: boolean };
 
 /** GitHub renews the hour on the second; a few more keep two clocks from disagreeing. */
 const GRACE_MS = 5_000;
@@ -36,17 +36,18 @@ export function StoryVisit({ repo, at }: { repo: string; at?: string | undefined
     try {
       const keeper = await openStoryKeeper();
       const kept = again ? null : await keeper.story(repo);
-      if (kept) { tell({ at: "raised", recording: kept.recording, fresh: false }); return; }
+      if (kept) { tell({ at: "raised", recording: kept.recording, fresh: false, short: false }); return; }
       const { readStoryFromGitHub } = await import("@/lib/story/github");
       const { store, today } = await keeper.resume(repo);
       if (own.signal.aborted) return;
       tell({ at: "reading", progress: { done: 0, planned: 12, doing: "Asking GitHub" } });
+      let short = false;
       const recording = await readStoryFromGitHub(repo, {
-        fetch: (...request) => window.fetch(...request), store, today, signal: own.signal, onProgress: (progress) => { tell({ at: "reading", progress }); },
+        fetch: (...request) => window.fetch(...request), store, today, signal: own.signal, onProgress: (progress) => { tell({ at: "reading", progress }); }, onShort: () => { short = true; },
       });
       if (own.signal.aborted) return;
       await keeper.keep(recording, repo);
-      tell({ at: "raised", recording, fresh: true });
+      tell({ at: "raised", recording, fresh: true, short });
     } catch (error) {
       if (own.signal.aborted) return;
       const { StoryReadError } = await import("@/lib/story/github");
@@ -67,7 +68,7 @@ export function StoryVisit({ repo, at }: { repo: string; at?: string | undefined
   }, [until, read]);
 
   if (stage.at === "raised") {
-    return <Raised recording={stage.recording} asked={repo} fresh={stage.fresh} at={at} onAgain={() => { void read(true); }} onForget={async () => {
+    return <Raised recording={stage.recording} asked={repo} fresh={stage.fresh} short={stage.short} at={at} onAgain={() => { void read(true); }} onForget={async () => {
       await (await openStoryKeeper()).forget(stage.recording.repo);
     }} />;
   }
@@ -110,7 +111,7 @@ function Trouble({ stage, repo, onAgain }: { stage: Extract<Stage, { at: "troubl
   }
 }
 
-function Raised({ recording, asked, fresh, at, onAgain, onForget }: { recording: StoryRecording; asked: string; fresh: boolean; at: string | undefined; onAgain: () => void; onForget: () => Promise<void> }) {
+function Raised({ recording, asked, fresh, short, at, onAgain, onForget }: { recording: StoryRecording; asked: string; fresh: boolean; short: boolean; at: string | undefined; onAgain: () => void; onForget: () => Promise<void> }) {
   const [forgotten, setForgotten] = useState(false);
   const outline = useMemo(() => encodeStoryOutline(recording), [recording]);
   const index = at === undefined ? -1 : recording.moments.findIndex(({ id }) => id === at);
@@ -130,6 +131,7 @@ function Raised({ recording, asked, fresh, at, onAgain, onForget }: { recording:
             ? `All ${storyCount(recording.commits)} commits were listed, and the files were compared at ${dates}. What was changed and changed back in between is not seen.`
             : `This history is too long to list from a browser. GitHub counted its commits at ${recording.rings.length} dates, ${storyCount(recording.commits)} in all with merges, and the files were compared at ${dates}. What happened in between is not told.`}</p>
           <p className="story-lead">{fresh ? `Read just now, in ${reading.calls} questions to GitHub.` : `Read on ${storyDayText(reading.on)} and kept on this device, so this visit asked GitHub nothing.`}
+            {short && " Few questions were left in this hour, so it was read less closely than it can be. Read it again later for more."}
             {asked.toLowerCase() !== recording.repo.toLowerCase() && ` GitHub now calls ${asked} ${recording.repo}.`}</p>
         </div>
         <div className="story-told-do">
