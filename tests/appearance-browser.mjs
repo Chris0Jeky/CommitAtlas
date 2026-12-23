@@ -173,7 +173,8 @@ try {
   await writeFile(path.join(out, "failure.json"), `${JSON.stringify(report, null, 2)}\n`);
   throw error;
 } finally {
-  // The last page may still be fetching a script. Closing under a request that is being answered fails the whole run.
-  await page.unrouteAll({ behavior: "wait" });
+  // Everything is measured by now. The last page may still be fetching a script, and Playwright can refuse the
+  // answer to it ("Route is already handled") while the page is taken down, which must not fail a finished run.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   await browser.close();
 }
