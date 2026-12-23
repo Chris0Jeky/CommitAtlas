@@ -31,6 +31,15 @@ test("every number of projects fits, in both layouts, inside the chart and apart
   }
 });
 
+test("one island whose first commit is not certain changes what the summit is called", () => {
+  const near = { ...three[0], moments: [{ id: "first", date: day(0), mark: "first", origin: "observed", title: "The earliest commit found", url: "https://github.com/octo/old", bin: null }] };
+  assert.match(renderStoryArchipelago(three), /Summit: the first commit\./u);
+  const svg = renderStoryArchipelago([near, three[1]]);
+  assert.match(svg, /Summit: the earliest commit found\./u);
+  assert.match(svg, /Its summit is the earliest commit found and/u);
+  assert.doesNotMatch(svg, /the first commit/u);
+});
+
 test("ten times the commits is one step wider, whatever the age", () => {
   const spots = placeStoryArchipelago([project("octo/a", { commits: 10 }), project("octo/b", { commits: 100, rings: 60 }), project("octo/c", { commits: 1000 })]);
   const [a, b, c] = spots.map((spot) => spot.rx);
