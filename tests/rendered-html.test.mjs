@@ -1116,6 +1116,12 @@ test("the form that opens a repository cannot be sent before the script has read
   }
 });
 
+test("the repositories to try are plain links that work without a script", async () => {
+  const line = /<p class="story-try">[\s\S]*?<\/p>/.exec(await (await render("/story")).text())?.[0] ?? "";
+  assert.deepEqual([...line.matchAll(/<a href="\/story\/([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([, path, name]) => [path, name]),
+    ["vitejs/vite", "rust-lang/rust", "torvalds/linux"].map((repo) => [repo, repo]));
+});
+
 test("the gallery lists every registered output without calling GitHub", async () => {
   const load = () => withMockedFetch(() => {
     throw new Error("gallery must not call GitHub");

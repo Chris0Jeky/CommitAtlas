@@ -8,6 +8,8 @@
 .story-ask button:hover { filter: brightness(1.08); }
 .story-ask > p { margin: 10px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 .story-ask > p[data-problem] { color: var(--fail-ink); }
+.story-ask + .story-try { max-width: none; margin: 4px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.story-try a { padding-block: 6px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--chrome); text-underline-offset: 4px; }
 @media (max-width: 760px) {
   .story-ask input { font-size: 16px; }
   .story-ask button { padding: 0 18px; }
