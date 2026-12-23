@@ -17,7 +17,7 @@ import { parseStoryRecording } from "./story-recording.js";
  * here reads or keeps an author, a committer or an email address.
  */
 
-export { formatStoryCount, quoteSubject, versionWeight } from "./story-parts.js";
+export { formatStoryCount, missingMajors, quoteSubject, versionWeight } from "./story-parts.js";
 
 export interface RecordedCommit {
   /** Full commit hash. */

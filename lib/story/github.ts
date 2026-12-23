@@ -1,7 +1,7 @@
 import {
   buildSnapshotRecording, findStoryArrivals, planCounts, planSnapshots, type SeenCommit, type StoryComparison,
 } from "@commit-atlas/core/story-snapshots";
-import { versionWeight } from "@commit-atlas/core/story-build";
+import { missingMajors, versionWeight } from "@commit-atlas/core/story-build";
 import type { StoryRecording } from "@commit-atlas/core/story";
 import { readRepoName, STORY_REPO } from "./name";
 
@@ -26,6 +26,7 @@ const MOST_COUNTS = 19;
 const FEWEST_COUNTS = 4;
 const ARRIVALS = 4;
 const DATED_TAGS = 5;
+const GUESSED_TAGS = 2;
 /** What all the file trees of one story may weigh on the way, and what one file weighs in one (measured, compressed). */
 const TREE_BYTES = 12_000_000;
 const FILE_BYTES = 56;
@@ -128,13 +129,14 @@ class Questions {
     return { left: this.left, reset: this.reset };
   }
 
-  ask<T>(path: string, reduce: (body: unknown, link: string | null) => T): Promise<T> {
-    const known = this.asked.get(path) ?? this.answer(path, reduce);
+  /** With `maybe`, that GitHub knows nothing by this name is an answer too, and is read as an empty one. */
+  ask<T>(path: string, reduce: (body: unknown, link: string | null) => T, maybe = false): Promise<T> {
+    const known = this.asked.get(path) ?? this.answer(path, reduce, maybe);
     this.asked.set(path, known);
     return known as Promise<T>;
   }
 
-  private async answer<T>(path: string, reduce: (body: unknown, link: string | null) => T): Promise<T> {
+  private async answer<T>(path: string, reduce: (body: unknown, link: string | null) => T, maybe: boolean): Promise<T> {
     const kept = await this.reader.store?.get(path);
     if (this.failed) throw this.failed;
     if (kept !== undefined) { this.step(); return kept as T; }
@@ -143,8 +145,9 @@ class Questions {
       this.left -= 1;
       let response = await this.send(path);
       if (response.status >= 500 && this.left > 0 && !this.failed) response = await this.send(path);
-      if (!response.ok) throw this.refusal(response);
-      const value = reduce(await this.body(response), response.headers.get("link"));
+      const absent = maybe && response.status === 404;
+      if (!response.ok && !absent) throw this.refusal(response);
+      const value = reduce(absent ? null : await this.body(response), response.headers.get("link"));
       await this.reader.store?.set(path, value);
       this.step();
       return value;
@@ -221,7 +224,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const wanted = readRepoName(asked);
   if (!wanted) throw new StoryReadError("name", "Write the repository as owner/name.");
   const questions = new Questions(reader);
-  const list = (path: string) => questions.ask(path, (body, link) => readList(body, link, reader.today));
+  const list = (path: string, maybe = false) => questions.ask(path, (body, link) => readList(body, link, reader.today), maybe);
 
   // A reading that was cut off goes on with the plan it began with, or the answers it has would not fit.
   const { left } = await questions.hour();
@@ -312,12 +315,18 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     const { tag_name: name, created_at: made, draft } = record(item);
     return draft === true || !day(made) ? [] : [{ name: text(name), date: day(made) }];
   }));
-  // A tag has no date of its own in GitHub's list, so only a few are looked up, and only when there are no releases.
+  // A tag has no date of its own in GitHub's list, so only a few are looked up: the first of each older major
+  // version by its name, and others only when there are no releases. Those others exist for certain, so a guess
+  // never takes more than two of their places.
   const versions = releases.some(({ name }) => weigh(name)) ? []
     : (await tagList()).flatMap((tag) => { const weight = weigh(tag.name); return weight ? [{ ...tag, tier: weight.tier }] : []; });
   const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
   const wantedNumbers = [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2);
-  const wantedDates = Math.min(DATED_TAGS, best.length);
+  const older = missingMajors([...releases, ...versions].map(({ name }) => name), repo.split("/")[1]);
+  const spread = <T,>(all: readonly T[], most: number) => Array.from({ length: Math.min(most, all.length) }, (_, index) => all[Math.floor(index * (all.length / Math.min(most, all.length)))]!);
+  const wantedMajors = spread(older, best.length > 0 ? GUESSED_TAGS : DATED_TAGS).map((name) => ({ name, at: `refs/tags/${encodeURIComponent(name)}`, guessed: true }));
+  const wantedTags = [...wantedMajors, ...spread(best, DATED_TAGS - wantedMajors.length).map(({ name, sha }) => ({ name, at: sha, guessed: false }))];
+  const wantedDates = wantedTags.length;
   const stepsFor = (questionsHeld: number, singles: number) => Math.max(FEWEST_COUNTS, Math.min(MOST_COUNTS, affordable, Math.floor((questionsHeld - singles) / 2) + 1));
   const full = stepsFor(MOST_CALLS, questions.done + wantedDates + wantedNumbers.length + ARRIVALS);
   // The island comes first: with few questions left, at most half of what four steps leave over goes to single commits.
@@ -326,7 +335,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const numbers = wantedNumbers.slice(wantedNumbers.length - take(wantedNumbers.length));
   const lookups = take(ARRIVALS);
   const dating = take(wantedDates);
-  const tagged = Array.from({ length: dating }, (_, index) => best[Math.floor(index * (best.length / dating))]!);
+  const tagged = spread(wantedTags, dating);
   const spent = questions.done + tagged.length + numbers.length + lookups;
   const { stepDays, ends } = planCounts(from, asOf, stepsFor(budget, spent));
   // With a full hour a history this short would have been listed.
@@ -334,7 +343,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   questions.tell("Counting its commits, step by step", spent + (ends.length - 1) * 2);
   const [steps, dates, numbered] = await Promise.all([
     Promise.all(ends.slice(0, -1).map((end) => list(`${commits}&until=${end}T23:59:59Z&per_page=1`))),
-    Promise.all(tagged.map(async ({ name, sha }) => ({ name, sha, date: (await list(`${at}/commits?sha=${sha}&per_page=1`)).rows[0]?.date ?? "" }))),
+    Promise.all(tagged.map(async ({ name, at: tag, guessed }) => { const row = (await list(`${at}/commits?sha=${tag}&per_page=1`, guessed)).rows[0]; return row ? [{ name, sha: row.sha, date: row.date }] : []; })),
     Promise.all(numbers.map(async (count) => ({ count, row: (await list(`${commits}&per_page=1&page=${total - count + 1}`)).rows[0] }))),
   ]);
   const totals = [...steps.map(({ rows, last }) => (rows.length === 0 ? 0 : last)), total];
@@ -350,6 +359,6 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
       counts: totals.map((count, ring) => Math.max(0, count - (totals[ring - 1] ?? 0))),
       numbered: numbered.flatMap(({ count, row }) => (row ? [{ count, commit: seen(row) }] : [])),
     },
-    tags: [...releases, ...dates.filter(({ date }) => date !== "")],
+    tags: [...releases, ...dates.flat()],
   });
 }

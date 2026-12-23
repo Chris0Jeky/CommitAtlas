@@ -83,6 +83,24 @@ export function versionWeight(name: string, project = ""): { version: string; ti
   return { version, tier: 2 };
 }
 
+/**
+ * GitHub lists the newest hundred versions, and a project with many releases had its great ones long before.
+ * These are the names the first version of each major number would have if it is spelt like the newest one,
+ * for those not in `names`. Whether such a tag exists is for GitHub to say.
+ */
+export function missingMajors(names: readonly string[], project = ""): readonly string[] {
+  const known = names.flatMap((name) => { const weight = versionWeight(name, project); return weight ? [{ name, ...weight, major: Number(weight.version.split(".")[0]) }] : []; });
+  // Of the newest major version the roundest name, because a patch can be spelt with one part more.
+  const newest = known.reduce<(typeof known)[number] | undefined>((best, entry) => (!best || entry.major > best.major || (entry.major === best.major && entry.tier < best.tier) ? entry : best), undefined);
+  // Numbers this high are years.
+  if (!newest || newest.major > 99) return [];
+  const { name, version, major } = newest;
+  const mark = name.slice(-version.length).includes("_") ? "_" : ".";
+  const had = new Set(known.filter(({ tier }) => tier === 0).map((entry) => entry.major));
+  return Array.from({ length: major }, (_, index) => index + 1).filter((number) => !had.has(number))
+    .map((number) => name.slice(0, -version.length) + version.split(".").map((__, part) => (part === 0 ? number : 0)).join(mark));
+}
+
 /** Variance-minimising cut of `rows` into runs of at least `minLength`, each extra run costing `penalty`. Returns run starts. */
 function segment(rows: readonly (readonly number[])[], minLength: number, penalty: number): number[] {
   const n = rows.length;
