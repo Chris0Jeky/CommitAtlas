@@ -11,7 +11,8 @@ deployment state, and the live profile outrank this file after any ref or deploy
 shore = last day recorded, contour = a step of time, direction = a place in the file tree, silence = a
 cliff. Any public repository opens by name: the visitor's own browser reads it from GitHub's public API in at most
 48 questions, keeps it on the device, and says when a history was only partly read (`docs/STORY_RECORDING.md`, "Any public
-repository"). Its link carries an outline from which the Worker draws the preview picture. Ten recordings of public repositories (git, cpython, react, curl, redis, d3, jquery, excalidraw, kilo and this
+repository"). A very large one (torvalds/linux) is counted to the present and its files are compared as far as GitHub hands over its file list whole. The islands a
+reader raised lie together in one sea on `/story`, drawn on the device. An island's link carries an outline from which the Worker draws the preview picture. Ten recordings of public repositories (git, cpython, react, curl, redis, d3, jquery, excalidraw, kilo and this
 one, all as of 2026-12-22) are tracked in `lib/story/recordings/`, made from full clones by `commitatlas
 record`; the pages that play them call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
 `declared`, and each one from Git opens its source.
