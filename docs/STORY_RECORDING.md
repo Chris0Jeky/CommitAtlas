@@ -102,7 +102,7 @@ at most 48 (`lib/story/github.ts`):
 
 GitHub lists only the newest 100 releases, which for a busy project are all of one or two major versions. So the first
 version of each older major number is asked for by the name it would have (`v2.0.0` when the newest is `v8.4.0`), at
-most 5 of them, spread evenly. A name that does not exist is an answer too, and tells nothing on the page.
+most 5 of them, spread evenly, or 2 where tags without a release need their day looked up too. A name that does not exist is an answer too, and tells nothing on the page.
 
 Two neighbouring file trees are compared, which gives exactly the files that differ between the two dates and
 nothing of what happened in between. Such a recording has a `reading` block: `on` (the day), `calls`, `every`

@@ -26,6 +26,7 @@ const MOST_COUNTS = 19;
 const FEWEST_COUNTS = 4;
 const ARRIVALS = 4;
 const DATED_TAGS = 5;
+const GUESSED_TAGS = 2;
 /** What all the file trees of one story may weigh on the way, and what one file weighs in one (measured, compressed). */
 const TREE_BYTES = 12_000_000;
 const FILE_BYTES = 56;
@@ -315,15 +316,16 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     return draft === true || !day(made) ? [] : [{ name: text(name), date: day(made) }];
   }));
   // A tag has no date of its own in GitHub's list, so only a few are looked up: the first of each older major
-  // version by its name, and others only when there are no releases.
+  // version by its name, and others only when there are no releases. Those others exist for certain, so a guess
+  // never takes more than two of their places.
   const versions = releases.some(({ name }) => weigh(name)) ? []
     : (await tagList()).flatMap((tag) => { const weight = weigh(tag.name); return weight ? [{ ...tag, tier: weight.tier }] : []; });
   const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
   const wantedNumbers = [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2);
   const older = missingMajors([...releases, ...versions].map(({ name }) => name), repo.split("/")[1]);
   const spread = <T,>(all: readonly T[], most: number) => Array.from({ length: Math.min(most, all.length) }, (_, index) => all[Math.floor(index * (all.length / Math.min(most, all.length)))]!);
-  const wantedMajors = spread(older, DATED_TAGS).map((name) => ({ name, at: `refs/tags/${encodeURIComponent(name)}` }));
-  const wantedTags = [...wantedMajors, ...spread(best, DATED_TAGS - wantedMajors.length).map(({ name, sha }) => ({ name, at: sha }))];
+  const wantedMajors = spread(older, best.length > 0 ? GUESSED_TAGS : DATED_TAGS).map((name) => ({ name, at: `refs/tags/${encodeURIComponent(name)}`, guessed: true }));
+  const wantedTags = [...wantedMajors, ...spread(best, DATED_TAGS - wantedMajors.length).map(({ name, sha }) => ({ name, at: sha, guessed: false }))];
   const wantedDates = wantedTags.length;
   const stepsFor = (questionsHeld: number, singles: number) => Math.max(FEWEST_COUNTS, Math.min(MOST_COUNTS, affordable, Math.floor((questionsHeld - singles) / 2) + 1));
   const full = stepsFor(MOST_CALLS, questions.done + wantedDates + wantedNumbers.length + ARRIVALS);
@@ -341,7 +343,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   questions.tell("Counting its commits, step by step", spent + (ends.length - 1) * 2);
   const [steps, dates, numbered] = await Promise.all([
     Promise.all(ends.slice(0, -1).map((end) => list(`${commits}&until=${end}T23:59:59Z&per_page=1`))),
-    Promise.all(tagged.map(async ({ name, at: tag }) => { const row = (await list(`${at}/commits?sha=${tag}&per_page=1`, true)).rows[0]; return row ? [{ name, sha: row.sha, date: row.date }] : []; })),
+    Promise.all(tagged.map(async ({ name, at: tag, guessed }) => { const row = (await list(`${at}/commits?sha=${tag}&per_page=1`, guessed)).rows[0]; return row ? [{ name, sha: row.sha, date: row.date }] : []; })),
     Promise.all(numbers.map(async (count) => ({ count, row: (await list(`${commits}&per_page=1&page=${total - count + 1}`)).rows[0] }))),
   ]);
   const totals = [...steps.map(({ rows, last }) => (rows.length === 0 ? 0 : last)), total];
