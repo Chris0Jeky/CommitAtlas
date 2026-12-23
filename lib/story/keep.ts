@@ -69,7 +69,7 @@ async function browserShelf(): Promise<Shelf> {
 }
 
 /** Keeping is a kindness, never a condition: when the browser refuses, the story is told all the same. */
-function forgiving(shelf: Shelf): Shelf {
+export function forgiving(shelf: Shelf): Shelf {
   const spare = memoryShelf();
   return {
     get: async (name, key) => await spare.get(name, key) ?? await shelf.get(name, key).catch(() => undefined),
@@ -95,7 +95,9 @@ export function createStoryKeeper(shelf: Shelf, now: () => number = Date.now): S
   return {
     async story(repo) { return readRow(await shelf.get("stories", id(repo))); },
     async stories() {
-      return (await shelf.all("stories")).flatMap((value) => { const row = readRow(value); return row && !row.alias ? [row] : []; }).sort((a, b) => b.at - a.at);
+      const rows = (await shelf.all("stories")).flatMap((value) => { const row = readRow(value); return row && !row.alias ? [row] : []; }).sort((a, b) => b.at - a.at);
+      // A browser that ran full keeps an older reading beside the newer one in memory.
+      return rows.filter(({ key }, at) => rows.findIndex((row) => row.key === key) === at);
     },
     async keep(recording, asked) {
       const at = now();

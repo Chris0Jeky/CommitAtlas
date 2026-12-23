@@ -14,7 +14,9 @@ export const MOST_ISLANDS = 12;
 export function StoryFleet({ recordings, title, lead, children }: { recordings: readonly StoryRecording[]; title: ReactNode; lead: string; children?: ReactNode }) {
   const id = useId();
   const [drawn, setDrawn] = useState<Drawn | null>(null);
-  const [problem, setProblem] = useState(false);
+  /** The islands that could not be drawn together: the next ones may well do. */
+  const [failed, setFailed] = useState<readonly StoryRecording[] | null>(null);
+  const problem = failed === recordings;
   // A picture of the sea before this one says nothing true, and its files are already released.
   const ready = drawn?.of === recordings ? drawn : null;
   const several = recordings.length > 1;
@@ -37,9 +39,8 @@ export function StoryFleet({ recordings, title, lead, children }: { recordings: 
         await save("Growing, dark", "-grow", { motion: "grow" }), await save("Growing, light", "-grow-light", { theme: "paper", motion: "grow" }),
       ].filter((file) => file !== null);
       if (!here) return;
-      setProblem(false);
       setDrawn({ of: recordings, wide: files[0]!.url, tall: files[2]!.url, files });
-    }).catch(() => { if (here) setProblem(true); });
+    }).catch(() => { if (here) setFailed(recordings); });
     return () => { here = false; for (const url of urls) URL.revokeObjectURL(url); };
   }, [recordings, several]);
 
@@ -52,8 +53,8 @@ export function StoryFleet({ recordings, title, lead, children }: { recordings: 
       {ready && !problem && (
         <>
           <picture>
-            <source media="(max-width: 720px)" srcSet={ready.tall} />
-            <img src={ready.wide} alt={storySeaAlt(recordings)} />
+            <source media="(max-width: 720px)" srcSet={ready.tall} width={720} height={1040} />
+            <img src={ready.wide} alt={storySeaAlt(recordings)} width={1200} height={630} />
           </picture>
           <p className="story-files">Save it: {ready.files.map((item) => <a key={item.file} href={item.url} download={item.file}>{item.label}</a>)}</p>
         </>
