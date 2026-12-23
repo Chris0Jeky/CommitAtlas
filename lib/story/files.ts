@@ -20,6 +20,9 @@ export async function makeStoryFiles(recording: StoryRecording): Promise<readonl
   ];
 }
 
+/** Lets the page answer the reader between two heavy drawings. */
+export const breathe = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve); });
+
 export function releaseStoryFiles(files: readonly StoryFile[]): void {
   for (const { url } of files) URL.revokeObjectURL(url);
 }

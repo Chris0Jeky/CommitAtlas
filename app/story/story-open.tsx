@@ -5,15 +5,13 @@ import type { StoryRecording } from "@commit-atlas/core/story";
 import { makeStoryFiles, releaseStoryFiles, type StoryFile } from "@/lib/story/files";
 import { readRepoName } from "@/lib/story/name";
 import { StoryCopy } from "./story-copy";
-import { StoryFleet } from "./story-fleet";
+import { MOST_ISLANDS, StoryFleet } from "./story-fleet";
 import { StoryFilm } from "./story-film";
 import { StoryMoments, StoryReading } from "./story-moments";
 
 const StoryPlayer = lazy(async () => ({ default: (await import("./story-player")).StoryPlayer }));
 /** The history of a very large project is a few hundred megabytes of text; past this a browser cannot hold it. */
 const MOST_BYTES = 400 * 1024 * 1024;
-/** As many as `renderStoryArchipelago` places. */
-const MOST_ISLANDS = 12;
 
 interface Opened { readonly recording: StoryRecording; readonly poster: string; readonly files: readonly StoryFile[] }
 
@@ -119,7 +117,11 @@ export function StoryOpen({ command }: { command: string }) {
               <span>Open the <code>story.json</code> that CommitAtlas writes for this repository. Its entries join the moments, marked as written by the owner.</span>
             </p>
           )}
-          <StoryFleet recordings={fleet} most={MOST_ISLANDS} onClear={() => setFleet([])} />
+          {fleet.length === 1 && <p className="shell story-unchecked">Open a second history above and both islands lie in one sea.</p>}
+          <StoryFleet recordings={fleet} title={<>Your islands <em>in one sea</em></>}
+            lead={`${fleet.length < MOST_ISLANDS ? `The ${fleet.length} histories you opened` : `The last ${MOST_ISLANDS} histories you opened, as many as a sea holds`}, on one calendar: a colour is the same date on every island. It is drawn here and kept nowhere, so save it before you leave.`}>
+            <p className="story-copy"><button type="button" onClick={() => setFleet([])}>Clear the sea</button></p>
+          </StoryFleet>
           <StoryFilm key={`film-${opened.poster}`} recording={opened.recording} />
           {problem && <p className="shell story-problem" role="alert">{problem}</p>}
           <StoryReading recording={opened.recording} />
