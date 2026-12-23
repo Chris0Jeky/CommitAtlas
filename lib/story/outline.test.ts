@@ -4,6 +4,7 @@ import { STORY_BINS } from "@commit-atlas/core/story";
 import { buildStoryIsland, buildStoryIslandFromRadii } from "@commit-atlas/svg/story";
 import { STORIES } from "./catalog";
 import { decodeStoryOutline, encodeStoryOutline, STORY_OUTLINE_LENGTH } from "./outline";
+import { storyVisitMarkdown } from "./pictures";
 
 const ring = (touches: (bin: number) => number) => ({ commits: 1, touches: Array.from({ length: STORY_BINS }, (_, bin) => touches(bin)) });
 const oneRing = { repo: "octocat/first-light", rings: [ring((bin) => (bin === 80 ? 300 : 1))] };
@@ -81,4 +82,11 @@ test("an island built from radii has the shores it was given, nested", () => {
   assert.equal(island.reach(3, 7), 0.5);
   assert.ok(island.bounds.right > 0.3 && island.bounds.left < -0.3);
   assert.throws(() => buildStoryIslandFromRadii("a/b", [[0.1, 0.2]]), RangeError);
+});
+
+test("the README picture of any repository carries a code the picture route can read, and no number", () => {
+  const code = encodeStoryOutline(STORIES[0]!.recording);
+  const markdown = storyVisitMarkdown("git/git", code, "https://example.test");
+  assert.equal(markdown, `[![git/git as an island](https://example.test/story/git/git/picture.png?i=${code})](https://example.test/story/git/git?i=${code})`);
+  assert.ok(decodeStoryOutline(new URL(/\((https:[^)]*picture[^)]*)\)/u.exec(markdown)![1]!).searchParams.get("i")));
 });

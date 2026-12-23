@@ -572,6 +572,10 @@ test("versions that are listed are told, however many older ones never were", as
   assert.deepEqual(history.tags.map(({ name }) => name), ["v6.0.0", "v7.0.0", "v8.0.0"]);
   const recording = await read(new FakeGitHub(history), LONG_TODAY, { store: new MemoryStore() });
   assert.deepEqual(momentsOf(recording, "release").map(({ title }) => title), ["Version 6.0.0", "Version 7.0.0", "Version 8.0.0"]);
+  // With one place left for a tag, it goes to one that exists.
+  const short = new FakeGitHub(history);
+  short.remaining = 25;
+  assert.equal(momentsOf(await read(short, LONG_TODAY), "release").length, 1);
 });
 
 /* What GitHub may answer. */

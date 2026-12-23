@@ -260,6 +260,10 @@
 .story-told-more button, .story-yours li > button { min-height: 44px; padding: 0; border: 0; color: var(--muted); background: none; font-size: 15px; text-decoration: underline; text-decoration-color: var(--chrome); text-underline-offset: 4px; cursor: pointer; }
 .story-told-more span { min-height: 44px; display: inline-flex; align-items: center; }
 .story-raised-chart { margin-top: 28px; }
+.story-raised-readme { margin-top: 40px; display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 24px 40px; align-items: center; }
+.story-raised-readme > div { min-width: 0; }
+.story-raised-readme h3 + p { margin: 10px 0 0; max-width: 58ch; color: var(--muted); font-size: 15px; line-height: 1.5; }
+@media (max-width: 760px) { .story-raised-readme { grid-template-columns: minmax(0, 1fr); } }
 .story-yours { margin: 56px auto; }
 .story-yours + section { margin-top: 32px; }
 
