@@ -566,6 +566,14 @@ test("the first of each older major version is found by its name, and one that n
   assert.ok(fake.asked.length <= MOST_CALLS);
 });
 
+test("versions that are listed are told, however many older ones never were", async () => {
+  const history = longHistory("tags");
+  history.tags.splice(0, 5);
+  assert.deepEqual(history.tags.map(({ name }) => name), ["v6.0.0", "v7.0.0", "v8.0.0"]);
+  const recording = await read(new FakeGitHub(history), LONG_TODAY, { store: new MemoryStore() });
+  assert.deepEqual(momentsOf(recording, "release").map(({ title }) => title), ["Version 6.0.0", "Version 7.0.0", "Version 8.0.0"]);
+});
+
 /* What GitHub may answer. */
 
 const refusals: readonly [string, number, Record<string, string>, StoryTrouble][] = [
