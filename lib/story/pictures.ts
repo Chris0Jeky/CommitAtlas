@@ -64,6 +64,16 @@ export function storySeaAlt(recordings: readonly Pick<StoryRecording, "repo" | "
     `${repo}: ${span.from.slice(0, 4)} to ${span.to.slice(0, 4)}, ${storyCount(commits)} ${commits === 1 ? "commit" : "commits"}`).join(". ")}.`;
 }
 
+/**
+ * README Markdown for a repository this site holds no files of: the preview picture, drawn from the outline in
+ * its address, linked to the page that reads the story. It keeps the shape of the day it was made and holds
+ * no number, so nothing in it can grow stale.
+ */
+export function storyVisitMarkdown(repo: string, outline: string, origin: string): string {
+  const page = new URL(storyPath(repo), origin).href;
+  return `[![${repo} as an island](${page}/picture.png?i=${outline})](${page}?i=${outline})`;
+}
+
 /** How the chart behaves in a README. Both end as the same picture. */
 export const STORY_README = {
   grow: { label: "Growing", dark: "chartGrow", light: "chartGrowLight" },

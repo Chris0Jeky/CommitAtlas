@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { StoryRecording } from "@commit-atlas/core/story";
 import { makeStoryFiles, releaseStoryFiles, type StoryFile } from "@/lib/story/files";
 import { SITE_ORIGIN } from "@/lib/site";
-import { storyPath } from "@/lib/story/pictures";
+import { storyPath, storyVisitMarkdown } from "@/lib/story/pictures";
+import { StoryCopy } from "./story-copy";
 import { StoryFilm } from "./story-film";
 import { StoryMoments, StoryReading } from "./story-moments";
 import { StoryPlayer } from "./story-player";
@@ -22,6 +23,8 @@ export function StoryRaised({ recording, start, outline, children }: { recording
     });
     return () => { here = false; releaseStoryFiles(made); };
   }, [recording]);
+  // Drawn only after the reading, so there is a window, and its address is the one the reader knows.
+  const markdown = files ? storyVisitMarkdown(recording.repo, outline, window.location.origin) : "";
   return (
     <>
       <StoryPlayer key={`${recording.repo} ${start}`} recording={recording} poster={files?.[0]?.url} start={start} shared outline={outline} />
@@ -38,6 +41,14 @@ export function StoryRaised({ recording, start, outline, children }: { recording
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="story-raised-chart" src={files[0]!.url} alt="" />
           <p className="story-files">Save it: {files.map((item) => <a key={item.file} href={item.url} download={item.file}>{item.label}</a>)}</p>
+          <div className="story-readme">
+            <h3>For a README</h3>
+            <p>The picture your link shows, as Markdown. A click on it opens the playable story. It keeps today&apos;s shape until you copy a new one.</p>
+            {/* A scrolling block has to be reachable by keyboard. */}
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+            <pre tabIndex={0} aria-label="README Markdown"><code>{markdown}</code></pre>
+            <StoryCopy text={markdown} label="Copy the Markdown" />
+          </div>
         </section>
       )}
     </>
