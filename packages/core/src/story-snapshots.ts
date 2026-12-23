@@ -42,7 +42,7 @@ export interface SnapshotBuildInput {
     /** Every commit that is not a merge, and the day of every merge. */
     | { readonly every: true; readonly commits: readonly SeenCommit[]; readonly merges: readonly string[] }
     /** New commits in each step, merges among them, and a few commits looked up by their place in the count. */
-    | { readonly every: false; /** Counted up to the newest commit of a date, not up to the date. */ readonly byCommit?: boolean; /** Steps whose end was not counted; the counts beside it are shared out. */ readonly guessed?: readonly number[]; readonly counts: readonly number[]; readonly first: SeenCommit; readonly latest: SeenCommit; readonly numbered: readonly { readonly count: number; readonly commit: SeenCommit }[] };
+    | { readonly every: false; /** Counted from older commits, so what was merged much later counts later. */ readonly byCommit?: boolean; /** Steps whose end was not counted; the counts beside it are shared out. */ readonly guessed?: readonly number[]; readonly counts: readonly number[]; readonly first: SeenCommit; readonly latest: SeenCommit; readonly numbered: readonly { readonly count: number; readonly commit: SeenCommit }[] };
   readonly tags: readonly DatedTag[];
   /** For each step after which the tree was read: the paths that differ from the tree before. In order of time. */
   readonly compared: readonly StoryComparison[];
@@ -295,7 +295,7 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
       `The files were compared at ${plural(compared.length, "date")}. A change that was undone between two of them is not seen, and a file changed many times between them counts once.${history.every ? "" : " Each time it is the newest commit on that date, which can stand on a branch that was merged later."}`,
       ...(compared.some(({ over }) => over && over.length > 1) ? ["Fewer file lists were read than there are steps. What differs from one of them to the next, or is in the first, is spread over the steps up to it, by their commits."] : []),
       ...(filesTo ? [`After ${humanDate(filesTo)} its file list is longer than GitHub hands over in one piece. Where later work fell is not known, so that land rises evenly on all sides, by its commits.`] : []),
-      ...(!history.every && history.byCommit ? ["GitHub does not count a history this long by date, so each count goes up to the newest commit of its date. Work merged later counts later, the latest in the last step. Where it gave no count, or a smaller one than before, the next rise is shared between the steps."] : []),
+      ...(!history.every && history.byCommit ? ["GitHub does not count a history this long by date from its end, so it was asked from older commits. Work merged much later counts later, the latest in the last step. Where it gave no count, or a smaller one than before, the next rise is shared between the steps."] : []),
       history.every ? "Merge commits are not counted." : "Merge commits are counted, because GitHub's own count includes them.",
       "Dates are committer dates, so rebased or imported history can sit later than it was written. A commit dated after the last day is shown on it.",
       "File changes measure where work happened, not quality, effort or impact. A rename counts in both places.",

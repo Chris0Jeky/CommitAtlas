@@ -31,7 +31,7 @@ interface FakeCommit {
   /** Against the first parent; null is a removal. */
   readonly changes: ReadonlyMap<string, string | null>;
 }
-interface CommitMore { readonly remove?: readonly string[]; readonly message?: string; readonly time?: string; readonly from?: FakeCommit }
+interface CommitMore { readonly remove?: readonly string[]; readonly message?: string; readonly time?: string; /** The parent; null for the first commit of a history of its own. */ readonly from?: FakeCommit | null }
 
 class History {
   readonly commits = new Map<string, FakeCommit>();
@@ -58,7 +58,7 @@ class History {
   }
   /** A commit on a branch beside the main one. */
   side(offset: number, write: readonly string[], more: CommitMore = {}): FakeCommit {
-    const parent = more.from ?? this.head;
+    const parent = more.from === undefined ? this.head : more.from;
     return this.add(offset, parent ? [parent] : [], this.changesOf(write, more), more);
   }
   commit(offset: number, write: readonly string[] = [], more: CommitMore = {}): FakeCommit {
@@ -96,6 +96,8 @@ class FakeGitHub {
   mostFiles = Infinity;
   /** GitHub does not say how many commits there were by a date when the history is very long. */
   countsByDate = true;
+  /** GitHub gives up on a date that lies further back than this many commits. */
+  patience = Infinity;
   readonly requests: Request[] = [];
   /** Every question that counts against the hour, answered or refused. */
   readonly asked: string[] = [];
@@ -177,6 +179,7 @@ class FakeGitHub {
     const asked = query.get("sha") ?? this.history.head?.sha ?? "";
     const start = asked.startsWith("refs/tags/") ? this.history.tags.find(({ name }) => name === asked.slice("refs/tags/".length))?.sha : asked;
     if (start === undefined) return this.reply(404, { message: "Not Found" });
+    if (until && this.reachable(start).filter((commit) => Date.parse(commit.at) > Date.parse(until)).length > this.patience) return this.reply(500, { message: "Server Error" });
     const rows = this.reachable(start).filter((commit) => (!since || Date.parse(commit.at) >= Date.parse(since))
       && (!until || Date.parse(commit.at) <= Date.parse(until))
       && (!path || (commit.parents.length < 2 && [...commit.changes.keys()].some((file) => file === path || file.startsWith(`${path}/`)))));
@@ -705,7 +708,7 @@ test("whatever is left of the hour, a very large project is read within it", asy
 test("a very large project ends within the hour, also without totals and with failing searches", async () => {
   const history = longHistory();
   const { size } = history.head!.files;
-  for (const mostFiles of [Infinity, size - 1]) for (let left = 12; left <= 60; left += 3) {
+  for (const far of [Infinity, 1_000]) for (const mostFiles of [Infinity, size - 1]) for (let left = 12; left <= 60; left += 4) {
     const fake = new FakeGitHub(history);
     fake.remaining = left; fake.mostFiles = mostFiles; fake.countsByDate = false;
     fake.override = (path) => {
@@ -714,7 +717,7 @@ test("a very large project ends within the hour, also without totals and with fa
       fake.remaining -= 1;
       return fake.reply(500, { message: "Server Error" });
     };
-    const recording = await read(fake, LONG_TODAY);
+    const recording = await read(fake, LONG_TODAY, { far });
     assert.equal(recording.commits, 3_000);
     assert.ok(fake.asked.length <= Math.min(left, MOST_CALLS), `${fake.asked.length} of ${left}`);
     assert.ok(recording.rings.every(({ commits }) => commits > 0), "no silence is made up");
@@ -938,6 +941,45 @@ test("a story does without an area's first commit when GitHub fails to look for 
 });
 
 /* Counts of a very long history. */
+
+test("a history too long to go back from its end is asked from one date to the next", async () => {
+  const fake = new FakeGitHub(longHistory());
+  fake.patience = 400;
+  const recording = await read(fake, LONG_TODAY, { store: new MemoryStore(), far: 1_000 });
+  assertRings(recording, fake.history, true);
+  assert.equal(recording.reading!.counted, undefined, "every date was counted");
+  assert.ok(fake.asked.length <= MOST_CALLS);
+  // An area's first commit is looked for from the date it was seen, not from the end.
+  assert.ok(fake.asked.filter((path) => path.includes("&path=")).every((path) => !path.includes(fake.history.head!.sha) || path.includes(`until=${LONG_TODAY}`)));
+  assert.equal(momentsOf(recording, "area").length, 4);
+});
+
+test("a date GitHub gives up on is not known, and is no silence", async () => {
+  const fake = new FakeGitHub(longHistory());
+  let dates = 0;
+  fake.override = (path) => (path.includes("&until=") && !path.includes("&path=") && (dates += 1) % 5 === 3 ? fake.reply(500, { message: "Server Error" }) : undefined);
+  const recording = await read(fake, LONG_TODAY, { store: new MemoryStore(), far: 1_000 });
+  assert.equal(recording.commits, 3_000);
+  assert.ok(recording.reading!.counted! < recording.rings.length);
+  assert.ok(recording.rings.every(({ commits, touches }) => commits > 0 && sum(touches) > 0), "its commits and its files are shared out");
+  assert.deepEqual(momentsOf(recording, "quiet"), []);
+});
+
+test("a commit of another project on the way back does not lead the reading astray", async () => {
+  const history = new History();
+  let other: FakeCommit | undefined;
+  for (let offset = 0; offset < 1_900; offset += 1) {
+    for (let n = 0; n < 2; n += 1) history.commit(offset, [`core/f${offset % 30}.ts`]);
+    // On the last day of a step stands the newest commit of a project with a history of its own, merged two days later.
+    if (offset === 1_000) other = history.side(1_000, ["viewer.tcl"], { from: null });
+    if (offset === 1_099) other = history.side(1_099, ["viewer.tcl"], { from: other!, time: "23:00:00" });
+    if (offset === 1_101) history.merge(1_101, other!);
+  }
+  history.releases.push({ tag: "v1.0.0", date: day(1_000) });
+  const recording = await read(new FakeGitHub(history), day(1_899), { store: new MemoryStore(), far: 1_000 });
+  assert.equal(recording.stepDays, 100);
+  recording.rings.forEach(({ commits }, ring) => { assert.ok(commits >= 200 && commits <= 205, `${commits} in ring ${ring}`); });
+});
 
 test("a count that is missing or fell back is no silence: the next rise is shared among its steps", () => {
   const steps = (...list: [number | null, string, boolean?][]) => settleTotals(list.map(([count, sha, sure = false]) => ({ count, sha, sure }))).totals;
