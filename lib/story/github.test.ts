@@ -701,7 +701,7 @@ test("whatever is left of the hour, a very large project is read within it", asy
     for (let left = 12; left <= 48; left += 3) {
       const fake = new FakeGitHub(history);
       fake.remaining = left; fake.mostFiles = history.head!.files.size - 1;
-      const trouble = await read(fake, history.commits.size > 1_000 ? LONG_TODAY : SHORT_TODAY).then(() => null, (error: StoryReadError) => error.trouble);
+      const trouble = await read(fake, history.commits.size > 1_000 ? LONG_TODAY : SHORT_TODAY).then(() => null, (error: StoryReadError) => error.trouble ?? error.stack);
       assert.equal(trouble, null, `${left} left`);
       assert.ok(fake.asked.length <= left, `${fake.asked.length} of ${left}`);
     }
@@ -965,6 +965,9 @@ test("a first commit too far back for one question is found from a commit halfwa
   assertRings(recording, history, true);
   const plain = await read(new FakeGitHub(history), LONG_TODAY, { store: new MemoryStore(), far: 1_000 });
   assert.equal(recording.span.from, plain.span.from);
+  assert.equal(momentsOf(recording, "first")[0]!.title, "The earliest commit found");
+  assert.ok(recording.limitations.some((line) => line.includes("about halfway")));
+  assert.equal(momentsOf(plain, "first")[0]!.title, "The first commit");
   assert.equal(recording.commits, plain.commits);
   assert.ok(fake.asked.length <= MOST_CALLS);
   assert.equal(fake.asked.filter((path) => path.endsWith("&per_page=100&page=30")).length, 1, "the page that failed is not asked again");
@@ -977,11 +980,36 @@ test("with few questions left the way over a commit halfway ends in the next hou
   const fake = new FakeGitHub(history);
   fake.reach = 1_700; fake.remaining = 12;
   const first = await read(fake, LONG_TODAY, { store, far: 1_000 }).catch((error: StoryReadError) => error);
-  if (first instanceof StoryReadError) assert.equal(first.trouble, "hour");
+  assert.equal((first as StoryReadError).trouble, "hour");
+  assert.equal(fake.asked.length, 3, "it stops before it spends more");
   fake.remaining = 60;
   const recording = await read(fake, LONG_TODAY, { store, far: 1_000 });
   assert.equal(recording.commits, 3_000);
   assert.equal(recording.span.from, FROM);
+  assert.equal(recording.reading!.short, false);
+  assert.equal(fake.asked.filter((path) => path.endsWith("&per_page=100&page=30")).length, 1, "what was out of reach is not asked again");
+});
+
+test("any number of questions left is enough for the way over a commit halfway, or waits for the hour", async () => {
+  const history = longHistory("tags");
+  for (const mostFiles of [Infinity, history.head!.files.size - 1]) for (const reach of [1_700, 1_300]) for (let left = 12; left <= 60; left += 1) {
+    const fake = new FakeGitHub(history);
+    fake.mostFiles = mostFiles; fake.reach = reach; fake.remaining = left;
+    const trouble = await read(fake, LONG_TODAY, { store: new MemoryStore(), far: 1_000 }).then(() => null, (error: StoryReadError) => error.trouble ?? error.stack);
+    assert.equal(trouble, reach === 1_300 ? (left < 19 ? "hour" : "busy") : left < 19 ? "hour" : null, `${left} left, reach ${reach}`);
+    assert.ok(fake.asked.length <= Math.min(left, MOST_CALLS), `${fake.asked.length} of ${left}`);
+  }
+});
+
+test("one passing error on the last page of a long history changes nothing", async () => {
+  const history = longHistory();
+  const fine = await read(new FakeGitHub(history), LONG_TODAY, { store: new MemoryStore(), slow: 1_000 });
+  assert.equal(momentsOf(fine, "first")[0]!.title, "The first commit");
+  const once = new FakeGitHub(history);
+  let failures = 0;
+  once.override = (path) => (path.endsWith("&per_page=100&page=30") && (failures += 1) === 1 ? once.reply(502, { message: "bad gateway" }) : undefined);
+  assert.deepEqual(await read(once, LONG_TODAY, { store: new MemoryStore(), slow: 1_000 }), fine);
+  assert.equal(failures, 2);
 });
 
 test("a commit halfway that belongs to another project is passed over", async () => {

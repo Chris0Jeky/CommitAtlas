@@ -46,7 +46,7 @@ const RecordingSchema = z.object({
   reading: z.object({
     from: z.literal("github-api"), on: date, calls: z.number().int().min(1).max(10_000), every: z.boolean(), compared: z.number().int().min(1).max(MAX_STORY_RINGS), short: z.boolean(), counted: z.number().int().min(1).max(MAX_STORY_RINGS).optional(), filesTo: date.optional(),
   }).strict().optional(),
-  limitations: z.array(text(300)).min(1).max(12),
+  limitations: z.array(text(300)).min(1).max(16),
 }).strict().superRefine((value, context) => {
   const fail = (message: string) => context.addIssue({ code: "custom", message });
   if (value.span.to < value.span.from) fail("The recording ends before it starts");

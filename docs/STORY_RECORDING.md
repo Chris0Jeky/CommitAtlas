@@ -133,7 +133,8 @@ A very large project is told as far as GitHub tells it (measured on 23 December 
   another project's short history is noticed by the sudden drop, and the date is asked again from the one before. In such a
   history work merged much later counts later, so no step is called the busiest.
 - The first commit can lie too far back as well: the last page of torvalds/linux came at one hour and was a 500 at the next. Then it is
-  asked for from a commit about halfway, which takes four questions more, and the numbered commits are left out. When that fails too, the page says that GitHub did not finish.
+  asked for from a commit about halfway, which takes four questions more, and the numbered commits are left out. An
+  older history merged in after that commit would not be seen, so the moment is called "The earliest commit found" and the limitations say why. When that fails too, the page says that GitHub did not finish.
 - A token gives GitHub more time, so try such a reading without one.
 - Where GitHub gives no count, or a smaller one than before because that commit stood on a side branch, the next rise is shared
   between the steps, `counted` says how many steps have a count of their own, a chapter that begins or ends on a shared one
