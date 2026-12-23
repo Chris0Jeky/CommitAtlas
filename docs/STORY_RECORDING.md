@@ -106,18 +106,34 @@ most 5 of them, spread evenly, or 2 where tags without a release need their day 
 
 Two neighbouring file trees are compared, which gives exactly the files that differ between the two dates and
 nothing of what happened in between. Such a recording has a `reading` block: `on` (the day), `calls`, `every`
-(false when commits were only counted), `compared` (how many trees) and `short` (few questions were left, so the steps are coarser). With `every: false` merge commits are
+(false when commits were only counted), `compared` (how many trees), `short` (few questions were left, so the steps are coarser) and,
+when GitHub cuts the file list short, `filesTo` (the last day whose files were compared). With `every: false` merge commits are
 among those counted, there is no `sweep` or `return`, and a silence is told only as "at least". The page says "Only partly
 read" and the chart's credit line says "partly read from GitHub". At the end of a step GitHub names the newest commit on
 any branch merged since, so a comparison can meet work that was merged later; a tree that loses more than half
-its files and has them back a step later is left out, because it came from another project's history.
+its files and has them back a step later is left out, because it came from another project's history, and what the two steps changed is shared between them.
 
 With fewer than 12 questions left in the hour nothing is asked, and the page says when GitHub answers again
 and goes on by itself. Between 12 and 48 the steps get coarser and the page says so. Every answer is kept in the browser
 (IndexedDB, `commitatlas-stories`) as hashes, days, subjects and paths, without the names and addresses
 GitHub sends along, so a reading that is cut off goes on with the plan it began with, for 20 hours. A finished
-recording stays on the device, is listed under "Raised by you" (two or more also lie together in one sea, the twelve read last), and asks nothing when it is opened again. A tree too large for
-one answer (GitHub cuts it short, as for torvalds/linux) ends in a sentence, not in half an island.
+recording stays on the device, is listed under "Raised by you" (two or more also lie together in one sea, the twelve read last), and asks nothing when it is opened again. 
+
+A very large project is told as far as GitHub tells it (measured on 23 December 2026 with torvalds/linux, 1.5 million commits):
+
+- File trees are weighed: at most about 12 MB of them, and never fewer than 6. With fewer trees than steps, what differs
+  between two of them is spread over the steps between, by their commits.
+- GitHub cuts a file list short from roughly 50,000 to 75,000 entries. A list cut short is never compared. The reader looks for the last day
+  whose list is whole (`filesTo`), and no place is named after it: the rings keep their commits, have no `touches`, and
+  `buildStoryIsland` raises that land evenly on all sides, with as many files for a commit as before. When not even the
+  first list is whole, the page ends in a sentence.
+- Past a million commits GitHub seldom says how many there were by a date. Then the newest commit of that date is counted from, which is a
+  second question for each step, and the last step is never called the busiest, because late merges land in it. Where
+  GitHub gives no count, or a smaller one than before because that commit stood on a side branch, the next rise is shared
+  between the steps, `counted` says how many steps have a count of their own, a chapter that begins or ends on a shared one
+  says "About", and no such step is called the busiest. Only the same newest commit at both ends makes a silence.
+- A search for an area's first commit can fail there (chromium/chromium answers 500 after 8 seconds). The story is then told without that moment.
+- A commit dated on the first day of 1970 comes from a clock that was never set (mozilla-firefox/firefox has two), so the story begins with the next one.
 
 "Send this island" hands on `/story/<owner>/<name>?i=<code>`. The code (153 characters, `lib/story/outline.ts`) is the
 outline of the island and nothing else. The preview picture, `/story/<owner>/<name>/picture.png?i=<code>`, is drawn by the

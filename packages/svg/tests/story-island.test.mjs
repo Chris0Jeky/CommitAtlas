@@ -38,3 +38,16 @@ test("the same history always makes the same island", () => {
   const rings = [ring(uneven), ring(() => 2)];
   assert.deepEqual(buildStoryIsland(recording("a/b", rings)).field(64), buildStoryIsland(recording("a/b", rings)).field(64));
 });
+
+test("work whose place is not known raises land evenly, by its commits", () => {
+  const rings = [ring(uneven), { ...ring(uneven), commits: 2 }, { commits: 0, touches: [] }, { commits: 2, touches: [] }, { commits: 4, touches: [] }, { commits: 0, touches: [] }];
+  const cut = { ...recording("octocat/atlas", rings), span: { from: "2020-01-01", to: "2020-02-29" }, stepDays: 10, reading: { from: "github-api", on: "2020-02-29", calls: 1, every: false, compared: 2, short: false, filesTo: "2020-01-30" } };
+  const island = buildStoryIsland(cut);
+  const grown = (at) => Array.from({ length: BINS }, (_, bin) => island.reach(at, bin) - island.reach(at - 1, bin));
+  assert.ok(grown(3).every((value) => value === 0), "the last step compared changed nothing, and that is known");
+  for (const at of [4, 5]) assert.ok(grown(at).every((value) => value > 0 && Math.abs(value - grown(at)[0]) < 1e-9), `ring ${at} is even`);
+  assert.ok(grown(5)[0] > grown(4)[0], "more commits, more land");
+  assert.ok(grown(6).every((value) => value === 0), "no commit, no land");
+  // Without the word of the reading, a step that changed no file raises none.
+  assert.equal(buildStoryIsland({ ...cut, reading: undefined }).reach(5, 0), buildStoryIsland({ ...cut, reading: undefined }).reach(2, 0));
+});

@@ -77,10 +77,14 @@ export interface StoryReadingWay {
   readonly calls: number;
   /** Every commit was listed. When false, commits were only counted at the end of each step, merges among them. */
   readonly every: boolean;
+  /** At how many of the steps the number of commits is known, when not at all of them. */
+  readonly counted?: number | undefined;
   /** How many file trees were compared. */
   readonly compared: number;
   /** Few questions were left in GitHub's hour, so the steps are coarser than they could have been. */
   readonly short: boolean;
+  /** The last day whose files were compared, when GitHub cuts the file list of later days short. Nothing is known about where later work fell. */
+  readonly filesTo?: string | undefined;
 }
 
 export interface StoryRecording {

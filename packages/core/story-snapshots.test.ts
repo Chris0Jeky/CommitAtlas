@@ -342,3 +342,61 @@ describe("bad input", () => {
     expect(() => buildSnapshotRecording({ ...good, from: "2020-13-01" })).toThrow("real first and last days");
   });
 });
+
+describe("a project whose file list GitHub cuts short", () => {
+  const src = Array.from({ length: 200 }, (_, n) => `src/f${n}.ts`);
+  const docs = Array.from({ length: 300 }, (_, n) => `docs/f${n}.md`);
+  const shared = (more: Partial<SnapshotBuildInput> = {}) => buildSnapshotRecording(counted([40, 10, 30, 0, 60, 50, 90], 100, {
+    compared: [{ ring: 0, files: src }, { ring: 4, files: docs, over: [1, 2, 3, 4] }], cut: true, ...more,
+  }));
+
+  it("shares a difference out over the steps between, by their commits, and loses no file", () => {
+    const { rings } = shared();
+    expect(rings.map(({ touches }) => sum(touches)).slice(0, 4)).toEqual([200, expect.any(Number), expect.any(Number), 0]);
+    const [one, two, , four] = rings.slice(1, 5).map(({ touches }) => sum(touches));
+    expect(one! + two! + four!).toBe(300);
+    // 10, 30 and 60 of 100 commits; a file is never split, so each direction may round by one.
+    expect(Math.abs(one! - 30)).toBeLessThan(25);
+    expect(Math.abs(two! - 90)).toBeLessThan(25);
+    expect(Math.abs(four! - 180)).toBeLessThan(25);
+  });
+
+  it("claims nothing about a place after the last whole list, and says so", () => {
+    const recording = shared();
+    expect(parseStoryRecording(recording)).toEqual(recording);
+    expect(recording.reading!.filesTo).toBe(day(499));
+    expect(recording.rings.slice(5).map(({ commits, touches }) => [commits, touches])).toEqual([[50, []], [90, []]]);
+    for (const { to, line } of recording.chapters) if (to > day(499)) expect(line).not.toMatch(/change/u);
+    expect(recording.limitations.join(" ")).toMatch(/After 14 May 2021 its file list is longer/u);
+    expect(recording.limitations.join(" ")).toMatch(/spread over the steps up to it/u);
+    expect(shared({ cut: false }).reading).not.toHaveProperty("filesTo");
+  });
+
+  it("does not call the last step the busiest when late merges are counted in it", () => {
+    const at = (byCommit: boolean, counts: readonly number[]) => {
+      const base = counted(counts, 100);
+      return marked(buildSnapshotRecording({ ...base, history: { ...base.history, byCommit } as SnapshotBuildInput["history"] }), "busiest").length;
+    };
+    expect([at(false, [10, 10, 10, 90]), at(true, [10, 10, 10, 90]), at(true, [10, 90, 10, 10])]).toEqual([1, 0, 1]);
+  });
+
+  it("does not state a shared number of commits as counted", () => {
+    const base = counted([10, 10, 90, 10], 100);
+    const at = (guessed: readonly number[]) => buildSnapshotRecording({ ...base, history: { ...base.history, guessed } as SnapshotBuildInput["history"] });
+    expect(at([]).reading).not.toHaveProperty("counted");
+    expect(at([0]).reading!.counted).toBe(3);
+    // The third step begins at the end of the second one and ends at its own.
+    expect([[], [0], [1], [2]].map((guessed) => marked(at(guessed), "busiest").length)).toEqual([1, 1, 0, 0]);
+    const lines = (guessed: readonly number[]) => at(guessed).chapters.map(({ line }) => line).join(" ");
+    expect(lines([])).not.toMatch(/About/u);
+    const { chapters } = at([]);
+    if (chapters.length > 1) expect(lines([0, 1, 2])).toMatch(/About \d/u);
+    expect(chapters.length).toBeGreaterThan(1);
+  });
+
+  it("refuses steps that are not between the two lists", () => {
+    for (const over of [[0, 4], [1, 2], [2, 1, 4], [1, 4, 5]]) {
+      expect(() => shared({ compared: [{ ring: 0, files: src }, { ring: 4, files: docs, over }] })).toThrow("compared trees in order of time");
+    }
+  });
+});

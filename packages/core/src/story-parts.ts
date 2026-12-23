@@ -291,12 +291,16 @@ export interface ChapterInput {
   readonly dayCommits: Uint32Array;
   /** File changes by day and area, one row of areas per day. */
   readonly dayAreaTouches: Uint32Array;
+  /** Days whose file changes are known, when they are not all known. A chapter that goes on after them names no place. */
+  readonly placedDays?: number;
+  /** Steps at whose end the number of commits so far is not known, only shared out. */
+  readonly guessed?: readonly number[];
   /** How many steps make one chapter in a history long enough to have several; five chapters at most. */
   readonly perChapter?: number;
 }
 
 /** Cuts the days into chapters where the pace or the place of the work changes, and names each. */
-export function writeChapters({ from, days, stepDays, ringCount, commits, areas, silences, dayCommits, dayAreaTouches, perChapter = 16 }: ChapterInput): readonly StoryChapter[] {
+export function writeChapters({ from, days, stepDays, ringCount, commits, areas, silences, dayCommits, dayAreaTouches, placedDays = days, guessed = [], perChapter = 16 }: ChapterInput): readonly StoryChapter[] {
   const fromDay = storyDay(from);
   const bigSilences = silences.filter((silence) => silence.length > days * 0.12)
     .sort((a, b) => b.length - a.length || a.start - b.start).slice(0, 3).sort((a, b) => a.start - b.start);
@@ -374,7 +378,7 @@ export function writeChapters({ from, days, stepDays, ringCount, commits, areas,
     else if (pace >= meanPace * 1.8) kind = "surge";
     else if (pace <= meanPace * 0.35) kind = "slack";
     else kind = "steady";
-    const total = touches.reduce((sum, value) => sum + value, 0);
+    const total = cut.end < placedDays ? touches.reduce((sum, value) => sum + value, 0) : 0;
     const shares = total > 0 ? touches.map((value) => value / total) : null;
     const placeOf = (area: number) => (areas[area]!.label === TOP_LEVEL ? "the top level" : areas[area]!.label);
     let moved: { area: number; from: number; to: number } | null = null;
@@ -407,7 +411,8 @@ export function writeChapters({ from, days, stepDays, ringCount, commits, areas,
     let line: string;
     if (count === 0) line = `${when}. No commits for ${plural(length, "day")}.`;
     else {
-      line = `${when}. ${plural(count, "commit")}`;
+      const rough = guessed.some((ring) => (ring + 1) * stepDays === cut.start || (ring + 1) * stepDays === cut.end + 1);
+      line = `${when}. ${rough ? `About ${plural(Number(count.toPrecision(2)), "commit")}` : plural(count, "commit")}`;
       const top = touches.reduce((best, value, area) => (value > touches[best]! ? area : best), 0);
       const percent = (share: number) => Math.round(share * 100);
       if (moved) line += `. ${areas[moved.area]!.label === TOP_LEVEL ? "The top level" : areas[moved.area]!.label} takes ${percent(moved.to)}% of the change, up from ${percent(moved.from)}%.`;

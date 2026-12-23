@@ -103,7 +103,7 @@ function Trouble({ stage, repo, onAgain }: { stage: Extract<Stage, { at: "troubl
     case "missing": return say("GitHub shows nobody a repository by this name", <>It may be private, renamed or misspelt. This page has no key, so it sees what any stranger sees. If it is yours, you can still raise it from a clone, and nothing leaves your computer.</>, <>{clone}{other}</>);
     case "empty": return say("No land yet", "This repository exists, but it has no commit. The island begins with the first one.", <>{again}{other}</>);
     case "refused": return say("GitHub does not show this repository", "It answers that access is blocked, and it does not tell this page more.", <>{other}</>);
-    case "large": return say("Too large to read from here", "It holds more files than GitHub hands over in one piece. A clone has all of it: one Git command writes the history to a file, and this site draws the island from that.", <>{clone}{other}</>);
+    case "large": return say("Too large to read from here", "It holds more than GitHub hands over in one piece. A clone has all of it: one Git command writes the history to a file, and this site draws the island from that.", <>{clone}{other}</>);
     case "hour": {
       const when = stage.until === undefined ? null : new Date(stage.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       return say("This hour's questions are used up", <>GitHub answers sixty an hour to a visitor without an account.{" "}
@@ -132,8 +132,8 @@ function Raised({ recording, asked, fresh, at, onAgain, onForget }: { recording:
         <div>
           <h2 id="told-title">{reading.every ? <>Every commit, <em>fewer looks at the files</em></> : <>Only <em>partly read</em></>}</h2>
           <p className="story-lead">{reading.every
-            ? `All ${storyCount(recording.commits)} commits were listed, and the files were compared at ${dates}. What was changed and changed back in between is not seen.`
-            : `${recording.commits > LISTED_COMMITS ? "This history is too long to list from a browser." : "The commits were not listed one by one."} GitHub counted its commits at ${recording.rings.length} dates, ${storyCount(recording.commits)} in all with merges, and the files were compared at ${dates}. What happened in between is not told.`}</p>
+            ? `All ${storyCount(recording.commits)} commits were listed, and the files were compared at ${dates}${reading.filesTo ? `, up to ${storyDayText(reading.filesTo)}. After that day its file list is longer than GitHub hands over in one piece, so later land rises evenly on all sides, by its commits.` : "."} What was changed and changed back in between is not seen.`
+            : `${recording.commits > LISTED_COMMITS ? "This history is too long to list from a browser." : "The commits were not listed one by one."} GitHub counted its commits at ${reading.counted ? `${reading.counted} of ` : ""}${recording.rings.length} dates, ${storyCount(recording.commits)} in all with merges, and the files were compared at ${dates}${reading.filesTo ? `, up to ${storyDayText(reading.filesTo)}. After that day its file list is longer than GitHub hands over in one piece, so later land rises evenly on all sides, by its commits.` : "."} What happened in between is not told.`}</p>
           <p className="story-lead">{fresh ? `Read just now, in ${reading.calls} questions to GitHub.` : `Read on ${storyDayText(reading.on)} and kept on this device, so this visit asked GitHub nothing.`}
             {reading.short && " Few questions were left in GitHub's hour then, so it was read less closely than it can be. Read it again for more."}
             {asked.toLowerCase() !== recording.repo.toLowerCase() && ` GitHub now calls ${asked} ${recording.repo}.`}</p>
