@@ -493,7 +493,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   return buildSnapshotRecording({
     repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, cut, arrivals, short: fewer || passedOver,
     history: {
-      every: false, byCommit: far || steps.some(({ open }) => open), guessed, first: seen(first), latest: seen(head),
+      every: false, byCommit: far || steps.some(({ open, row }) => open && row !== undefined), guessed, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => count - (totals[ring - 1] ?? 0)),
       numbered: numbered.flatMap(({ count, row }) => (row ? [{ count, commit: seen(row) }] : [])),
     },

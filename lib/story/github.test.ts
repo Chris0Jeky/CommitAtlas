@@ -965,6 +965,16 @@ test("a date GitHub gives up on is not known, and is no silence", async () => {
   assert.deepEqual(momentsOf(recording, "quiet"), []);
 });
 
+test("when GitHub gives up on every date, the story still has its first, its last and its total", async () => {
+  const fake = new FakeGitHub(longHistory());
+  fake.override = (path) => (path.includes("&until=") ? fake.reply(500, { message: "Server Error" }) : undefined);
+  const recording = await read(fake, LONG_TODAY, { store: new MemoryStore(), far: 1_000 });
+  assert.equal(recording.commits, 3_000);
+  assert.equal(recording.reading!.counted, 1);
+  assert.ok(recording.rings.every(({ commits }) => commits > 0));
+  assert.equal(fake.asked.filter((path) => path.includes("&until=")).length, 2, "it does not go on asking in vain");
+});
+
 test("a commit of another project on the way back does not lead the reading astray", async () => {
   const history = new History();
   let other: FakeCommit | undefined;
