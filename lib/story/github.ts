@@ -65,7 +65,7 @@ export interface StoryReader {
   readonly onProgress?: (progress: StoryProgress) => void;
 }
 
-export type StoryTrouble = "name" | "missing" | "empty" | "hour" | "large" | "refused" | "offline";
+export type StoryTrouble = "name" | "missing" | "empty" | "hour" | "large" | "refused" | "busy" | "offline";
 export class StoryReadError extends Error {
   constructor(readonly trouble: StoryTrouble, message: string, /** When GitHub answers again, in milliseconds. */ readonly until?: number, readonly done = 0) {
     super(message);
@@ -244,7 +244,7 @@ class Questions {
     if (response.status === 404) return new StoryReadError("missing", "GitHub shows no public repository by this name.", undefined, this.done);
     if (response.status === 409) return new StoryReadError("empty", "This repository has no commit yet.", undefined, this.done);
     if (response.status === 451) return new StoryReadError("refused", "GitHub does not show this repository.", undefined, this.done);
-    return new StoryReadError("offline", `GitHub answered with an error (${response.status}).`, undefined, this.done);
+    return new StoryReadError(response.status >= 500 ? "busy" : "offline", `GitHub answered with an error (${response.status}).`, undefined, this.done);
   }
 }
 
@@ -388,12 +388,32 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   }
 
   questions.tell("Finding the first commit", budget);
-  const oldest = await list(`${commits}&per_page=100&page=${newest.last}`);
-  const total = (newest.last - 1) * 100 + oldest.rows.length;
+  const slow = Math.min(SLOW, reader.far ?? SLOW);
+  /** The list whose end is the beginning of the project, and its last page. */
+  let whole = { path: commits, last: newest.last };
+  let oldest = await list(`${commits}&per_page=100&page=${newest.last}`, newest.last * 100 > slow ? "extra" : "must");
+  let total = (newest.last - 1) * 100 + oldest.rows.length;
+  if (oldest.failed) {
+    // Too far for one question, so it is asked again from a commit about halfway, which has a last page of its own.
+    const all = await list(`${commits}&per_page=1`);
+    total = all.last;
+    for (const share of all.open ? [] : [0.5, 0.6]) {
+      const [middle] = (await list(`${commits}&per_page=1&page=${Math.round(total * share)}`, "extra")).rows;
+      if (!middle) continue;
+      const path = `${at}/commits?sha=${middle.sha}`;
+      const before = await list(`${path}&per_page=100`, "extra");
+      // With far fewer commits before it, it belongs to another project, merged in with its own history.
+      if (before.failed || before.open || before.last * 100 * 4 < total) continue;
+      whole = { path, last: before.last };
+      oldest = await list(`${path}&per_page=100&page=${before.last}`, "extra");
+      if (!oldest.failed) break;
+    }
+    if (oldest.failed) throw questions.fail(new StoryReadError("busy", "GitHub did not get as far back as the first commit.", undefined, questions.done));
+  }
   // The first day of 1970 is what a computer writes that does not know the date, so it is no beginning.
   const withClock = (rows: readonly Row[]) => rows.filter(({ date }) => date > "1970-01-02");
   let clocked = withClock(oldest.rows);
-  if (clocked.length === 0) clocked = withClock((await list(`${commits}&per_page=100&page=${newest.last - 1}`)).rows);
+  if (clocked.length === 0) clocked = withClock((await list(`${whole.path}&per_page=100&page=${Math.max(1, whole.last - 1)}`)).rows);
   const first = (clocked.length > 0 ? clocked : oldest.rows).reduceRight<Row | undefined>((best, row) => (!best || row.date < best.date ? row : best), undefined);
   if (!first) throw new StoryReadError("offline", "GitHub's answer broke off.", undefined, questions.done);
   const from = head.date < first.date ? head.date : first.date;
@@ -441,7 +461,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   let again = budget - spent - (ends.length - 1) - (Math.min(ends.length, affordable, FEW_TREES) - 1);
   interface Step { readonly row: Row | undefined; readonly count: number | null; readonly open: boolean }
   const countTo = async (end: string, start = head.sha): Promise<Step> => {
-    const { rows: [row], last, open, failed } = await list(`${at}/commits?sha=${start}&until=${end}T23:59:59Z&per_page=1`, far || total > SLOW ? "extra" : "must");
+    const { rows: [row], last, open, failed } = await list(`${at}/commits?sha=${start}&until=${end}T23:59:59Z&per_page=1`, total > slow ? "extra" : "must");
     if (failed) return { row: undefined, count: null, open: true };
     if (!row || !open) return { row, count: row ? last : 0, open };
     if (again <= 0) return { row, count: null, open };

@@ -110,6 +110,7 @@ function Trouble({ stage, repo, onAgain }: { stage: Extract<Stage, { at: "troubl
         {when ? <>It answers again at <strong>{when}</strong>, and this page then goes on by itself.</> : "It answers again within the hour."}
         {stage.done > 0 && ` The ${stage.done === 1 ? "answer" : `${stage.done} answers`} so far ${stage.done === 1 ? "is" : "are"} kept on this device, so nothing is asked twice.`}</>, <><Link className="story-button" href="/story">Watch one that is ready</Link></>);
     }
+    case "busy": return say("GitHub did not finish an answer", `It gave up on one question with an error of its own. That happens with very large projects, and at another hour it often works.${stage.done > 0 ? " What was read is kept, so the next try goes on from there." : ""}`, <>{again}{other}</>);
     case "offline": return say("GitHub could not be reached", `The connection broke off, or something in this browser blocks api.github.com.${stage.done > 0 ? " What was read is kept, so the next try goes on from there." : ""}`, <>{again}{other}</>);
     default: return say("This history could not be drawn", `Something in the history of ${repo} is not what this page expects. A clone may still work.`, <>{clone}{other}</>);
   }

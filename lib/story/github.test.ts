@@ -98,6 +98,8 @@ class FakeGitHub {
   countsByDate = true;
   /** GitHub gives up on a date that lies further back than this many commits. */
   patience = Infinity;
+  /** And on a page of the list that does. */
+  reach = Infinity;
   readonly requests: Request[] = [];
   /** Every question that counts against the hour, answered or refused. */
   readonly asked: string[] = [];
@@ -180,6 +182,7 @@ class FakeGitHub {
     const start = asked.startsWith("refs/tags/") ? this.history.tags.find(({ name }) => name === asked.slice("refs/tags/".length))?.sha : asked;
     if (start === undefined) return this.reply(404, { message: "Not Found" });
     if (until && this.reachable(start).filter((commit) => Date.parse(commit.at) > Date.parse(until)).length > this.patience) return this.reply(500, { message: "Server Error" });
+    if ((Number(query.get("page") ?? 1) - 1) * Number(query.get("per_page") ?? 30) > this.reach) return this.reply(500, { message: "Server Error" });
     const rows = this.reachable(start).filter((commit) => (!since || Date.parse(commit.at) >= Date.parse(since))
       && (!until || Date.parse(commit.at) <= Date.parse(until))
       && (!path || (commit.parents.length < 2 && [...commit.changes.keys()].some((file) => file === path || file.startsWith(`${path}/`)))));
@@ -745,7 +748,7 @@ test("one 502 is asked again; two are reported", async () => {
 
   const twice = new FakeGitHub(shortHistory());
   twice.override = () => twice.reply(502, { message: "bad gateway" });
-  assert.equal((await troubleOf(read(twice, SHORT_TODAY))).trouble, "offline");
+  assert.equal((await troubleOf(read(twice, SHORT_TODAY))).trouble, "busy");
   assert.equal(twice.asked.length, 2);
 });
 
@@ -952,6 +955,60 @@ test("a history too long to go back from its end is asked from one date to the n
   // An area's first commit is looked for from the date it was seen, not from the end.
   assert.ok(fake.asked.filter((path) => path.includes("&path=")).every((path) => !path.includes(fake.history.head!.sha) || path.includes(`until=${LONG_TODAY}`)));
   assert.equal(momentsOf(recording, "area").length, 4);
+});
+
+test("a first commit too far back for one question is found from a commit halfway", async () => {
+  const history = longHistory();
+  const fake = new FakeGitHub(history);
+  fake.reach = 1_700;
+  const recording = await read(fake, LONG_TODAY, { store: new MemoryStore(), far: 1_000 });
+  assertRings(recording, history, true);
+  const plain = await read(new FakeGitHub(history), LONG_TODAY, { store: new MemoryStore(), far: 1_000 });
+  assert.equal(recording.span.from, plain.span.from);
+  assert.equal(recording.commits, plain.commits);
+  assert.ok(fake.asked.length <= MOST_CALLS);
+  assert.equal(fake.asked.filter((path) => path.endsWith("&per_page=100&page=30")).length, 1, "the page that failed is not asked again");
+});
+
+test("with few questions left the way over a commit halfway ends in the next hour", async () => {
+  const history = longHistory();
+  const store = new MemoryStore();
+  const fake = new FakeGitHub(history);
+  fake.reach = 1_700; fake.remaining = 12;
+  const first = await read(fake, LONG_TODAY, { store, far: 1_000 }).catch((error: StoryReadError) => error);
+  if (first instanceof StoryReadError) assert.equal(first.trouble, "hour");
+  fake.remaining = 60;
+  const recording = await read(fake, LONG_TODAY, { store, far: 1_000 });
+  assert.equal(recording.commits, 3_000);
+  assert.equal(recording.span.from, FROM);
+});
+
+test("a commit halfway that belongs to another project is passed over", async () => {
+  const history = new History();
+  let other: FakeCommit | undefined;
+  history.commit(0, ["README.md"], { time: "08:00:00" });
+  for (let n = 0; n < 3_000; n += 1) {
+    history.commit(Math.floor(n / 2), [`core/f${n % 30}.ts`]);
+    if (n === 1_499) other = history.side(749, ["viewer.tcl"], { from: null, time: "13:00:00" });
+    if (n === 1_510) history.merge(755, other!);
+  }
+  const fake = new FakeGitHub(history);
+  fake.reach = 1_900;
+  // Exactly the commit in the middle of the list is the stranger.
+  const listed = [...history.all()].sort((a, b) => (a.at < b.at || (a.at === b.at && a.index < b.index) ? 1 : -1));
+  assert.equal(listed[Math.round(listed.length / 2) - 1]!.sha, other!.sha);
+  const recording = await read(fake, day(1_499), { store: new MemoryStore(), far: 1_000 });
+  assert.equal(recording.span.from, FROM);
+  assert.equal(recording.commits, 3_003);
+  assert.equal(recording.moments[0]!.date, FROM);
+});
+
+test("when the first commit is out of reach also from halfway, the reader is told that GitHub gave up", async () => {
+  const fake = new FakeGitHub(longHistory());
+  fake.reach = 900;
+  const trouble = await troubleOf(read(fake, LONG_TODAY, { store: new MemoryStore(), far: 1_000 }));
+  assert.equal(trouble.trouble, "busy");
+  assert.ok(fake.asked.length < 12, "it stops soon");
 });
 
 test("a date GitHub gives up on is not known, and is no silence", async () => {
