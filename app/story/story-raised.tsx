@@ -41,13 +41,17 @@ export function StoryRaised({ recording, start, outline, children }: { recording
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="story-raised-chart" src={files[0]!.url} alt="" />
           <p className="story-files">Save it: {files.map((item) => <a key={item.file} href={item.url} download={item.file}>{item.label}</a>)}</p>
-          <div className="story-readme">
-            <h3>For a README</h3>
-            <p>The picture your link shows, as Markdown. A click on it opens the playable story. It keeps today&apos;s shape until you copy a new one.</p>
-            {/* A scrolling block has to be reachable by keyboard. */}
-            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-            <pre tabIndex={0} aria-label="README Markdown"><code>{markdown}</code></pre>
-            <StoryCopy text={markdown} label="Copy the Markdown" />
+          <div className="story-raised-readme">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${storyPath(recording.repo)}/picture.png?i=${outline}`} alt={`${recording.repo} as an island, as a README will show it`} width={1200} height={630} loading="lazy" />
+            <div>
+              <h3>For a README</h3>
+              <p>The picture your link shows, as Markdown. A click on it opens the playable story. It keeps today&apos;s shape until you copy a new one.</p>
+              {/* A scrolling block has to be reachable by keyboard. */}
+              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+              <pre tabIndex={0} aria-label="README Markdown"><code>{markdown}</code></pre>
+              <StoryCopy text={markdown} label="Copy the Markdown" />
+            </div>
           </div>
         </section>
       )}

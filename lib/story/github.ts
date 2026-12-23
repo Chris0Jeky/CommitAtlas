@@ -317,7 +317,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   }));
   // A tag has no date of its own in GitHub's list, so only a few are looked up: the first of each older major
   // version by its name, and others only when there are no releases. Those others exist for certain, so a guess
-  // never takes more than two of their places.
+  // never takes more than two of their places, nor the first one when the hour is short.
   const versions = releases.some(({ name }) => weigh(name)) ? []
     : (await tagList()).flatMap((tag) => { const weight = weigh(tag.name); return weight ? [{ ...tag, tier: weight.tier }] : []; });
   const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
@@ -325,7 +325,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const older = missingMajors([...releases, ...versions].map(({ name }) => name), repo.split("/")[1]);
   const spread = <T,>(all: readonly T[], most: number) => Array.from({ length: Math.min(most, all.length) }, (_, index) => all[Math.floor(index * (all.length / Math.min(most, all.length)))]!);
   const wantedMajors = spread(older, best.length > 0 ? GUESSED_TAGS : DATED_TAGS).map((name) => ({ name, at: `refs/tags/${encodeURIComponent(name)}`, guessed: true }));
-  const wantedTags = [...wantedMajors, ...spread(best, DATED_TAGS - wantedMajors.length).map(({ name, sha }) => ({ name, at: sha, guessed: false }))];
+  const wantedTags = [...spread(best, DATED_TAGS - wantedMajors.length).map(({ name, sha }) => ({ name, at: sha, guessed: false })), ...wantedMajors];
   const wantedDates = wantedTags.length;
   const stepsFor = (questionsHeld: number, singles: number) => Math.max(FEWEST_COUNTS, Math.min(MOST_COUNTS, affordable, Math.floor((questionsHeld - singles) / 2) + 1));
   const full = stepsFor(MOST_CALLS, questions.done + wantedDates + wantedNumbers.length + ARRIVALS);
