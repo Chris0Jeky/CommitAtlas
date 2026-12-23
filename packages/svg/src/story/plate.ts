@@ -1,4 +1,4 @@
-import { STORY_BINS, storyDate, storyDay, storyRingAt, type StoryMark, type StoryMoment, type StoryRecording } from "@commit-atlas/core/story";
+import { STORY_BINS, storyDate, storyDay, storyRingAt, storySummit, type StoryMark, type StoryMoment, type StoryRecording } from "@commit-atlas/core/story";
 import { escapeXml, themes, type ThemeName } from "../theme.js";
 import { buildStoryIsland, unplacedLand } from "./island.js";
 
@@ -525,7 +525,7 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
   const description = [
     `A chart of the Git history of ${clean(recording.repo)}, drawn as an island seen from above.`,
     `${recording.commits} commits from ${recording.span.from} to ${recording.span.to}, in ${rings} steps of ${recording.stepDays} days, drawn as ${bands.length} contours.`,
-    `The summit is the first commit, the shore is ${formatDate(recording.span.to)}, each contour is ${step * recording.stepDays} days, and a direction is a place in the file tree.`,
+    `The summit is ${storySummit(recording)}, the shore is ${formatDate(recording.span.to)}, each contour is ${step * recording.stepDays} days, and a direction is a place in the file tree.`,
     recording.reading?.filesTo ? `The place is known up to ${formatDate(recording.reading.filesTo)}; later land rises evenly on all sides, by its commits.` : "",
     "A heavy dark edge with ticks is a cliff: a long silence in the history.",
     recording.areas.length ? `Areas around the coast: ${recording.areas.map((area) => clean(area.label)).join(", ")}.` : "",
@@ -720,7 +720,7 @@ function cartouche(recording: StoryRecording, look: Look, frame: Frame, growth: 
   out.push(`<text x="${x}" y="${num(y)}" font-family="${SANS}" font-size="${tall ? 19 : 15.5}" fill="${look.text}"${anchor}>${escapeXml(`${group(recording.commits)} ${recording.commits === 1 ? "commit" : "commits"}${span && span !== "0 days" ? ` over ${span}` : ""}`)}</text>`);
   y += tall ? 34 : 38;
   const how = [
-    "Summit: the first commit.",
+    `Summit: ${storySummit(recording)}.`,
     `Shore: ${formatDate(recording.span.to)}.`,
     `Each contour: ${step * recording.stepDays} ${step * recording.stepDays === 1 ? "day" : "days"}.`,
   ];

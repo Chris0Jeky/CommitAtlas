@@ -1,4 +1,4 @@
-import type { StoryMoment, StoryRecording } from "@commit-atlas/core/story";
+import { storySummit, type StoryMoment, type StoryRecording } from "@commit-atlas/core/story";
 import { STORY_ORIGIN_WORDS, storyDayText, storyMomentAnchor, storyMomentsIn, storySourceWords } from "@/lib/story/words";
 
 export function StorySource({ moment }: { moment: StoryMoment }) {
@@ -12,7 +12,7 @@ export function StoryReading({ recording }: { recording: StoryRecording }) {
     <section className="story-read shell" aria-labelledby="read-title">
       <h2 id="read-title">How to read <em>the island</em></h2>
       <dl>
-        <div><dt>The summit</dt><dd>is the first commit. The shore is the last day recorded, {storyDayText(recording.span.to)}.</dd></div>
+        <div><dt>The summit</dt><dd>is {storySummit(recording)}. The shore is the last day recorded, {storyDayText(recording.span.to)}.</dd></div>
         <div><dt>Each contour</dt><dd>is {recording.stepDays === 1 ? "one day" : `${recording.stepDays} days`} of history. A wider band means more files changed.</dd></div>
         <div><dt>Direction</dt><dd>is a place in the file tree. The coast bulges where the work went. The outline is bent a little so it reads as land. A pin for the whole project, such as a release, has a day but no direction.</dd></div>
         <div><dt>A cliff</dt><dd>is silence: time passed and no file changed.</dd></div>

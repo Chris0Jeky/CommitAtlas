@@ -23,6 +23,8 @@ export const GITHUB_HOUR = 60;
 export const MOST_CALLS = 48;
 /** With fewer left in the hour the island would say too little. */
 export const FEWEST_CALLS = 12;
+/** What finding the first commit from halfway may ask, when both places are tried. */
+const HALFWAY_CALLS = 7;
 const MOST_TREES = 26;
 const MOST_COUNTS = 19;
 const FEWEST_COUNTS = 4;
@@ -60,12 +62,13 @@ export interface StoryReader {
   /** Today in UTC, `YYYY-MM-DD`. */
   readonly today: string;
   readonly signal?: AbortSignal;
-  /** Another limit than `FAR`, for a test. */
+  /** Other limits than `FAR` and `SLOW`, for a test. */
   readonly far?: number;
+  readonly slow?: number;
   readonly onProgress?: (progress: StoryProgress) => void;
 }
 
-export type StoryTrouble = "name" | "missing" | "empty" | "hour" | "large" | "refused" | "offline";
+export type StoryTrouble = "name" | "missing" | "empty" | "hour" | "large" | "refused" | "busy" | "offline";
 export class StoryReadError extends Error {
   constructor(readonly trouble: StoryTrouble, message: string, /** When GitHub answers again, in milliseconds. */ readonly until?: number, readonly done = 0) {
     super(message);
@@ -131,8 +134,9 @@ function readTree(body: unknown): Tree | null {
 /**
  * What may come back empty: nothing; the answer to a `guess`, where GitHub knowing nothing by this name is an answer
  * too; or that of an `extra`, which the story can do without when GitHub fails on it, as it does on old paths of the very largest projects.
+; or that to a `second`, which is asked twice and has another way when it fails.
  */
-type Need = "must" | "guess" | "extra";
+type Need = "must" | "guess" | "extra" | "second";
 
 class Questions {
   done = 0;
@@ -173,7 +177,7 @@ class Questions {
       let response = await this.send(path);
       // The plan holds no second try, and for an extra it is not worth another answer's place.
       if (response.status >= 500 && need !== "extra" && this.left > 0 && !this.failed) response = await this.send(path);
-      const failed = need === "extra" && response.status >= 500;
+      const failed = (need === "extra" || need === "second") && response.status >= 500;
       const absent = failed || (need === "guess" && response.status === 404);
       if (!response.ok && !absent) throw this.refusal(response);
       const value = reduce(absent ? null : await this.body(response), response.headers.get("link"));
@@ -201,6 +205,11 @@ class Questions {
   over(until = this.reset): StoryReadError {
     return new StoryReadError("hour", "The questions GitHub answers in one hour are used up.", until, this.done);
   }
+
+  /** What GitHub still answers in this hour, as far as it said. */
+  get rest(): number { return this.left; }
+  /** Counts a question whose failure is remembered, so that the plan stays the same. */
+  pass() { this.step(); }
 
   private step() { this.done += 1; this.tell(this.doing, this.planned); }
   private async turn() {
@@ -244,7 +253,7 @@ class Questions {
     if (response.status === 404) return new StoryReadError("missing", "GitHub shows no public repository by this name.", undefined, this.done);
     if (response.status === 409) return new StoryReadError("empty", "This repository has no commit yet.", undefined, this.done);
     if (response.status === 451) return new StoryReadError("refused", "GitHub does not show this repository.", undefined, this.done);
-    return new StoryReadError("offline", `GitHub answered with an error (${response.status}).`, undefined, this.done);
+    return new StoryReadError(response.status >= 500 ? "busy" : "offline", `GitHub answered with an error (${response.status}).`, undefined, this.done);
   }
 }
 
@@ -285,7 +294,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const { left } = await questions.hour();
   const begun = await reader.store?.get("budget");
   if (typeof begun !== "number" && left < FEWEST_CALLS) throw questions.over();
-  const budget = typeof begun === "number" ? begun : Math.min(MOST_CALLS, left);
+  let budget = typeof begun === "number" ? begun : Math.min(MOST_CALLS, left);
   if (budget !== begun) await reader.store?.set("budget", budget);
 
   questions.tell("Finding the first page of its history", 12);
@@ -388,12 +397,47 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   }
 
   questions.tell("Finding the first commit", budget);
-  const oldest = await list(`${commits}&per_page=100&page=${newest.last}`);
-  const total = (newest.last - 1) * 100 + oldest.rows.length;
+  const slow = Math.min(reader.slow ?? SLOW, reader.far ?? SLOW);
+  /** The list whose end is the beginning of the project, and its last page. */
+  let whole = { path: commits, last: newest.last };
+  // A reading that found this page out of reach goes on that way, or the answers it has would not fit.
+  let oldest = await reader.store?.get("halfway") === true ? null
+    : await list(`${commits}&per_page=100&page=${newest.last}`, newest.last * 100 > (reader.far ?? FAR) ? "extra" : newest.last * 100 > slow ? "second" : "must");
+  let total = (newest.last - 1) * 100 + (oldest?.rows.length ?? 0);
+  if (!oldest || oldest.failed) {
+    if (!oldest) questions.pass();
+    oldest = null;
+    await reader.store?.set("halfway", true);
+    // A plan too small for this way is made anew, now or in the next hour. None of its later questions were asked yet.
+    const enough = () => budget - questions.done >= FEWEST_CALLS - 3 + HALFWAY_CALLS;
+    if (!enough()) {
+      budget = Math.min(MOST_CALLS, questions.done + questions.rest);
+      await reader.store?.set("budget", enough() ? budget : null);
+      if (!enough()) throw questions.fail(questions.over());
+    }
+    // Too far for one question, so it is asked again from a commit about halfway, which has a last page of its own.
+    const all = await list(`${commits}&per_page=1`);
+    total = all.last;
+    for (const share of all.open ? [] : [0.5, 0.6]) {
+      const [middle] = (await list(`${commits}&per_page=1&page=${Math.round(total * share)}`, "extra")).rows;
+      if (!middle) continue;
+      const path = `${at}/commits?sha=${middle.sha}`;
+      const before = await list(`${path}&per_page=100`, "extra");
+      // With far fewer commits before it, it belongs to another project, merged in with its own history.
+      if (before.failed || before.open || before.last * 100 * 4 < total) continue;
+      const end = await list(`${path}&per_page=100&page=${before.last}`, "extra");
+      if (end.failed) continue;
+      whole = { path, last: before.last };
+      oldest = end;
+      break;
+    }
+    if (!oldest) await reader.store?.set("halfway", false);
+    if (!oldest) throw questions.fail(new StoryReadError("busy", "GitHub did not get as far back as the first commit.", undefined, questions.done));
+  }
   // The first day of 1970 is what a computer writes that does not know the date, so it is no beginning.
   const withClock = (rows: readonly Row[]) => rows.filter(({ date }) => date > "1970-01-02");
   let clocked = withClock(oldest.rows);
-  if (clocked.length === 0) clocked = withClock((await list(`${commits}&per_page=100&page=${newest.last - 1}`)).rows);
+  if (clocked.length === 0) clocked = withClock((await list(`${whole.path}&per_page=100&page=${Math.max(1, whole.last - 1)}`)).rows);
   const first = (clocked.length > 0 ? clocked : oldest.rows).reduceRight<Row | undefined>((best, row) => (!best || row.date < best.date ? row : best), undefined);
   if (!first) throw new StoryReadError("offline", "GitHub's answer broke off.", undefined, questions.done);
   const from = head.date < first.date ? head.date : first.date;
@@ -408,7 +452,8 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const versions = releases.some(({ name }) => weigh(name)) ? []
     : (await tagList()).flatMap((tag) => { const weight = weigh(tag.name); return weight ? [{ ...tag, tier: weight.tier }] : []; });
   const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
-  const wantedNumbers = [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2);
+  // The early numbered commits lie nearly as far back as the first one. Out of its reach, they are too.
+  const wantedNumbers = whole.path === commits ? [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2) : [];
   const older = missingMajors([...releases, ...versions].map(({ name }) => name), repo.split("/")[1]);
   const spread = <T,>(all: readonly T[], most: number) => Array.from({ length: Math.min(most, all.length) }, (_, index) => all[Math.floor(index * (all.length / Math.min(most, all.length)))]!);
   const wantedMajors = spread(older, Math.max(GUESSED_TAGS, DATED_TAGS - best.length)).map((name) => ({ name, at: `refs/tags/${encodeURIComponent(name)}`, guessed: true }));
@@ -441,7 +486,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   let again = budget - spent - (ends.length - 1) - (Math.min(ends.length, affordable, FEW_TREES) - 1);
   interface Step { readonly row: Row | undefined; readonly count: number | null; readonly open: boolean }
   const countTo = async (end: string, start = head.sha): Promise<Step> => {
-    const { rows: [row], last, open, failed } = await list(`${at}/commits?sha=${start}&until=${end}T23:59:59Z&per_page=1`, far || total > SLOW ? "extra" : "must");
+    const { rows: [row], last, open, failed } = await list(`${at}/commits?sha=${start}&until=${end}T23:59:59Z&per_page=1`, total > slow ? "extra" : "must");
     if (failed) return { row: undefined, count: null, open: true };
     if (!row || !open) return { row, count: row ? last : 0, open };
     if (again <= 0) return { row, count: null, open };
@@ -493,7 +538,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   return buildSnapshotRecording({
     repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, cut, arrivals, short: fewer || passedOver,
     history: {
-      every: false, byCommit: far || steps.some(({ open, row }) => open && row !== undefined), guessed, first: seen(first), latest: seen(head),
+      every: false, byCommit: far || steps.some(({ open, row }) => open && row !== undefined), guessed, near: whole.path !== commits, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => count - (totals[ring - 1] ?? 0)),
       numbered: numbered.flatMap(({ count, row }) => (row ? [{ count, commit: seen(row) }] : [])),
     },
