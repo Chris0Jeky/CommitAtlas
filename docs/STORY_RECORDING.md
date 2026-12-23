@@ -122,7 +122,7 @@ one answer (GitHub cuts it short, as for torvalds/linux) ends in a sentence, not
 "Send this island" hands on `/story/<owner>/<name>?i=<code>`. The code (153 characters, `lib/story/outline.ts`) is the
 outline of the island and nothing else. The preview picture, `/story/<owner>/<name>/picture.png?i=<code>`, is drawn by the
 Worker from the address alone, with no request to GitHub. Anybody can write such a link by hand, so the picture
-holds no number and no date. The same picture is offered as Markdown for a README; it keeps the shape of the day it was copied. The page itself always reads the repository again. These pages are `noindex`,
+holds no number and no date. The same picture is offered as Markdown for a README; it keeps the shape of the day the repository was read. The page itself always reads the repository again. These pages are `noindex`,
 because the server cannot know whether a repository exists.
 
 ## The owner's words

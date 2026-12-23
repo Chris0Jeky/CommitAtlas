@@ -66,7 +66,7 @@ export function storySeaAlt(recordings: readonly Pick<StoryRecording, "repo" | "
 
 /**
  * README Markdown for a repository this site holds no files of: the preview picture, drawn from the outline in
- * its address, linked to the page that reads the story. It keeps the shape of the day it was made and holds
+ * its address, linked to the page that reads the story. It keeps the shape of the day the repository was read and holds
  * no number, so nothing in it can grow stale.
  */
 export function storyVisitMarkdown(repo: string, outline: string, origin: string): string {

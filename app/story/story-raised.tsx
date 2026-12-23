@@ -46,7 +46,7 @@ export function StoryRaised({ recording, start, outline, children }: { recording
             <img src={`${storyPath(recording.repo)}/picture.png?i=${outline}`} alt={`${recording.repo} as an island, as a README will show it`} width={1200} height={630} loading="lazy" />
             <div>
               <h3>For a README</h3>
-              <p>The picture your link shows, as Markdown. A click on it opens the playable story. It keeps today&apos;s shape until you copy a new one.</p>
+              <p>The picture your link shows, as Markdown. A click on it opens the playable story. It keeps the shape from the day this was read. For a newer one, read it again and copy anew.</p>
               {/* A scrolling block has to be reachable by keyboard. */}
               {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
               <pre tabIndex={0} aria-label="README Markdown"><code>{markdown}</code></pre>
