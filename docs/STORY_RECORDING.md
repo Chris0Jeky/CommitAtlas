@@ -116,7 +116,7 @@ With fewer than 12 questions left in the hour nothing is asked, and the page say
 and goes on by itself. Between 12 and 48 the steps get coarser and the page says so. Every answer is kept in the browser
 (IndexedDB, `commitatlas-stories`) as hashes, days, subjects and paths, without the names and addresses
 GitHub sends along, so a reading that is cut off goes on with the plan it began with, for 20 hours. A finished
-recording stays on the device, is listed under "Raised by you", and asks nothing when it is opened again. A tree too large for
+recording stays on the device, is listed under "Raised by you" (two or more also lie together in one sea, the twelve read last), and asks nothing when it is opened again. A tree too large for
 one answer (GitHub cuts it short, as for torvalds/linux) ends in a sentence, not in half an island.
 
 "Send this island" hands on `/story/<owner>/<name>?i=<code>`. The code (153 characters, `lib/story/outline.ts`) is the

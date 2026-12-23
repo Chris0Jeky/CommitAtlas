@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StoryRecording } from "@commit-atlas/core/story";
-import { createStoryKeeper, memoryShelf } from "./keep";
+import { createStoryKeeper, forgiving, memoryShelf } from "./keep";
 import { findStory } from "./catalog";
 
 const HOUR = 3_600_000;
@@ -74,4 +74,16 @@ test("what an older version of the site kept, and can no longer draw, is no stor
   await shelf.put("stories", "d3/d3", { key: "d3/d3", recording: { schemaVersion: "0" }, at: START, alias: false });
   assert.equal(await keeper.story("d3/d3"), null);
   assert.deepEqual(await keeper.stories(), []);
+});
+
+test("a browser that ran full lists a story once, as it was last read", async () => {
+  const shelf = memoryShelf();
+  let full = false;
+  const clock = { now: START };
+  const keeper = createStoryKeeper(forgiving({ ...shelf, put: (name, key, value) => full ? Promise.reject(new Error("QuotaExceededError")) : shelf.put(name, key, value) }), () => clock.now);
+  await keeper.keep(named("d3/d3"), "d3/d3");
+  full = true;
+  clock.now += HOUR;
+  await keeper.keep(named("d3/d3"), "d3/d3");
+  assert.deepEqual((await keeper.stories()).map(({ recording, at }) => [recording.repo, at]), [["d3/d3", START + HOUR]]);
 });

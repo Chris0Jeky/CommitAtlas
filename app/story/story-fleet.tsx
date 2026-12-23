@@ -1,15 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import type { StoryRecording } from "@commit-atlas/core/story";
+import { breathe } from "@/lib/story/files";
 import { storySeaAlt } from "@/lib/story/pictures";
 
 interface Drawn { readonly of: readonly StoryRecording[]; readonly wide: string; readonly tall: string; readonly files: readonly { label: string; url: string; file: string }[] }
 
-/** The histories opened on this visit, together in one sea. Nothing is kept once the page is left. */
-export function StoryFleet({ recordings, most, onClear }: { recordings: readonly StoryRecording[]; most: number; onClear: () => void }) {
+/** As many as `renderStoryArchipelago` places. */
+export const MOST_ISLANDS = 12;
+
+/** Two to twelve histories together in one sea, drawn in the browser. `recordings` has to stay the same array between renders. */
+export function StoryFleet({ recordings, title, lead, children }: { recordings: readonly StoryRecording[]; title: ReactNode; lead: string; children?: ReactNode }) {
+  const id = useId();
   const [drawn, setDrawn] = useState<Drawn | null>(null);
-  const [problem, setProblem] = useState(false);
+  /** The islands that could not be drawn together: the next ones may well do. */
+  const [failed, setFailed] = useState<readonly StoryRecording[] | null>(null);
+  const problem = failed === recordings;
   // A picture of the sea before this one says nothing true, and its files are already released.
   const ready = drawn?.of === recordings ? drawn : null;
   const several = recordings.length > 1;
@@ -18,40 +25,41 @@ export function StoryFleet({ recordings, most, onClear }: { recordings: readonly
     if (!several) return;
     let here = true;
     const urls: string[] = [];
-    void import("@commit-atlas/svg/story").then(({ renderStoryArchipelago }) => {
-      if (!here) return;
-      const save = (label: string, end: string, options: Parameters<typeof renderStoryArchipelago>[1]) => {
+    void import("@commit-atlas/svg/story").then(async ({ renderStoryArchipelago }) => {
+      const save = async (label: string, end: string, options: Parameters<typeof renderStoryArchipelago>[1]) => {
+        // Twelve islands take a moment, so the page gets its turn before every chart.
+        await breathe();
+        if (!here) return null;
         const url = URL.createObjectURL(new Blob([renderStoryArchipelago(recordings, options)], { type: "image/svg+xml" }));
         urls.push(url);
         return { label, url, file: `my-islands${end}.svg` };
       };
       const files = [
-        save("Dark", "", {}), save("Light", "-light", { theme: "paper" }), save("Tall", "-tall", { layout: "tall" }),
-        save("Growing, dark", "-grow", { motion: "grow" }), save("Growing, light", "-grow-light", { theme: "paper", motion: "grow" }),
-      ];
-      setProblem(false);
+        await save("Dark", "", {}), await save("Light", "-light", { theme: "paper" }), await save("Tall", "-tall", { layout: "tall" }),
+        await save("Growing, dark", "-grow", { motion: "grow" }), await save("Growing, light", "-grow-light", { theme: "paper", motion: "grow" }),
+      ].filter((file) => file !== null);
+      if (!here) return;
       setDrawn({ of: recordings, wide: files[0]!.url, tall: files[2]!.url, files });
-    }).catch(() => { if (here) setProblem(true); });
+    }).catch(() => { if (here) setFailed(recordings); });
     return () => { here = false; for (const url of urls) URL.revokeObjectURL(url); };
   }, [recordings, several]);
 
-  if (recordings.length === 0) return null;
-  if (!several) return <p className="shell story-unchecked">Open a second history above and both islands lie in one sea.</p>;
+  if (!several) return null;
   return (
-    <section className="story-fleet shell" aria-labelledby="fleet-title">
-      <h2 id="fleet-title">Your islands <em>in one sea</em></h2>
-      <p className="story-lead">{recordings.length < most ? `The ${recordings.length} histories you opened` : `The last ${most} histories you opened, as many as a sea holds`}, on one calendar: a colour is the same date on every island. It is drawn here and kept nowhere, so save it before you leave.</p>
+    <section className="story-fleet shell" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <p className="story-lead">{lead}</p>
       {problem && <p className="story-problem" role="alert">These islands could not be drawn together.</p>}
       {ready && !problem && (
         <>
           <picture>
-            <source media="(max-width: 720px)" srcSet={ready.tall} />
-            <img src={ready.wide} alt={storySeaAlt(recordings)} />
+            <source media="(max-width: 720px)" srcSet={ready.tall} width={720} height={1040} />
+            <img src={ready.wide} alt={storySeaAlt(recordings)} width={1200} height={630} />
           </picture>
           <p className="story-files">Save it: {ready.files.map((item) => <a key={item.file} href={item.url} download={item.file}>{item.label}</a>)}</p>
         </>
       )}
-      <p className="story-copy"><button type="button" onClick={onClear}>Clear the sea</button></p>
+      {children}
     </section>
   );
 }
