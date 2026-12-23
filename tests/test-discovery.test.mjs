@@ -11,6 +11,7 @@ const RUN_ELSEWHERE = new Map([
   ["packages/core/story-build.test.ts", "packages/core/vitest.config.ts include"],
   ["packages/core/story-declared.test.ts", "packages/core/vitest.config.ts include"],
   ["packages/core/story-history.test.ts", "packages/core/vitest.config.ts include"],
+  ["packages/core/story-snapshots.test.ts", "packages/core/vitest.config.ts include"],
 ]);
 
 const root = new URL("..", import.meta.url);

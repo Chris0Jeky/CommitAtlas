@@ -9,12 +9,14 @@ deployment state, and the live profile outrank this file after any ref or deploy
 
 `/story` and `/story/<owner>/<name>` play a repository's Git history as an island: summit = first commit,
 shore = last day recorded, contour = a step of time, direction = a place in the file tree, silence = a
-cliff. Ten recordings of public repositories (git, cpython, react, curl, redis, d3, jquery, excalidraw, kilo and this
+cliff. Any public repository opens by name: the visitor's own browser reads it from GitHub's public API in at most
+48 questions, keeps it on the device, and says when a history was only partly read (`docs/STORY_RECORDING.md`, "Any public
+repository"). Its link carries an outline from which the Worker draws the preview picture. Ten recordings of public repositories (git, cpython, react, curl, redis, d3, jquery, excalidraw, kilo and this
 one, all as of 2026-12-22) are tracked in `lib/story/recordings/`, made from full clones by `commitatlas
-record`; the pages call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
+record`; the pages that play them call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
 `declared`, and each one from Git opens its source.
 
-Charts and pictures are static files in `public/islands/`, so the Worker renders none. The `-grow` charts raise the
+Charts and pictures are static files in `public/islands/`, so the Worker renders none of them. The `-grow` charts raise the
 island from the first commit to the shore, twice in 44 seconds, and rest as the still chart; a reader who prefers less
 motion sees only that.
 The top of `/story` lays every story in one sea (`renderStoryArchipelago`, at most 12 projects): a colour is one date on

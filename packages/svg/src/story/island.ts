@@ -50,8 +50,28 @@ export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings
   }
   const longest = Math.max(...radius[rings]!) || 1;
   for (const ring of radius) for (let bin = 0; bin < bins; bin += 1) ring[bin]! *= REACH / longest;
+  return shapeIsland(recording.repo, radius);
+}
 
-  const bend = createBend(recording.repo);
+/**
+ * The island of shores given outright, summit side first, each as STORY_BINS unbent distances from the
+ * summit in chart units. They are used as given, except that no shore lies inside the one before it.
+ */
+export function buildStoryIslandFromRadii(repo: string, shores: readonly (readonly number[])[]): StoryIsland {
+  const radius: Float64Array[] = [new Float64Array(STORY_BINS)];
+  for (const shore of shores) {
+    if (shore.length !== STORY_BINS) throw new RangeError(`a shore needs ${STORY_BINS} distances`);
+    const previous = radius[radius.length - 1]!;
+    radius.push(Float64Array.from(shore, (value, bin) => (value > previous[bin]! ? value : previous[bin]!)));
+  }
+  return shapeIsland(repo, radius);
+}
+
+/** `radius[0]` is the summit, a ring of zeros; the last entry is the shore. */
+function shapeIsland(repo: string, radius: readonly Float64Array[]): StoryIsland {
+  const bins = STORY_BINS;
+  const rings = radius.length - 1;
+  const bend = createBend(repo);
   const along = (ring: Float64Array, bin: number) => {
     const wrapped = ((bin % bins) + bins) % bins;
     const index = Math.floor(wrapped);
@@ -72,11 +92,16 @@ export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings
     return bend.toChart(Math.sin(angle) * distance, -Math.cos(angle) * distance);
   };
 
-  let left = 0; let right = 0; let top = 0; let bottom = 0;
-  for (let bin = 0; bin < bins; bin += 1) {
-    const [x, y] = place(rings, bin);
-    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
-  }
+  // Measured when first asked for: it places every bin of the shore, which not every caller needs.
+  let measured: StoryIsland["bounds"] | undefined;
+  const measure = () => {
+    let left = 0; let right = 0; let top = 0; let bottom = 0;
+    for (let bin = 0; bin < bins; bin += 1) {
+      const [x, y] = place(rings, bin);
+      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+    return { left, top, right, bottom };
+  };
 
   const fillField = (cells: Float32Array, size: number, fromRow: number, toRow: number) => {
     for (let row = fromRow; row < Math.min(size, toRow); row += 1) {
@@ -108,7 +133,7 @@ export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings
     return cells;
   };
 
-  return { rings, bins, place, reach, field, fillField, bounds: { left, top, right, bottom } };
+  return { rings, bins, place, reach, field, fillField, get bounds() { return (measured ??= measure()); } };
 }
 
 function blurCircle(values: readonly number[], sigma: number): Float64Array {

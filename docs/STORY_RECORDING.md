@@ -5,8 +5,9 @@ about how the project grew, kept as a small JSON file. A player draws it as an i
 first commit, each ring is one step of time, a direction is a place in the file tree, and a silence is
 a cliff. The contract is `packages/core/src/story.ts`; the validator is `parseStoryRecording`.
 
-It is read from a full clone, never from the GitHub API, so it costs no rate limit, and the page that
-plays it makes no request. It holds dates, paths, commit subjects and counts. It never holds an author,
+The ten tracked recordings are read from full clones, so they cost no rate limit and the pages that play
+them make no request. Any other public repository is read by the visitor's own browser from GitHub's public
+API ([below](#any-public-repository)). A recording holds dates, paths, commit subjects and counts. It never holds an author,
 committer, email, co-author or `@` mention. A quoted commit subject is kept word for word, so it can still
 contain a name its author wrote there.
 
@@ -82,6 +83,43 @@ parses it and calls the same builder, so both ways make the same recording, exce
 prove how long the silence after it was. A log with a commit missing or repeated is refused. The file holds hashes,
 dates, tags, subjects and paths, and no author or email. An opened file is taken at its word: the checks bound its
 form and its links, and the page says that nothing in it was compared with GitHub.
+
+## Any public repository
+
+`/story/<owner>/<name>` opens a repository that has no tracked recording. The visitor's browser asks
+`api.github.com` directly, without a key or a sign-in; this site's server never asks GitHub for it and gets
+only the name in the address. GitHub answers 60 such questions an hour for one internet address, and one story takes
+at most 48 (`lib/story/github.ts`):
+
+| What | Questions |
+| --- | --- |
+| the newest 100 commits, which also say how many pages there are | 1 |
+| a history of up to 24 pages (about 2,400 commits): the other pages | up to 23 |
+| a longer one: the first page of all, then the count and the last commit at up to 19 equal steps of time | up to 19 |
+| the whole file tree at the end of each step, where it changed | up to 26 |
+| the first commit in each of the 4 largest late areas | up to 4 |
+| releases or tags; the day of up to 5 tags; the two numbered commits | up to 9 |
+
+Two neighbouring file trees are compared, which gives exactly the files that differ between the two dates and
+nothing of what happened in between. Such a recording has a `reading` block: `on` (the day), `calls`, `every`
+(false when commits were only counted), `compared` (how many trees) and `short` (few questions were left, so the steps are coarser). With `every: false` merge commits are
+among those counted, there is no `sweep` or `return`, and a silence is told only as "at least". The page says "Only partly
+read" and the chart's credit line says "partly read from GitHub". At the end of a step GitHub names the newest commit on
+any branch merged since, so a comparison can meet work that was merged later; a tree that loses more than half
+its files and has them back a step later is left out, because it came from another project's history.
+
+With fewer than 12 questions left in the hour nothing is asked, and the page says when GitHub answers again
+and goes on by itself. Between 12 and 48 the steps get coarser and the page says so. Every answer is kept in the browser
+(IndexedDB, `commitatlas-stories`) as hashes, days, subjects and paths, without the names and addresses
+GitHub sends along, so a reading that is cut off goes on with the plan it began with, for 20 hours. A finished
+recording stays on the device, is listed under "Raised by you", and asks nothing when it is opened again. A tree too large for
+one answer (GitHub cuts it short, as for torvalds/linux) ends in a sentence, not in half an island.
+
+"Send this island" hands on `/story/<owner>/<name>?i=<code>`. The code (153 characters, `lib/story/outline.ts`) is the
+outline of the island and nothing else. The preview picture, `/story/<owner>/<name>/picture.png?i=<code>`, is drawn by the
+Worker from the address alone, with no request to GitHub. Anybody can write such a link by hand, so the picture
+holds no number and no date. The page itself always reads the repository again. These pages are `noindex`,
+because the server cannot know whether a repository exists.
 
 ## The owner's words
 

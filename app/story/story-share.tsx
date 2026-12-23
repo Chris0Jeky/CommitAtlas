@@ -3,13 +3,17 @@
 import { useState } from "react";
 
 /**
- * Hands on the link to one moment. A phone opens its own share sheet; elsewhere the link is copied.
+ * Hands on a link. A phone opens its own share sheet; elsewhere the link is copied.
  * When the browser refuses both, the link is put in the address bar, where it can always be taken.
  */
-export function StoryShare({ path, title, onShare }: { path: string; title: string; onShare: () => void }) {
+export function StoryShare({ path, title, label = "Share this moment", button = false, onShare }: {
+  path: string; title: string; label?: string;
+  /** Drawn as a button of its own, not as a link in a line of small print. */
+  button?: boolean; onShare?: () => void;
+}) {
   const [said, setSaid] = useState<string | null>(null);
   const share = async () => {
-    onShare();
+    onShare?.();
     const url = new URL(path, window.location.origin).href;
     if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
       try { await navigator.share({ title, url }); return; } catch (error) {
@@ -26,8 +30,8 @@ export function StoryShare({ path, title, onShare }: { path: string; title: stri
     }
   };
   return (
-    <span className="isle-share">
-      <button type="button" onClick={() => { void share(); }}>Share this moment</button>
+    <span className={button ? "story-send" : "isle-share"}>
+      <button type="button" className={button ? "story-button" : undefined} onClick={() => { void share(); }}>{label}</button>
       <span role="status">{said}</span>
     </span>
   );

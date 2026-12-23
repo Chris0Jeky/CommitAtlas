@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { ChassisFooter, ConsoleHeader } from "../chassis/console";
+import { StoryAsk } from "./story-ask";
 import { StoryOpen } from "./story-open";
 import { StorySea } from "./story-sea";
 import { STORY_LINKS, StoryShelf } from "./story-shelf";
+import { StoryYours } from "./story-yours";
 import { STORY_HISTORY_COMMAND } from "@commit-atlas/core/story-history";
 import { placeStoryArchipelago } from "@commit-atlas/svg/story";
 import { PAGE_ROBOTS, SITE_NAME, sharePicture } from "@/lib/site";
@@ -33,8 +35,10 @@ export default function StoriesPage() {
         <header className="story-intro shell">
           <h1>Every project <em>is an island.</em></h1>
           <p>The first commit is the summit. Each stretch of work adds a ring of land, and each silence leaves a cliff. Pick one and watch it rise.</p>
+          <StoryAsk>Your own browser reads it from GitHub: no sign-in and no key. This site gets only the name.</StoryAsk>
         </header>
         <StorySea alt={storySeaAlt(recordings)} spots={{ wide: placeStoryArchipelago(recordings), tall: placeStoryArchipelago(recordings, { layout: "tall" }) }} />
+        <StoryYours />
         <section className="shell" id="stories" aria-label="Stories"><StoryShelf /></section>
         <StoryOpen command={STORY_HISTORY_COMMAND} />
       </main>

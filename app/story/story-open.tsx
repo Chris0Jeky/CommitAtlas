@@ -2,7 +2,8 @@
 
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "react";
 import type { StoryRecording } from "@commit-atlas/core/story";
-import { storySlug } from "@/lib/story/pictures";
+import { makeStoryFiles, releaseStoryFiles, type StoryFile } from "@/lib/story/files";
+import { readRepoName } from "@/lib/story/name";
 import { StoryCopy } from "./story-copy";
 import { StoryFleet } from "./story-fleet";
 import { StoryFilm } from "./story-film";
@@ -13,9 +14,8 @@ const StoryPlayer = lazy(async () => ({ default: (await import("./story-player")
 const MOST_BYTES = 400 * 1024 * 1024;
 /** As many as `renderStoryArchipelago` places. */
 const MOST_ISLANDS = 12;
-const NAME = /^(?!-)[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/u;
 
-interface Opened { readonly recording: StoryRecording; readonly poster: string; readonly files: readonly { label: string; url: string; file: string }[] }
+interface Opened { readonly recording: StoryRecording; readonly poster: string; readonly files: readonly StoryFile[] }
 
 /** Raises an island from a file on the reader's own computer. The file is read here and never leaves the page. */
 export function StoryOpen({ command }: { command: string }) {
@@ -33,7 +33,7 @@ export function StoryOpen({ command }: { command: string }) {
     if (!opened) return;
     stage.current?.scrollIntoView({ block: "start" });
     stage.current?.focus({ preventScroll: true });
-    return () => { for (const item of opened.files) URL.revokeObjectURL(item.url); };
+    return () => { releaseStoryFiles(opened.files); };
   }, [opened]);
 
   const open = async (file: File | undefined) => {
@@ -43,9 +43,8 @@ export function StoryOpen({ command }: { command: string }) {
     try {
       if (file.size > MOST_BYTES) throw new Error("That file is too large to open in a browser. The record command in this repository reads any size.");
       const text = await file.text();
-      const [{ parseStoryRecording }, { addDeclaredStory, isDeclaredStory }, { readStoryHistory }, { stringifyStoryRecording }, { renderStoryPlate }] = await Promise.all([
+      const [{ parseStoryRecording }, { addDeclaredStory, isDeclaredStory }, { readStoryHistory }] = await Promise.all([
         import("@commit-atlas/core/story-recording"), import("@commit-atlas/core/story-declared"), import("@commit-atlas/core/story-history"),
-        import("@commit-atlas/core/story-build"), import("@commit-atlas/svg/story"),
       ]);
       let recording: StoryRecording;
       if (text.trimStart().startsWith("{")) {
@@ -55,24 +54,13 @@ export function StoryOpen({ command }: { command: string }) {
         else if (opened) recording = addDeclaredStory(opened.recording, value);
         else throw new Error("That file holds the owner's words. Open the history first, then add them to it.");
       } else {
-        const repo = name.trim().replace(/^https:\/\/github\.com\//u, "").replace(/(?:\.git)?\/?$/u, "");
-        if (!NAME.test(repo)) throw new Error("Write the repository as owner/name first, so that every moment can open its source.");
+        const repo = readRepoName(name);
+        if (!repo) throw new Error("Write the repository as owner/name first, so that every moment can open its source.");
         recording = readStoryHistory(text, repo);
       }
-      // The reader may have left while the file was read; nothing would release the links made below.
-      if (gone.current) return;
-      const save = (label: string, end: string, type: string, body: string) => ({
-        label, file: `${storySlug(recording.repo)}${end}`, url: URL.createObjectURL(new Blob([body], { type })),
-      });
-      const chart = (options: Parameters<typeof renderStoryPlate>[1]) => renderStoryPlate(recording, options);
-      const files = [
-        save("Chart, dark", ".svg", "image/svg+xml", chart({ theme: "ember", layout: "wide" })),
-        save("Chart, light", "-light.svg", "image/svg+xml", chart({ theme: "paper", layout: "wide" })),
-        save("Chart, tall", "-tall.svg", "image/svg+xml", chart({ theme: "ember", layout: "tall" })),
-        save("Growing chart, dark", "-grow.svg", "image/svg+xml", chart({ theme: "ember", layout: "wide", motion: "grow" })),
-        save("Growing chart, light", "-grow-light.svg", "image/svg+xml", chart({ theme: "paper", layout: "wide", motion: "grow" })),
-        save("The recording", ".json", "application/json", stringifyStoryRecording(recording)),
-      ];
+      const files = await makeStoryFiles(recording);
+      // The reader may have left while the file was read; nothing else would release the files.
+      if (gone.current) { releaseStoryFiles(files); return; }
       // The same project opened again takes the place of its older self.
       setFleet((known) => [...known.filter(({ repo }) => repo.toLowerCase() !== recording.repo.toLowerCase()), recording].slice(-MOST_ISLANDS));
       setOpened({ recording, poster: files[0]!.url, files });
@@ -92,8 +80,8 @@ export function StoryOpen({ command }: { command: string }) {
     <>
       <section className="story-own shell" id="your-own" aria-labelledby="own-title">
         <div>
-          <h2 id="own-title">Raise <em>your own</em></h2>
-          <p className="story-lead">Any repository you have cloned, private ones too. Git writes its history to a file, and this page draws the island from it. The file is read here, in your browser. It is not uploaded, and nothing asks GitHub.</p>
+          <h2 id="own-title">Raise one <em>from a clone</em></h2>
+          <p className="story-lead">For a private repository, or a closer look at a public one: any repository you have cloned. Git writes its history to a file, and this page draws the island from it. The file is read here, in your browser. It is not uploaded, and nothing asks GitHub.</p>
         </div>
         <ol>
           <li>
