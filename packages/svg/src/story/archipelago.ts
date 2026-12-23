@@ -1,4 +1,4 @@
-import { STORY_BINS, storyDate, storyDay, type StoryRecording } from "@commit-atlas/core/story";
+import { STORY_BINS, storyDate, storyDay, storySummit, type StoryRecording } from "@commit-atlas/core/story";
 import { escapeXml, themes, type ThemeName } from "../theme.js";
 import { buildStoryIsland } from "./island.js";
 import { blurCircle, clean, formatDate, group, Growth, hex, lookFor, MONO, mix, num, ramp, SANS, SERIF, splinePath, truncate, measure, type Pt } from "./plate.js";
@@ -243,8 +243,10 @@ export function renderStoryArchipelago(recordings: readonly StoryRecording[], op
 
   const from = storyDate(start); const to = storyDate(end);
   const label = `${title}: ${byName.map((recording) => clean(recording.repo)).join(", ")}, drawn as islands in one sea, ${from} to ${to}`;
+  // Of a very long history GitHub may not say which commit is the first; one such island is enough to say so.
+  const summit = storySummit({ moments: byName.flatMap(({ moments }) => moments) });
   const description = [
-    "Each island is the Git history of one project, seen from above. Its summit is the first commit and its shore is the last day recorded. A project in which no file changed has no land.",
+    `Each island is the Git history of one project, seen from above. Its summit is ${summit} and its shore is the last day recorded. A project in which no file changed has no land.`,
     `A colour is the same date on every island, from ${formatDate(from)} to ${formatDate(to)}. An island is one step wider for ten times the commits. Its place in the sea means nothing.`,
     ...byName.map((recording) => `${clean(recording.repo)}: ${group(recording.commits)} ${recording.commits === 1 ? "commit" : "commits"}, ${recording.span.from} to ${recording.span.to}.`),
   ].join(" ");
@@ -263,7 +265,7 @@ export function renderStoryArchipelago(recordings: readonly StoryRecording[], op
     `<rect x="20" y="20" width="${width - 40}" height="${height - 40}" fill="none" stroke="${look.frame}" stroke-opacity=".5" stroke-width="1.2"/>` +
     `<text x="${edge}" y="${num(54 + sheet.title.size)}" font-family="${SERIF}" font-size="${sheet.title.size}" font-weight="700" fill="${look.text}">${escapeXml(title)}</text>` +
     `<text x="${edge}" y="${num(54 + sheet.title.size * 1.73)}" font-family="${SERIF}" font-style="italic" font-size="${num(sheet.title.size / 2)}" fill="${look.text}">${from.slice(0, 4) === to.slice(0, 4) ? to.slice(0, 4) : `${from.slice(0, 4)} to ${to.slice(0, 4)}`}, in one sea</text>` +
-    ["Summit: the first commit.", "Colour: when the land rose, as below.", "One step wider: ten times the commits."]
+    [`Summit: ${summit}.`, "Colour: when the land rose, as below.", "One step wider: ten times the commits."]
       .map((line, index) => `<text x="${edge}" y="${num(54 + sheet.title.size * 1.73 + sheet.note * (2.5 + index * 1.42))}" font-family="${SANS}" font-size="${sheet.note}" fill="${look.muted}">${line}</text>`).join("") +
     `${swatches}${growth.hand(strip.x, strip.y + 1, strip.w, look.text)}<g font-family="${MONO}" font-size="${sheet.mark}" fill="${look.muted}">${marks}</g>` +
     "</svg>";
