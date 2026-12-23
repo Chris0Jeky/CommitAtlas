@@ -236,9 +236,9 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
 
   const merges = history.every ? "Merge commits are not counted, though the source lists them." : "Merge commits are counted.";
   const busiest = counts.reduce((best, value, index) => (value > counts[best]! ? index : best), 0);
-  // Counted by commit, the last step also holds what was merged late from the steps before it, so it proves nothing.
   const guessed = history.every ? [] : history.guessed ?? [];
-  const swollen = guessed.includes(busiest) || guessed.includes(busiest - 1) || !history.every && history.byCommit === true && busiest === ringCount - 1;
+  // Counted by commit, a step also holds what was merged in it from long before, so it proves nothing.
+  const swollen = guessed.includes(busiest) || guessed.includes(busiest - 1) || (!history.every && history.byCommit === true);
   if (ringCount > 1 && !swollen && counts[busiest]! >= 3 && counts[busiest]! >= 1.5 * (total / ringCount)) {
     const start = storyDate(fromDay + busiest * stepDays);
     const end = endOf(from, asOf, stepDays, busiest);
