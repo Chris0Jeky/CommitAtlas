@@ -55,6 +55,8 @@ export interface StoryArrival {
   readonly seen: string;
 }
 
+/** The longest step a recording may have. A history dated from 1970 gets more steps instead. */
+const MAX_STEP_DAYS = 3_660;
 const ringsIn = (from: string, asOf: string, stepDays: number) => Math.ceil((storyDay(asOf) - storyDay(from) + 1) / stepDays);
 
 /**
@@ -75,13 +77,13 @@ export function planSnapshots(from: string, asOf: string, line: readonly { reado
     }
     let before = "";
     const trees = [...last].filter(([, tree]) => { const changed = tree !== before; before = tree; return changed; }).map(([at, tree]) => ({ ring: at, tree }));
-    if (trees.length <= Math.max(1, most) || stepDays >= days) return { stepDays, trees };
+    if (trees.length <= Math.max(1, most) || stepDays >= Math.min(days, MAX_STEP_DAYS)) return { stepDays, trees };
   }
 }
 
 /** The step for a history that is only counted: `steps` equal ones, the last of them perhaps cut short. */
 export function planCounts(from: string, asOf: string, steps: number): { readonly stepDays: number; readonly ends: readonly string[] } {
-  const stepDays = Math.max(1, Math.ceil((storyDay(asOf) - storyDay(from) + 1) / steps));
+  const stepDays = Math.min(MAX_STEP_DAYS, Math.max(1, Math.ceil((storyDay(asOf) - storyDay(from) + 1) / steps)));
   const rings = ringsIn(from, asOf, stepDays);
   return { stepDays, ends: Array.from({ length: rings }, (_, ring) => endOf(from, asOf, stepDays, ring)) };
 }
@@ -229,7 +231,7 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
     });
 
   const numbered = history.every
-    ? [100, 1000, 10000].filter((count) => count <= known.length).slice(-2).map((count) => ({ count, commit: known[count - 1]! }))
+    ? [100, 1000, 10000, 50000].filter((count) => count <= known.length).slice(-2).map((count) => ({ count, commit: known[count - 1]! }))
     : history.numbered;
   for (const { count, commit } of numbered) {
     // GitHub counts in the order of the history, which can run against the dates.
@@ -254,7 +256,7 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
       `Read from GitHub's public API on ${asOf}, up to ${head.slice(0, 7)}, in ${plural(calls, "request")}.`,
       history.every ? "Every commit was read: its date and its subject."
         : `Only partly read: the history is too long to list, so GitHub was asked how many commits there were at ${plural(ringCount, "date")}.`,
-      `The files were compared at ${plural(compared.length, "date")}. A change that was undone between two of them is not seen, and a file changed many times between them counts once.`,
+      `The files were compared at ${plural(compared.length, "date")}. A change that was undone between two of them is not seen, and a file changed many times between them counts once.${history.every ? "" : " Each time it is the newest commit on that date, which can stand on a branch that was merged later."}`,
       history.every ? "Merge commits are not counted." : "Merge commits are counted, because GitHub's own count includes them.",
       "Dates are committer dates, so rebased or imported history can sit later than it was written.",
       "File changes measure where work happened, not quality, effort or impact.",

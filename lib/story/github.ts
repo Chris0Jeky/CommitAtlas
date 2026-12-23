@@ -22,6 +22,7 @@ export const MOST_CALLS = 48;
 export const FEWEST_CALLS = 12;
 const MOST_TREES = 26;
 const MOST_COUNTS = 19;
+const FEWEST_COUNTS = 4;
 const ARRIVALS = 4;
 const DATED_TAGS = 5;
 /** What all the file trees of one story may weigh on the way, and what one file weighs in one (measured, compressed). */
@@ -92,7 +93,8 @@ function readList(body: unknown, link: string | null, today: string): List {
       sha: text(sha), tree: treeSha,
       // A clock set ahead would put a commit after the last day there is.
       date: date > today ? today : date,
-      subject: text(message).split(/\r?\n\s*\r?\n/u)[0]!.replace(/\s*\r?\n\s*/gu, " ").trim().slice(0, 1_000),
+      // Trailers name people, and some follow the subject without an empty line.
+      subject: text(message).split(/\r?\n(?:\s*\r?\n|(?=[A-Za-z-]+-by:))/iu)[0]!.replace(/\s*\r?\n\s*/gu, " ").trim().slice(0, 1_000),
       parents: items(parents).map((parent) => text(record(parent).sha)),
     });
   }
@@ -142,10 +144,11 @@ class Questions {
   private async answer<T>(path: string, reduce: (body: unknown, link: string | null) => T): Promise<T> {
     const kept = await this.reader.store?.get(path);
     if (kept !== undefined) { this.step(); return kept as T; }
-    await this.turn();
     try {
+      await this.turn();
+      this.left -= 1;
       let response = await this.send(path);
-      if (response.status >= 500) response = await this.send(path);
+      if (response.status >= 500 && this.left > 0) response = await this.send(path);
       if (!response.ok) throw this.refused = this.refusal(response);
       const value = reduce(await this.body(response), response.headers.get("link"));
       await this.reader.store?.set(path, value);
@@ -169,8 +172,10 @@ class Questions {
   private step() { this.done += 1; this.tell(this.doing, this.planned); }
   private async turn() {
     if (this.busy >= AT_ONCE) await new Promise<void>((go) => { this.waiting.push(go); });
+    // Taken before anything can fail, and given back by the caller whatever happens.
     this.busy += 1;
     this.reader.signal?.throwIfAborted();
+    if (this.left <= 0 && this.now() < this.reset) this.refused ??= this.over();
     if (this.refused) throw this.refused;
   }
   private async body(response: Response): Promise<unknown> {
@@ -218,15 +223,15 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const questions = new Questions(reader);
   const list = (path: string) => questions.ask(path, (body, link) => readList(body, link, reader.today));
 
-  const opening = `repos/${wanted}/commits?per_page=100`;
-  const begun = await reader.store?.get(opening) !== undefined;
-  const hour = await questions.hour();
-  // A reading that was cut off may need only a few more.
-  if (hour.left < (begun ? 1 : FEWEST_CALLS)) throw questions.over();
-  const budget = begun ? MOST_CALLS : Math.min(MOST_CALLS, hour.left);
+  // A reading that was cut off goes on with the plan it began with, or the answers it has would not fit.
+  const { left } = await questions.hour();
+  const begun = await reader.store?.get("budget");
+  if (typeof begun !== "number" && left < FEWEST_CALLS) throw questions.over();
+  const budget = typeof begun === "number" ? begun : Math.min(MOST_CALLS, left);
+  if (budget !== begun) await reader.store?.set("budget", budget);
 
   questions.tell("Finding the first page of its history", 12);
-  const newest = await list(opening);
+  const newest = await list(`repos/${wanted}/commits?per_page=100`);
   const head = newest.rows[0];
   if (!head) throw new StoryReadError("empty", "This repository has no commit yet.");
   const repo = newest.name && STORY_REPO.test(newest.name) ? newest.name : wanted;
@@ -241,17 +246,23 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const lastTree = await tree(head.tree);
   const affordable = Math.max(6, Math.floor(TREE_BYTES / (Math.max(1, lastTree.size) * FILE_BYTES)));
 
+  const tagList = () => questions.ask(`${at}/tags?per_page=100`, (body) => items(body)
+    .map((item) => ({ name: text(record(item).name), sha: text(record(record(item).commit).sha) })).filter(({ sha }) => SHA.test(sha)));
+
   const compare = async (wantedTrees: readonly { readonly ring: number; readonly tree: string }[]): Promise<readonly StoryComparison[]> => {
-    const trees = await Promise.all(wantedTrees.map(({ tree: sha }) => tree(sha)));
-    return trees.map((files, index) => {
-      const before: Tree = trees[index - 1] ?? new Map();
-      return { ring: wantedTrees[index]!.ring, files: [...[...files.keys()].filter((path) => files.get(path) !== before.get(path)), ...[...before.keys()].filter((path) => !files.has(path))] };
+    const all = await Promise.all(wantedTrees.map(async ({ ring, tree: sha }) => ({ ring, files: await tree(sha) })));
+    // A project that loses more than half its files and has them back a step later did not: that commit came
+    // from another project, merged in with its own history.
+    const trees = all.filter(({ files }, index) => index === 0 || index === all.length - 1 || files.size * 2 >= Math.min(all[index - 1]!.files.size, all[index + 1]!.files.size));
+    return trees.map(({ ring, files }, index) => {
+      const before: Tree = trees[index - 1]?.files ?? new Map();
+      return { ring, files: [...[...files.keys()].filter((path) => files.get(path) !== before.get(path)), ...[...before.keys()].filter((path) => !files.has(path))] };
     });
   };
-  const arrivalsOf = async (from: string, stepDays: number, compared: readonly StoryComparison[]) => {
+  const arrivalsOf = async (from: string, stepDays: number, compared: readonly StoryComparison[], most: number) => {
     const found = new Map<string, SeenCommit>();
     questions.tell("Looking up what appeared when", questions.planned);
-    await Promise.all(findStoryArrivals({ from, asOf, stepDays, compared }).slice(0, ARRIVALS).map(async ({ label, missing, seen: until }) => {
+    await Promise.all(findStoryArrivals({ from, asOf, stepDays, compared }).slice(0, most).map(async ({ label, missing, seen: until }) => {
       const since = new Date(Date.parse(`${missing}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
       const { rows, last } = await list(`${commits}&path=${encodeURIComponent(label.replace(/\/$/u, ""))}&since=${since}T00:00:00Z&until=${until}T23:59:59Z&per_page=100`);
       // On a second page there would be an earlier one.
@@ -266,16 +277,19 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     questions.tell("Reading every commit", newest.last + 24);
     const pages = await Promise.all(Array.from({ length: newest.last - 1 }, (_, index) => list(`${commits}&per_page=100&page=${index + 2}`)));
     const rows = new Map([newest, ...pages].flatMap(({ rows: page }) => page.map((row) => [row.sha, row] as const)));
-    const tags = await questions.ask(`${at}/tags?per_page=100`, (body) => items(body).map((item) => ({ name: text(record(item).name), sha: text(record(record(item).commit).sha) })));
+    const tags = await tagList();
     const every = [...rows.values()];
     const from = every.reduce((first, { date }) => (date < first ? date : first), asOf);
     const line: Row[] = [];
     const walked = new Set<string>();
     for (let row: Row | undefined = head; row && !walked.has(row.sha); row = rows.get(row.parents[0] ?? "")) { walked.add(row.sha); line.unshift(row); }
-    const plan = planSnapshots(from, asOf, line, Math.min(MOST_TREES, affordable, budget - newest.last - 1 - ARRIVALS));
-    questions.tell("Comparing the files, step by step", questions.done + plan.trees.length - 1 + ARRIVALS);
+    const spare = budget - questions.done;
+    const lookups = Math.min(ARRIVALS, Math.floor(spare / 3));
+    // The tree of the last step is the one read already.
+    const plan = planSnapshots(from, asOf, line, Math.min(MOST_TREES, affordable, spare - lookups + 1));
+    questions.tell("Comparing the files, step by step", questions.done + plan.trees.length - 1 + lookups);
     const compared = await compare(plan.trees);
-    const arrivals = await arrivalsOf(from, plan.stepDays, compared);
+    const arrivals = await arrivalsOf(from, plan.stepDays, compared, lookups);
     return buildSnapshotRecording({
       repo, head: head.sha, from, asOf, stepDays: plan.stepDays, calls: questions.done, compared, arrivals,
       // GitHub lists the newest first.
@@ -290,21 +304,26 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const total = (newest.last - 1) * 100 + oldest.rows.length;
   const first = oldest.rows.reduceRight<Row | undefined>((best, row) => (!best || row.date < best.date ? row : best), undefined);
   if (!first) throw new StoryReadError("offline", "GitHub's answer broke off.", undefined, questions.done);
+  const from = head.date < first.date ? head.date : first.date;
+  const weigh = (name: string) => versionWeight(name, repo.split("/")[1]);
   const releases = await questions.ask(`${at}/releases?per_page=100`, (body) => items(body).flatMap((item) => {
     const { tag_name: name, created_at: made, draft } = record(item);
     return draft === true || !day(made) ? [] : [{ name: text(name), date: day(made) }];
   }));
   // A tag has no date of its own in GitHub's list, so only a few are looked up, and only when there are no releases.
-  const tagged = releases.length > 0 ? [] : await questions.ask(`${at}/tags?per_page=100`, (body) => {
-    const versions = items(body).map((item) => ({ name: text(record(item).name), sha: text(record(record(item).commit).sha) }))
-      .flatMap((tag) => { const weight = versionWeight(tag.name, repo.split("/")[1]); return weight && SHA.test(tag.sha) ? [{ ...tag, tier: weight.tier }] : []; });
-    const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
-    const every = Math.max(1, best.length / DATED_TAGS);
-    return Array.from({ length: Math.min(DATED_TAGS, best.length) }, (_, index) => best[Math.floor(index * every)]!);
-  });
-  const numbers = [100, 1_000, 10_000, 100_000].filter((count) => count < total).slice(-2);
-  const spent = questions.done + tagged.length + numbers.length + ARRIVALS;
-  const { stepDays, ends } = planCounts(first.date, asOf, Math.max(4, Math.min(MOST_COUNTS, affordable, Math.floor((budget - spent) / 2) + 1)));
+  const versions = releases.some(({ name }) => weigh(name)) ? []
+    : (await tagList()).flatMap((tag) => { const weight = weigh(tag.name); return weight ? [{ ...tag, tier: weight.tier }] : []; });
+  const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
+  // The island comes first: with few questions left, at most half of what four steps leave over goes to single commits.
+  let extra = Math.max(0, Math.floor((budget - questions.done - (FEWEST_COUNTS - 1) * 2) / 2));
+  const take = (most: number) => { const taken = Math.min(most, extra); extra -= taken; return taken; };
+  const numbers = [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2);
+  numbers.splice(0, numbers.length - take(numbers.length));
+  const lookups = take(ARRIVALS);
+  const dating = take(Math.min(DATED_TAGS, best.length));
+  const tagged = Array.from({ length: dating }, (_, index) => best[Math.floor(index * (best.length / dating))]!);
+  const spent = questions.done + tagged.length + numbers.length + lookups;
+  const { stepDays, ends } = planCounts(from, asOf, Math.max(FEWEST_COUNTS, Math.min(MOST_COUNTS, affordable, Math.floor((budget - spent) / 2) + 1)));
   questions.tell("Counting its commits, step by step", spent + (ends.length - 1) * 2);
   const [steps, dates, numbered] = await Promise.all([
     Promise.all(ends.slice(0, -1).map((end) => list(`${commits}&until=${end}T23:59:59Z&per_page=1`))),
@@ -314,11 +333,11 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const totals = [...steps.map(({ rows, last }) => (rows.length === 0 ? 0 : last)), total];
   const trees: { ring: number; tree: string }[] = [];
   [...steps.map(({ rows }) => rows[0]), head].forEach((row, ring) => { if (row && row.tree !== trees.at(-1)?.tree) trees.push({ ring, tree: row.tree }); });
-  questions.tell("Comparing the files, step by step", questions.done + trees.length - 1 + ARRIVALS);
+  questions.tell("Comparing the files, step by step", questions.done + trees.length - 1 + lookups);
   const compared = await compare(trees);
-  const arrivals = await arrivalsOf(first.date, stepDays, compared);
+  const arrivals = await arrivalsOf(from, stepDays, compared, lookups);
   return buildSnapshotRecording({
-    repo, head: head.sha, from: first.date, asOf, stepDays, calls: questions.done, compared, arrivals,
+    repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, arrivals,
     history: {
       every: false, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => Math.max(0, count - (totals[ring - 1] ?? 0))),
