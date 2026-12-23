@@ -27,7 +27,7 @@ const RecordingSchema = z.object({
   commits: count.min(1),
   merges: count,
   span: z.object({ from: date, to: date }).strict(),
-  stepDays: z.number().int().min(1).max(366),
+  stepDays: z.number().int().min(1).max(3_660),
   areas: z.array(z.object({
     label: text(80), from: z.number().int().min(0).max(STORY_BINS - 1), to: z.number().int().min(1).max(STORY_BINS),
     touches: count, since: date,
@@ -43,7 +43,10 @@ const RecordingSchema = z.object({
   }).strict()).min(1).max(MAX_STORY_MOMENTS),
   chapters: z.array(z.object({ from: date, to: date, title: text(60), line: text(200), commits: count }).strict())
     .min(1).max(MAX_STORY_CHAPTERS),
-  limitations: z.array(text(300)).min(1).max(8),
+  reading: z.object({
+    from: z.literal("github-api"), on: date, calls: z.number().int().min(1).max(10_000), every: z.boolean(), compared: z.number().int().min(1).max(MAX_STORY_RINGS),
+  }).strict().optional(),
+  limitations: z.array(text(300)).min(1).max(10),
 }).strict().superRefine((value, context) => {
   const fail = (message: string) => context.addIssue({ code: "custom", message });
   if (value.span.to < value.span.from) fail("The recording ends before it starts");
@@ -53,6 +56,7 @@ const RecordingSchema = z.object({
   value.areas.forEach((area, index) => {
     if (area.from !== (index === 0 ? 0 : value.areas[index - 1]!.to) || area.to <= area.from) fail("Areas must cover every direction once");
   });
+  if (value.reading && value.reading.on !== value.span.to) fail("A reading ends on the day it was made");
   if (value.areas.at(-1)!.to !== STORY_BINS) fail("Areas must cover every direction once");
   const inside = (day: string) => day >= value.span.from && day <= value.span.to;
   const prefix = `https://github.com/${value.repo}`;

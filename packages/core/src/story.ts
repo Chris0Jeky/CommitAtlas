@@ -1,8 +1,9 @@
 /**
  * A story recording: what one public repository's Git history says about how the project grew.
  *
- * It is read from a full clone, never from the GitHub API, so recording costs no rate limit and
- * the page that plays it makes no request at all. It holds dates, paths, commit subjects and
+ * It is read from a full clone, so recording costs no rate limit and the page that plays it makes no
+ * request at all; or, with less detail, by a visitor's own browser from GitHub's public API, and then
+ * `reading` says how much was seen. It holds dates, paths, commit subjects and
  * counts. It never holds an author, an email or anything that would let a reader rank people.
  *
  * Three words say how each thing is known. `observed` was read from Git. `derived` follows from it
@@ -69,6 +70,17 @@ export interface StoryChapter {
   readonly commits: number;
 }
 
+/** How much of the history a recording read through GitHub's public API has seen. */
+export interface StoryReadingWay {
+  readonly from: "github-api";
+  readonly on: string;
+  readonly calls: number;
+  /** Every commit was listed. When false, commits were only counted at the end of each step, merges among them. */
+  readonly every: boolean;
+  /** How many file trees were compared. */
+  readonly compared: number;
+}
+
 export interface StoryRecording {
   readonly schemaVersion: typeof STORY_RECORDING_VERSION;
   readonly kind: typeof STORY_RECORDING_KIND;
@@ -85,6 +97,8 @@ export interface StoryRecording {
   readonly rings: readonly StoryRing[];
   readonly moments: readonly StoryMoment[];
   readonly chapters: readonly StoryChapter[];
+  /** Present when the recording was read from GitHub's public API and not from a full clone. */
+  readonly reading?: StoryReadingWay;
   readonly limitations: readonly string[];
 }
 

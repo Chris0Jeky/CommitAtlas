@@ -42,6 +42,11 @@
       "types": "./dist/story-recording.d.ts",
       "import": "./dist/story-recording.js",
       "default": "./dist/story-recording.js"
+    },
+    "./story-snapshots": {
+      "types": "./dist/story-snapshots.d.ts",
+      "import": "./dist/story-snapshots.js",
+      "default": "./dist/story-snapshots.js"
     }
   },
   "scripts": {

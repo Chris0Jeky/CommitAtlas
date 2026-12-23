@@ -1,0 +1,317 @@
+import {
+  buildSnapshotRecording, findStoryArrivals, planCounts, planSnapshots, type SeenCommit, type StoryComparison,
+} from "@commit-atlas/core/story-snapshots";
+import { versionWeight } from "@commit-atlas/core/story-build";
+import type { StoryRecording } from "@commit-atlas/core/story";
+
+/**
+ * Reads the story of any public repository from GitHub's public API, in the reader's own browser.
+ *
+ * GitHub answers sixty questions an hour to a visitor without an account, so there is no key here and no
+ * server of ours in between. The questions are chosen for what they tell: a list names a hundred commits,
+ * and one file tree holds every file of one day. A short history (up to about 2,400 commits) is read whole. Of
+ * a long one the first and latest commits are read, and the number of commits and the files at equal steps of time.
+ *
+ * Every answer is kept in `store` as soon as it arrives, without the names and addresses GitHub sends along,
+ * so a reading that is cut off goes on where it stopped.
+ */
+export const GITHUB_HOUR = 60;
+/** One story never takes more than this. The rest of the hour is left for the reader's other pages. */
+export const MOST_CALLS = 48;
+/** With fewer left in the hour the island would say too little. */
+export const FEWEST_CALLS = 12;
+const MOST_TREES = 26;
+const MOST_COUNTS = 19;
+const ARRIVALS = 4;
+const DATED_TAGS = 5;
+/** What all the file trees of one story may weigh on the way, and what one file weighs in one (measured, compressed). */
+const TREE_BYTES = 12_000_000;
+const FILE_BYTES = 56;
+const AT_ONCE = 4;
+export const STORY_REPO = /^(?!-)[A-Za-z0-9-]{1,39}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/u;
+
+export interface StoryStore {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown): Promise<void>;
+}
+export interface StoryProgress {
+  readonly done: number;
+  /** The best guess so far; it settles after the first answer. */
+  readonly planned: number;
+  readonly doing: string;
+}
+export interface StoryReader {
+  readonly fetch: typeof fetch;
+  readonly store?: StoryStore;
+  /** Today in UTC, `YYYY-MM-DD`. */
+  readonly today: string;
+  readonly signal?: AbortSignal;
+  readonly onProgress?: (progress: StoryProgress) => void;
+}
+
+export type StoryTrouble = "name" | "missing" | "empty" | "hour" | "large" | "refused" | "offline";
+export class StoryReadError extends Error {
+  constructor(readonly trouble: StoryTrouble, message: string, /** When GitHub answers again, in milliseconds. */ readonly until?: number, readonly done = 0) {
+    super(message);
+    this.name = "StoryReadError";
+  }
+}
+
+/** `owner/name` from what a person types or pastes, or null. */
+export function readRepoName(text: string): string | null {
+  const name = text.trim().replace(/^(?:https?:\/\/)?(?:www\.)?github\.com\//iu, "").replace(/^git@github\.com:/iu, "")
+    .split(/[?#]/u)[0]!.split("/").slice(0, 2).join("/").replace(/\.git$/iu, "");
+  return STORY_REPO.test(name) ? name : null;
+}
+
+interface Row { readonly sha: string; readonly date: string; readonly subject: string; readonly tree: string; readonly parents: readonly string[] }
+interface List { readonly rows: readonly Row[]; readonly last: number; readonly name: string | null }
+type Tree = Readonly<Record<string, string>>;
+
+const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
+const record = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? value as Record<string, unknown> : {});
+const items = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+const day = (value: unknown) => { const at = Date.parse(text(value)); return Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : ""; };
+
+/** Keeps hashes, days and subjects. The people GitHub names beside them are dropped here. */
+function readList(body: unknown, link: string | null, today: string): List {
+  const rows: Row[] = [];
+  let name: string | null = null;
+  for (const item of items(body)) {
+    const { sha, commit, parents, html_url: page } = record(item);
+    const { committer, message, tree } = record(commit);
+    const date = day(record(committer).date);
+    const treeSha = text(record(tree).sha);
+    if (!SHA.test(text(sha)) || !SHA.test(treeSha) || !date) continue;
+    name ??= /^https:\/\/github\.com\/([^/]+\/[^/]+)\/commit\//u.exec(text(page))?.[1] ?? null;
+    rows.push({
+      sha: text(sha), tree: treeSha,
+      // A clock set ahead would put a commit after the last day there is.
+      date: date > today ? today : date,
+      subject: text(message).split(/\r?\n\s*\r?\n/u)[0]!.replace(/\s*\r?\n\s*/gu, " ").trim().slice(0, 1_000),
+      parents: items(parents).map((parent) => text(record(parent).sha)),
+    });
+  }
+  return { rows, name, last: Number(/[?&]page=(\d+)[^>]*>;\s*rel="last"/u.exec(link ?? "")?.[1] ?? 1) };
+}
+
+function readTree(body: unknown): Tree | null {
+  const { tree, truncated } = record(body);
+  if (truncated !== false) return null;
+  const files: Record<string, string> = Object.create(null) as Record<string, string>;
+  for (const entry of items(tree)) {
+    const { path, type, sha } = record(entry);
+    if ((type === "blob" || type === "commit") && typeof path === "string") files[path] = text(sha);
+  }
+  return files;
+}
+
+class Questions {
+  done = 0;
+  planned = 12;
+  doing = "Asking GitHub";
+  private left = Infinity;
+  private reset = 0;
+  private readonly waiting: (() => void)[] = [];
+  private busy = 0;
+  /** Once GitHub has refused, the questions still waiting are not asked. */
+  private refused: StoryReadError | null = null;
+  constructor(private readonly reader: StoryReader, private readonly now: () => number = Date.now) {}
+
+  /** What the hour still holds. Asking for this is free. */
+  async hour(): Promise<{ left: number; reset: number }> {
+    const response = await this.send("rate_limit");
+    const core = record(record(record(response.ok ? await response.json() : null).resources).core);
+    this.left = typeof core.remaining === "number" ? core.remaining : GITHUB_HOUR;
+    this.reset = typeof core.reset === "number" ? core.reset * 1_000 : this.now() + 3_600_000;
+    return { left: this.left, reset: this.reset };
+  }
+
+  async ask<T>(path: string, reduce: (body: unknown, link: string | null) => T): Promise<T> {
+    const kept = await this.reader.store?.get(path);
+    if (kept !== undefined) { this.step(); return kept as T; }
+    await this.turn();
+    try {
+      let response = await this.send(path);
+      if (response.status >= 500) response = await this.send(path);
+      if (!response.ok) throw this.refused = this.refusal(response);
+      const value = reduce(await this.body(response), response.headers.get("link"));
+      await this.reader.store?.set(path, value);
+      this.step();
+      return value;
+    } finally {
+      this.busy -= 1;
+      this.waiting.shift()?.();
+    }
+  }
+
+  tell(doing: string, planned: number) {
+    this.doing = doing;
+    this.planned = Math.max(planned, this.done);
+    this.reader.onProgress?.({ done: this.done, planned: this.planned, doing });
+  }
+  over(until = this.reset): StoryReadError {
+    return new StoryReadError("hour", "The questions GitHub answers in one hour are used up.", until, this.done);
+  }
+
+  private step() { this.done += 1; this.tell(this.doing, this.planned); }
+  private async turn() {
+    if (this.busy >= AT_ONCE) await new Promise<void>((go) => { this.waiting.push(go); });
+    this.busy += 1;
+    this.reader.signal?.throwIfAborted();
+    if (this.refused) throw this.refused;
+  }
+  private async body(response: Response): Promise<unknown> {
+    try { return await response.json(); } catch {
+      this.reader.signal?.throwIfAborted();
+      throw new StoryReadError("offline", "GitHub's answer broke off.", undefined, this.done);
+    }
+  }
+  private async send(path: string): Promise<Response> {
+    let response: Response;
+    try {
+      response = await this.reader.fetch(`https://api.github.com/${path}`, {
+        headers: { Accept: "application/vnd.github+json" }, credentials: "omit", referrerPolicy: "no-referrer",
+        ...(this.reader.signal ? { signal: this.reader.signal } : {}),
+      });
+    } catch {
+      this.reader.signal?.throwIfAborted();
+      throw new StoryReadError("offline", "GitHub could not be reached.", undefined, this.done);
+    }
+    const left = response.headers.get("x-ratelimit-remaining");
+    const reset = response.headers.get("x-ratelimit-reset");
+    if (left !== null && /^\d+$/u.test(left)) this.left = Number(left);
+    if (reset !== null && /^\d+$/u.test(reset)) this.reset = Number(reset) * 1_000;
+    return response;
+  }
+  private refusal(response: Response): StoryReadError {
+    const again = Number(response.headers.get("retry-after"));
+    if (response.status === 429 || response.status === 403) {
+      if (again > 0) return this.over(this.now() + again * 1_000);
+      if (response.status === 429 || this.left === 0) return this.over(this.reset || this.now() + 3_600_000);
+      return new StoryReadError("refused", "GitHub does not show this repository.", undefined, this.done);
+    }
+    if (response.status === 404) return new StoryReadError("missing", "GitHub shows no public repository by this name.", undefined, this.done);
+    if (response.status === 409) return new StoryReadError("empty", "This repository has no commit yet.", undefined, this.done);
+    if (response.status === 451) return new StoryReadError("refused", "GitHub does not show this repository.", undefined, this.done);
+    return new StoryReadError("offline", `GitHub answered with an error (${response.status}).`, undefined, this.done);
+  }
+}
+
+const seen = ({ sha, date, subject }: Row): SeenCommit => ({ sha, date, subject });
+
+export async function readStoryFromGitHub(asked: string, reader: StoryReader): Promise<StoryRecording> {
+  const wanted = readRepoName(asked);
+  if (!wanted) throw new StoryReadError("name", "Write the repository as owner/name.");
+  const questions = new Questions(reader);
+  const list = (path: string) => questions.ask(path, (body, link) => readList(body, link, reader.today));
+
+  const opening = `repos/${wanted}/commits?per_page=100`;
+  const begun = await reader.store?.get(opening) !== undefined;
+  const hour = await questions.hour();
+  // A reading that was cut off may need only a few more.
+  if (hour.left < (begun ? 1 : FEWEST_CALLS)) throw questions.over();
+  const budget = begun ? MOST_CALLS : Math.min(MOST_CALLS, hour.left);
+
+  questions.tell("Finding the first page of its history", 12);
+  const newest = await list(opening);
+  const head = newest.rows[0];
+  if (!head) throw new StoryReadError("empty", "This repository has no commit yet.");
+  const repo = newest.name && STORY_REPO.test(newest.name) ? newest.name : wanted;
+  const at = `repos/${repo}`;
+  const commits = `${at}/commits?sha=${head.sha}`;
+  const asOf = reader.today;
+  const tree = async (sha: string) => {
+    const files = await questions.ask(`${at}/git/trees/${sha}?recursive=1`, readTree);
+    if (!files) throw new StoryReadError("large", "This project holds more files than GitHub hands over in one piece.", undefined, questions.done);
+    return files;
+  };
+  const lastTree = await tree(head.tree);
+  const affordable = Math.max(6, Math.floor(TREE_BYTES / (Math.max(1, Object.keys(lastTree).length) * FILE_BYTES)));
+
+  const compare = async (wantedTrees: readonly { readonly ring: number; readonly tree: string }[]): Promise<readonly StoryComparison[]> => {
+    const trees = await Promise.all(wantedTrees.map(({ tree: sha }) => tree(sha)));
+    return trees.map((files, index) => {
+      const before = trees[index - 1] ?? {};
+      return { ring: wantedTrees[index]!.ring, files: [...Object.keys(files).filter((path) => files[path] !== before[path]), ...Object.keys(before).filter((path) => !(path in files))] };
+    });
+  };
+  const arrivalsOf = async (from: string, stepDays: number, compared: readonly StoryComparison[]) => {
+    const found = new Map<string, SeenCommit>();
+    questions.tell("Looking up what appeared when", questions.planned);
+    await Promise.all(findStoryArrivals({ from, asOf, stepDays, compared }).slice(0, ARRIVALS).map(async ({ label, missing, seen: until }) => {
+      const since = new Date(Date.parse(`${missing}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+      const { rows, last } = await list(`${commits}&path=${encodeURIComponent(label.replace(/\/$/u, ""))}&since=${since}T00:00:00Z&until=${until}T23:59:59Z&per_page=100`);
+      // On a second page there would be an earlier one.
+      const oldest = last > 1 ? undefined : rows.reduce<Row | undefined>((best, row) => (!best || row.date <= best.date ? row : best), undefined);
+      if (oldest && oldest.date >= since && oldest.date <= until) found.set(label, seen(oldest));
+    }));
+    return found;
+  };
+
+  // Listing every commit costs one question a hundred; counting costs one for every tree. Take what leaves more trees.
+  if (newest.last <= budget / 2) {
+    questions.tell("Reading every commit", newest.last + 24);
+    const pages = await Promise.all(Array.from({ length: newest.last - 1 }, (_, index) => list(`${commits}&per_page=100&page=${index + 2}`)));
+    const rows = new Map([newest, ...pages].flatMap(({ rows: page }) => page.map((row) => [row.sha, row] as const)));
+    const tags = await questions.ask(`${at}/tags?per_page=100`, (body) => items(body).map((item) => ({ name: text(record(item).name), sha: text(record(record(item).commit).sha) })));
+    const every = [...rows.values()];
+    const from = every.reduce((first, { date }) => (date < first ? date : first), asOf);
+    const line: Row[] = [];
+    const walked = new Set<string>();
+    for (let row: Row | undefined = head; row && !walked.has(row.sha); row = rows.get(row.parents[0] ?? "")) { walked.add(row.sha); line.unshift(row); }
+    const plan = planSnapshots(from, asOf, line, Math.min(MOST_TREES, affordable, budget - newest.last - 1 - ARRIVALS));
+    questions.tell("Comparing the files, year by year", newest.last + 1 + plan.trees.length + ARRIVALS);
+    const compared = await compare(plan.trees);
+    const arrivals = await arrivalsOf(from, plan.stepDays, compared);
+    return buildSnapshotRecording({
+      repo, head: head.sha, from, asOf, stepDays: plan.stepDays, calls: questions.done, compared, arrivals,
+      // GitHub lists the newest first.
+      history: { every: true, commits: every.reverse().filter(({ parents }) => parents.length < 2).map(seen), merges: every.filter(({ parents }) => parents.length > 1).map(({ date }) => date) },
+      tags: tags.flatMap(({ name, sha }) => { const row = rows.get(sha); return row ? [{ name, sha, date: row.date }] : []; }),
+    });
+  }
+
+  questions.tell("Finding the first commit", budget);
+  const oldest = await list(`${commits}&per_page=100&page=${newest.last}`);
+  const total = (newest.last - 1) * 100 + oldest.rows.length;
+  const first = oldest.rows.reduceRight<Row | undefined>((best, row) => (!best || row.date < best.date ? row : best), undefined);
+  if (!first) throw new StoryReadError("offline", "GitHub's answer broke off.", undefined, questions.done);
+  const releases = await questions.ask(`${at}/releases?per_page=100`, (body) => items(body).flatMap((item) => {
+    const { tag_name: name, created_at: made, draft } = record(item);
+    return draft === true || !day(made) ? [] : [{ name: text(name), date: day(made) }];
+  }));
+  // A tag has no date of its own in GitHub's list, so only a few are looked up, and only when there are no releases.
+  const tagged = releases.length > 0 ? [] : await questions.ask(`${at}/tags?per_page=100`, (body) => {
+    const versions = items(body).map((item) => ({ name: text(record(item).name), sha: text(record(record(item).commit).sha) }))
+      .flatMap((tag) => { const weight = versionWeight(tag.name, repo.split("/")[1]); return weight && SHA.test(tag.sha) ? [{ ...tag, tier: weight.tier }] : []; });
+    const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
+    const every = Math.max(1, best.length / DATED_TAGS);
+    return Array.from({ length: Math.min(DATED_TAGS, best.length) }, (_, index) => best[Math.floor(index * every)]!);
+  });
+  const numbers = [100, 1_000, 10_000, 100_000].filter((count) => count < total).slice(-2);
+  const spent = questions.done + tagged.length + numbers.length + ARRIVALS;
+  const { stepDays, ends } = planCounts(first.date, asOf, Math.max(4, Math.min(MOST_COUNTS, affordable, Math.floor((budget - spent) / 2) + 1)));
+  questions.tell("Counting its commits, step by step", spent + (ends.length - 1) * 2);
+  const [steps, dates, numbered] = await Promise.all([
+    Promise.all(ends.slice(0, -1).map((end) => list(`${commits}&until=${end}T23:59:59Z&per_page=1`))),
+    Promise.all(tagged.map(async ({ name, sha }) => ({ name, sha, date: (await list(`${at}/commits?sha=${sha}&per_page=1`)).rows[0]?.date ?? "" }))),
+    Promise.all(numbers.map(async (count) => ({ count, row: (await list(`${commits}&per_page=1&page=${total - count + 1}`)).rows[0] }))),
+  ]);
+  const totals = [...steps.map(({ rows, last }) => (rows.length === 0 ? 0 : last)), total];
+  const trees: { ring: number; tree: string }[] = [];
+  [...steps.map(({ rows }) => rows[0]), head].forEach((row, ring) => { if (row && row.tree !== trees.at(-1)?.tree) trees.push({ ring, tree: row.tree }); });
+  questions.tell("Comparing the files, step by step", questions.done + trees.length + ARRIVALS);
+  const compared = await compare(trees);
+  const arrivals = await arrivalsOf(first.date, stepDays, compared);
+  return buildSnapshotRecording({
+    repo, head: head.sha, from: first.date, asOf, stepDays, calls: questions.done, compared, arrivals,
+    history: {
+      every: false, first: seen(first), latest: seen(head),
+      counts: totals.map((count, ring) => Math.max(0, count - (totals[ring - 1] ?? 0))),
+      numbered: numbered.flatMap(({ count, row }) => (row ? [{ count, commit: seen(row) }] : [])),
+    },
+    tags: [...releases, ...dates.filter(({ date }) => date !== "")],
+  });
+}

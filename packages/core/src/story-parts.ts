@@ -273,10 +273,12 @@ export interface ChapterInput {
   readonly dayCommits: Uint32Array;
   /** File changes by day and area, one row of areas per day. */
   readonly dayAreaTouches: Uint32Array;
+  /** How many steps make one chapter in a history long enough to have several; five chapters at most. */
+  readonly perChapter?: number;
 }
 
 /** Cuts the days into chapters where the pace or the place of the work changes, and names each. */
-export function writeChapters({ from, days, stepDays, ringCount, commits, areas, silences, dayCommits, dayAreaTouches }: ChapterInput): readonly StoryChapter[] {
+export function writeChapters({ from, days, stepDays, ringCount, commits, areas, silences, dayCommits, dayAreaTouches, perChapter = 16 }: ChapterInput): readonly StoryChapter[] {
   const fromDay = storyDay(from);
   const bigSilences = silences.filter((silence) => silence.length > days * 0.12)
     .sort((a, b) => b.length - a.length || a.start - b.start).slice(0, 3).sort((a, b) => a.start - b.start);
@@ -320,7 +322,7 @@ export function writeChapters({ from, days, stepDays, ringCount, commits, areas,
   const allValues = perPart.flatMap((entry) => entry.values);
   const mean = (allValues[0] ?? []).map((_, index) => allValues.reduce((sum, row) => sum + row[index]!, 0) / allValues.length);
   const spread = allValues.reduce((sum, row) => sum + row.reduce((all, value, index) => all + (value - mean[index]!) ** 2, 0), 0);
-  const wanted = Math.min(5, Math.round(ringCount / 16));
+  const wanted = Math.min(5, Math.round(ringCount / perChapter));
   let penalty = Math.max(1, 0.04 * spread);
   let cuts = cutAt(penalty);
   for (let attempt = 0; attempt < 16 && cuts.length < wanted; attempt += 1) { penalty *= 0.8; cuts = cutAt(penalty); }
