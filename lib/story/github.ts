@@ -34,8 +34,14 @@ const TREE_BYTES = 12_000_000;
 const FILE_BYTES = 56;
 /** The fewest file trees worth reading, the latest among them. Of a project whose latest list is cut short, never more. */
 const FEW_TREES = 6;
-/** With more commits than this GitHub seldom says how many there were by a date, only how many lead up to a commit. */
-const COUNTED_BY_DATE = 1_000_000;
+/**
+ * Without a key GitHub works on a question for about two seconds (measured on 23 December 2026). Going back from the
+ * newest commit of a longer history than this to an old date takes more, and then the answer is an error; for a
+ * nearer date it leaves out how many commits there were. So there each date is asked from the commit found for the next.
+ */
+const FAR = 1_000_000;
+/** From here on that can already happen to a single date, which is then not known. */
+const SLOW = 300_000;
 const AT_ONCE = 4;
 
 export interface StoryStore {
@@ -54,6 +60,8 @@ export interface StoryReader {
   /** Today in UTC, `YYYY-MM-DD`. */
   readonly today: string;
   readonly signal?: AbortSignal;
+  /** Another limit than `FAR`, for a test. */
+  readonly far?: number;
   readonly onProgress?: (progress: StoryProgress) => void;
 }
 
@@ -70,6 +78,8 @@ interface List {
   readonly rows: readonly Row[]; readonly last: number; readonly name: string | null;
   /** More pages follow and GitHub does not say how many, so `last` says nothing. */
   readonly open: boolean;
+  /** GitHub failed on the question, so it says nothing at all. */
+  readonly failed: boolean;
 }
 /** Path to content hash. A map, because a file may be called `constructor`. */
 type Tree = ReadonlyMap<string, string>;
@@ -103,7 +113,7 @@ function readList(body: unknown, link: string | null, today: string): List {
     });
   }
   const last = /[?&]page=(\d+)[^>]*>;\s*rel="last"/u.exec(link ?? "")?.[1];
-  return { rows, name, last: Number(last ?? 1), open: last === undefined && /rel="next"/u.test(link ?? "") };
+  return { rows, name, last: Number(last ?? 1), open: last === undefined && /rel="next"/u.test(link ?? ""), failed: body === null };
 }
 
 /** Null when GitHub cut the list short: a part of it would look like a smaller project. */
@@ -252,7 +262,7 @@ export function settleTotals(steps: readonly { readonly count: number | null; re
   let sofar = 0;
   let waiting = 0;
   steps.forEach(({ count, sha, sure }, at) => {
-    const same = at > 0 && sha === steps[at - 1]!.sha;
+    const same = at > 0 && sha !== undefined && sha === steps[at - 1]!.sha;
     // Shared among many steps, a very small rise would leave some of them with nothing, which is a silence.
     const unknown = count === null || (!sure && (count <= sofar || count > end)) || (waiting > 0 && at < steps.length - 1 && count - sofar <= waiting);
     if (unknown && !(same && waiting === 0)) { waiting += 1; guessed.push(at); return; }
@@ -296,11 +306,12 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     .map((item) => ({ name: text(record(item).name), sha: text(record(record(item).commit).sha) })).filter(({ sha }) => SHA.test(sha)));
 
   /** The trees at the end of the steps, each different from the one before; at most `most` of them are read, the last one included. */
-  const compare = async (steps: readonly { readonly ring: number; readonly tree: string }[], most: number): Promise<{ readonly compared: readonly StoryComparison[]; readonly cut: boolean }> => {
-    const end = steps.length - 1;
+  const compare = async (steps: readonly { readonly ring: number; /** Null when it is not known. */ readonly tree: string | null }[], most: number): Promise<{ readonly compared: readonly StoryComparison[]; readonly cut: boolean }> => {
+    const known = steps.flatMap(({ tree: sha }, index) => (sha === null ? [] : [{ index, sha }]));
+    const end = known.length - 1;
     const read = new Map<number, Tree>();
-    const look = async (index: number) => { const files = await tree(steps[index]!.tree); if (files) read.set(index, files); return files !== null; };
-    const picks = steps.length <= most ? [...steps.keys()] : most < 2 ? [end] : Array.from({ length: most }, (_, index) => Math.round((index * end) / (most - 1)));
+    const look = async (pick: number) => { const { index, sha } = known[pick]!; const files = await tree(sha); if (files) read.set(index, files); return files !== null; };
+    const picks = known.length <= most ? [...known.keys()] : most < 2 ? [end] : Array.from({ length: most }, (_, index) => Math.round((index * end) / (most - 1)));
     if (lastTree) await Promise.all(picks.map(look));
     else {
       // Projects grow, so the lists are whole up to some day. Looking for that day from the front asks for few in vain.
@@ -329,18 +340,18 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
         passed = [];
       } else passed.push(...over);
     });
-    return { cut: !read.has(end), compared: trees.map(({ ring, files, over }, index) => {
+    return { cut: !read.has(known[end]!.index), compared: trees.map(({ ring, files, over }, index) => {
       const before: Tree = trees[index - 1]?.files ?? new Map();
       return { ring, ...(over.length > 1 ? { over } : {}), files: [...[...files.keys()].filter((path) => files.get(path) !== before.get(path)), ...[...before.keys()].filter((path) => !files.has(path))] };
     }) };
   };
-  const arrivalsOf = async (from: string, stepDays: number, compared: readonly StoryComparison[], most: number) => {
+  const arrivalsOf = async (from: string, stepDays: number, compared: readonly StoryComparison[], most: number, startAt: (day: string) => string = () => head.sha) => {
     const found = new Map<string, SeenCommit>();
     questions.tell("Looking up what appeared when", questions.planned);
     const late = findStoryArrivals({ from, asOf, stepDays, compared }).slice(0, ARRIVALS);
     await Promise.all(late.slice(0, most).map(async ({ label, missing, seen: until }) => {
       const since = new Date(Date.parse(`${missing}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-      const { rows, last, open } = await list(`${commits}&path=${encodeURIComponent(label.replace(/\/$/u, ""))}&since=${since}T00:00:00Z&until=${until}T23:59:59Z&per_page=100`, "extra");
+      const { rows, last, open } = await list(`${at}/commits?sha=${startAt(until)}&path=${encodeURIComponent(label.replace(/\/$/u, ""))}&since=${since}T00:00:00Z&until=${until}T23:59:59Z&per_page=100`, "extra");
       // On a second page there would be an earlier one.
       const oldest = last > 1 || open ? undefined : rows.reduce<Row | undefined>((best, row) => (!best || row.date <= best.date ? row : best), undefined);
       if (oldest && oldest.date >= since && oldest.date <= until) found.set(label, seen(oldest));
@@ -403,9 +414,11 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const wantedMajors = spread(older, Math.max(GUESSED_TAGS, DATED_TAGS - best.length)).map((name) => ({ name, at: `refs/tags/${encodeURIComponent(name)}`, guessed: true }));
   const wantedTags = [...spread(best, DATED_TAGS - wantedMajors.length).map(({ name, sha }) => ({ name, at: sha, guessed: false })), ...wantedMajors];
   const wantedDates = wantedTags.length;
-  const perStep = total > COUNTED_BY_DATE ? 2 : 1;
+  const far = total > (reader.far ?? FAR);
+  /** The steps near the end still have as many commits before them, and take a second question. */
+  const secondsOf = (steps: number) => Math.ceil((steps - 1) * Math.max(0, 1 - FAR / total));
   /** What so many steps ask: the count of all but the last, and the trees but the one read already. */
-  const priceOf = (steps: number) => (steps - 1) * perStep + Math.min(steps, affordable) - 1;
+  const priceOf = (steps: number) => steps - 1 + secondsOf(steps) + Math.min(steps, affordable) - 1;
   const stepsFor = (questionsHeld: number, singles: number) => {
     let steps = MOST_COUNTS;
     while (steps > FEWEST_COUNTS && singles + priceOf(steps) > questionsHeld) steps -= 1;
@@ -426,8 +439,10 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   questions.tell("Counting its commits, step by step", spent + priceOf(ends.length));
   // GitHub can leave a total out where it was not expected. Asking again may cost some file lists, never the last few.
   let again = budget - spent - (ends.length - 1) - (Math.min(ends.length, affordable, FEW_TREES) - 1);
-  const countTo = async (end: string) => {
-    const { rows: [row], last, open } = await list(`${commits}&until=${end}T23:59:59Z&per_page=1`);
+  interface Step { readonly row: Row | undefined; readonly count: number | null; readonly open: boolean }
+  const countTo = async (end: string, start = head.sha): Promise<Step> => {
+    const { rows: [row], last, open, failed } = await list(`${at}/commits?sha=${start}&until=${end}T23:59:59Z&per_page=1`, far || total > SLOW ? "extra" : "must");
+    if (failed) return { row: undefined, count: null, open: true };
     if (!row || !open) return { row, count: row ? last : 0, open };
     if (again <= 0) return { row, count: null, open };
     again -= 1;
@@ -435,21 +450,50 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     // For the very longest histories GitHub sometimes gives neither.
     return { row, count: upTo.open ? null : upTo.last, open };
   };
+  /** From the last date back to the first, each asked from the commit found for the one after it. */
+  const walkBack = async (): Promise<readonly Step[]> => {
+    const unknown: Step = { row: undefined, count: null, open: true };
+    const found = ends.slice(0, -1).map(() => unknown);
+    let start = { sha: head.sha, count: total };
+    let before = start;
+    let failures = 0;
+    for (let index = found.length - 1; index >= 0 && failures < 2; index -= 1) {
+      let step = await countTo(ends[index]!, start.sha);
+      failures = step.row || !step.open ? 0 : failures + 1;
+      // The newest commit of a date can belong to another project, merged in with its own short history. Going on
+      // from there would lose this one, so a sudden drop is asked again from the commit before.
+      const lost = (!step.row && !step.open) || (step.count !== null && step.count * 4 < start.count);
+      if (lost && start.sha !== before.sha) {
+        const second = again > 0 ? await countTo(ends[index]!, before.sha) : unknown;
+        again -= 1;
+        if (second.count === null) step = { ...second, count: null, open: true };
+        else if (second.count > (step.count ?? 0) * 2) { step = second; start = before; }
+      }
+      found[index] = step;
+      // A count up to the commit itself says whether it stands on a branch of its own.
+      const own = step.open && step.count !== null && step.count * 2 < start.count;
+      if (step.row && !own) { before = start; start = { sha: step.row.sha, count: step.count ?? start.count }; }
+    }
+    return found;
+  };
   const [steps, dates, numbered] = await Promise.all([
-    Promise.all(ends.slice(0, -1).map(countTo)),
+    far ? walkBack() : Promise.all(ends.slice(0, -1).map((end) => countTo(end))),
     Promise.all(tagged.map(async ({ name, at: tag, guessed }) => { const row = (await list(`${at}/commits?sha=${tag}&per_page=1`, guessed ? "guess" : "must")).rows[0]; return row ? [{ name, sha: row.sha, date: row.date }] : []; })),
-    Promise.all(numbers.map(async (count) => ({ count, row: (await list(`${commits}&per_page=1&page=${total - count + 1}`)).rows[0] }))),
+    Promise.all(numbers.map(async (count) => ({ count, row: (await list(`${commits}&per_page=1&page=${total - count + 1}`, far ? "extra" : "must")).rows[0] }))),
   ]);
   const { totals, guessed } = settleTotals([...steps.map(({ count, row, open }) => ({ count, sha: row?.sha, sure: !open })), { count: total, sha: head.sha, sure: true }]);
-  const trees: { ring: number; tree: string }[] = [];
-  [...steps.map(({ row }) => row), head].forEach((row, ring) => { if (row && row.tree !== trees.at(-1)?.tree) trees.push({ ring, tree: row.tree }); });
+  const trees: { ring: number; tree: string | null }[] = [];
+  [...steps, { row: head, count: total }].forEach(({ row, count }, ring) => {
+    if (!row) { if (count === null) trees.push({ ring, tree: null }); } else if (row.tree !== trees.at(-1)?.tree) trees.push({ ring, tree: row.tree });
+  });
   questions.tell("Comparing the files, step by step", questions.done + Math.min(trees.length, affordable) - 1 + lookups);
+  const startAt = (until: string) => (far ? steps[ends.indexOf(until)]?.row?.sha : undefined) ?? head.sha;
   const { compared, cut } = await compare(trees, Math.min(affordable, Math.max(1, budget - lookups - questions.done + 1)));
-  const { arrivals, passedOver } = await arrivalsOf(from, stepDays, compared, lookups);
+  const { arrivals, passedOver } = await arrivalsOf(from, stepDays, compared, lookups, startAt);
   return buildSnapshotRecording({
     repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, cut, arrivals, short: fewer || passedOver,
     history: {
-      every: false, byCommit: steps.some(({ open }) => open), guessed, first: seen(first), latest: seen(head),
+      every: false, byCommit: far || steps.some(({ open, row }) => open && row !== undefined), guessed, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => count - (totals[ring - 1] ?? 0)),
       numbered: numbered.flatMap(({ count, row }) => (row ? [{ count, commit: seen(row) }] : [])),
     },

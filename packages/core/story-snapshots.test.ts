@@ -372,12 +372,12 @@ describe("a project whose file list GitHub cuts short", () => {
     expect(shared({ cut: false }).reading).not.toHaveProperty("filesTo");
   });
 
-  it("does not call the last step the busiest when late merges are counted in it", () => {
+  it("calls no step the busiest when late merges are counted in it", () => {
     const at = (byCommit: boolean, counts: readonly number[]) => {
       const base = counted(counts, 100);
       return marked(buildSnapshotRecording({ ...base, history: { ...base.history, byCommit } as SnapshotBuildInput["history"] }), "busiest").length;
     };
-    expect([at(false, [10, 10, 10, 90]), at(true, [10, 10, 10, 90]), at(true, [10, 90, 10, 10])]).toEqual([1, 0, 1]);
+    expect([at(false, [10, 10, 10, 90]), at(true, [10, 10, 10, 90]), at(true, [10, 90, 10, 10])]).toEqual([1, 0, 0]);
   });
 
   it("does not state a shared number of commits as counted", () => {

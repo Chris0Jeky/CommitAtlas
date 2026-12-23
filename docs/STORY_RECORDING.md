@@ -127,9 +127,13 @@ A very large project is told as far as GitHub tells it (measured on 23 December 
   whose list is whole (`filesTo`), and no place is named after it: the rings keep their commits, have no `touches`, and
   `buildStoryIsland` raises that land evenly on all sides, with as many files for a commit as before. When not even the
   first list is whole, the page ends in a sentence.
-- Past a million commits GitHub seldom says how many there were by a date. Then the newest commit of that date is counted from, which is a
-  second question for each step, and the last step is never called the busiest, because late merges land in it. Where
-  GitHub gives no count, or a smaller one than before because that commit stood on a side branch, the next rise is shared
+- Without a key GitHub works on a question for about two seconds. Past a million commits it cannot go back from the newest one to
+  an old date in that time and answers 500, so each date is asked from the commit found for the date after it. That also gives the
+  count, except near the end, where the found commit is counted from in a second question. A commit that leads into
+  another project's short history is noticed by the sudden drop, and the date is asked again from the one before. In such a
+  history work merged much later counts later, so no step is called the busiest.
+- A token gives GitHub more time, so try such a reading without one.
+- Where GitHub gives no count, or a smaller one than before because that commit stood on a side branch, the next rise is shared
   between the steps, `counted` says how many steps have a count of their own, a chapter that begins or ends on a shared one
   says "About", and no such step is called the busiest. Only the same newest commit at both ends makes a silence.
 - A search for an area's first commit can fail there (chromium/chromium answers 500 after 8 seconds). The story is then told without that moment.
