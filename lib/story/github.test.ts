@@ -676,10 +676,16 @@ test("where GitHub does not count by date, the commits are counted up to the new
   fake.countsByDate = false;
   const recording = await read(fake, LONG_TODAY, { store: new MemoryStore() });
   assert.equal(recording.commits, 3_000);
+  const { counted } = recording.reading!;
+  assert.ok(counted! >= 10 && counted! < recording.rings.length, String(counted));
+  // The steps that were counted are the truth; the others share what lies between.
+  let sofar = 0; let truths = 0;
   recording.rings.forEach((ring, index) => {
-    const commits = fake.history.all().filter((commit) => Math.floor((storyDay(commit.at.slice(0, 10)) - storyDay(FROM)) / recording.stepDays) === index);
-    assert.equal(ring.commits, commits.length, `commits of ring ${index}`);
+    sofar += ring.commits;
+    if (sofar === fake.history.all().filter((commit) => commit.at.slice(0, 10) <= day((index + 1) * recording.stepDays - 1)).length) truths += 1;
+    assert.ok(ring.commits > 0, "no silence is made up");
   });
+  assert.ok(truths >= counted!);
   assert.ok(fake.asked.length <= MOST_CALLS, "the second question for each date is taken from the file lists");
   assert.match(recording.limitations.join(" "), /does not count a history this long by date/u);
 });
@@ -693,6 +699,25 @@ test("whatever is left of the hour, a very large project is read within it", asy
       assert.equal(trouble, null, `${left} left`);
       assert.ok(fake.asked.length <= left, `${fake.asked.length} of ${left}`);
     }
+  }
+});
+
+test("a very large project ends within the hour, also without totals and with failing searches", async () => {
+  const history = longHistory();
+  const { size } = history.head!.files;
+  for (const mostFiles of [Infinity, size - 1]) for (let left = 12; left <= 60; left += 3) {
+    const fake = new FakeGitHub(history);
+    fake.remaining = left; fake.mostFiles = mostFiles; fake.countsByDate = false;
+    fake.override = (path) => {
+      if (!path.includes("&path=")) return undefined;
+      if (fake.remaining <= 0) return fake.reply(403, { message: "API rate limit exceeded" });
+      fake.remaining -= 1;
+      return fake.reply(500, { message: "Server Error" });
+    };
+    const recording = await read(fake, LONG_TODAY);
+    assert.equal(recording.commits, 3_000);
+    assert.ok(fake.asked.length <= Math.min(left, MOST_CALLS), `${fake.asked.length} of ${left}`);
+    assert.ok(recording.rings.every(({ commits }) => commits > 0), "no silence is made up");
   }
 });
 
@@ -915,12 +940,13 @@ test("a story does without an area's first commit when GitHub fails to look for 
 /* Counts of a very long history. */
 
 test("a count that is missing or fell back is no silence: the next rise is shared among its steps", () => {
-  const steps = (...list: [number | null, string, boolean?][]) => settleTotals(list.map(([count, sha, sure = false]) => ({ count, sha, sure })));
+  const steps = (...list: [number | null, string, boolean?][]) => settleTotals(list.map(([count, sha, sure = false]) => ({ count, sha, sure }))).totals;
   assert.deepEqual(steps([10, "a"], [4, "b"], [40, "c"], [50, "d", true]), [10, 25, 40, 50]);
   assert.deepEqual(steps([10, "a"], [null, "b"], [null, "c"], [100, "d", true]), [10, 40, 70, 100]);
   assert.deepEqual(steps([null, "a"], [30, "b"], [31, "c", true]), [15, 30, 31], "also at the start");
   assert.deepEqual(steps([10, "a"], [10, "a"], [40, "b"], [50, "c", true]), [10, 10, 40, 50], "the same newest commit is a silence");
   assert.deepEqual(steps([10, "a"], [null, "a"], [40, "b"], [50, "c", true]), [10, 10, 40, 50], "also when it was not counted again");
+  assert.deepEqual(steps([10, "a"], [4, "b"], [11, "c"], [40, "d", true]), [10, 20, 30, 40], "a rise too small to share waits for the next");
   assert.deepEqual(steps([10, "a"], [60, "b"], [50, "c", true]), [10, 30, 50], "no step holds more than there is");
   // Counted by date, a smaller number cannot come, and an equal one is a silence.
   assert.deepEqual(steps([10, "a", true], [10, "b", true], [50, "c", true]), [10, 10, 50]);

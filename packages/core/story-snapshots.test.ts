@@ -368,7 +368,7 @@ describe("a project whose file list GitHub cuts short", () => {
     expect(recording.rings.slice(5).map(({ commits, touches }) => [commits, touches])).toEqual([[50, []], [90, []]]);
     for (const { to, line } of recording.chapters) if (to > day(499)) expect(line).not.toMatch(/change/u);
     expect(recording.limitations.join(" ")).toMatch(/After 14 May 2021 its file list is longer/u);
-    expect(recording.limitations.join(" ")).toMatch(/spread over the steps between/u);
+    expect(recording.limitations.join(" ")).toMatch(/spread over the steps up to it/u);
     expect(shared({ cut: false }).reading).not.toHaveProperty("filesTo");
   });
 
@@ -378,6 +378,20 @@ describe("a project whose file list GitHub cuts short", () => {
       return marked(buildSnapshotRecording({ ...base, history: { ...base.history, byCommit } as SnapshotBuildInput["history"] }), "busiest").length;
     };
     expect([at(false, [10, 10, 10, 90]), at(true, [10, 10, 10, 90]), at(true, [10, 90, 10, 10])]).toEqual([1, 0, 1]);
+  });
+
+  it("does not state a shared number of commits as counted", () => {
+    const base = counted([10, 10, 90, 10], 100);
+    const at = (guessed: readonly number[]) => buildSnapshotRecording({ ...base, history: { ...base.history, guessed } as SnapshotBuildInput["history"] });
+    expect(at([]).reading).not.toHaveProperty("counted");
+    expect(at([0]).reading!.counted).toBe(3);
+    // The third step begins at the end of the second one and ends at its own.
+    expect([[], [0], [1], [2]].map((guessed) => marked(at(guessed), "busiest").length)).toEqual([1, 1, 0, 0]);
+    const lines = (guessed: readonly number[]) => at(guessed).chapters.map(({ line }) => line).join(" ");
+    expect(lines([])).not.toMatch(/About/u);
+    const { chapters } = at([]);
+    if (chapters.length > 1) expect(lines([0, 1, 2])).toMatch(/About \d/u);
+    expect(chapters.length).toBeGreaterThan(1);
   });
 
   it("refuses steps that are not between the two lists", () => {

@@ -130,7 +130,8 @@ A very large project is told as far as GitHub tells it (measured on 23 December 
 - Past a million commits GitHub seldom says how many there were by a date. Then the newest commit of that date is counted from, which is a
   second question for each step, and the last step is never called the busiest, because late merges land in it. Where
   GitHub gives no count, or a smaller one than before because that commit stood on a side branch, the next rise is shared
-  between the steps. Only the same newest commit at both ends makes a silence.
+  between the steps, `counted` says how many steps have a count of their own, a chapter that begins or ends on a shared one
+  says "About", and no such step is called the busiest. Only the same newest commit at both ends makes a silence.
 - A search for an area's first commit can fail there (chromium/chromium answers 500 after 8 seconds). The story is then told without that moment.
 - A commit dated on the first day of 1970 comes from a clock that was never set (mozilla-firefox/firefox has two), so the story begins with the next one.
 

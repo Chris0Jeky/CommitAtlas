@@ -161,7 +161,8 @@ class Questions {
       await this.turn();
       this.left -= 1;
       let response = await this.send(path);
-      if (response.status >= 500 && this.left > 0 && !this.failed) response = await this.send(path);
+      // The plan holds no second try, and for an extra it is not worth another answer's place.
+      if (response.status >= 500 && need !== "extra" && this.left > 0 && !this.failed) response = await this.send(path);
       const failed = need === "extra" && response.status >= 500;
       const absent = failed || (need === "guess" && response.status === 404);
       if (!response.ok && !absent) throw this.refusal(response);
@@ -244,22 +245,24 @@ const seen = ({ sha, date, subject }: Row): SeenCommit => ({ sha, date, subject 
  * side branch can be smaller than the one before it, although there was work: then it is not known, and the next
  * increase is shared among these steps.
  */
-export function settleTotals(steps: readonly { readonly count: number | null; readonly sha: string | undefined; readonly sure: boolean }[]): readonly number[] {
+export function settleTotals(steps: readonly { readonly count: number | null; readonly sha: string | undefined; readonly sure: boolean }[]): { readonly totals: readonly number[]; /** The steps whose total is only shared out. */ readonly guessed: readonly number[] } {
   const end = steps.at(-1)!.count ?? 0;
   const totals: number[] = [];
+  const guessed: number[] = [];
   let sofar = 0;
   let waiting = 0;
   steps.forEach(({ count, sha, sure }, at) => {
     const same = at > 0 && sha === steps[at - 1]!.sha;
-    const unknown = count === null || (!sure && (count <= sofar || count > end));
-    if (unknown && !(same && waiting === 0)) { waiting += 1; return; }
+    // Shared among many steps, a very small rise would leave some of them with nothing, which is a silence.
+    const unknown = count === null || (!sure && (count <= sofar || count > end)) || (waiting > 0 && at < steps.length - 1 && count - sofar <= waiting);
+    if (unknown && !(same && waiting === 0)) { waiting += 1; guessed.push(at); return; }
     const reached = unknown ? sofar : Math.min(end, Math.max(sofar, count));
     for (let part = 1; part <= waiting; part += 1) totals.push(sofar + Math.floor(((reached - sofar) * part) / (waiting + 1)));
     totals.push(reached);
     waiting = 0;
     sofar = reached;
   });
-  return totals;
+  return { totals, guessed };
 }
 
 export async function readStoryFromGitHub(asked: string, reader: StoryReader): Promise<StoryRecording> {
@@ -421,9 +424,13 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   // With a full hour a history this short would have been listed.
   const fewer = newest.last <= MOST_CALLS / 2 || numbers.length < wantedNumbers.length || dating < wantedDates || stepsFor(budget, spent) < full;
   questions.tell("Counting its commits, step by step", spent + priceOf(ends.length));
+  // GitHub can leave a total out where it was not expected. Asking again may cost some file lists, never the last few.
+  let again = budget - spent - (ends.length - 1) - (Math.min(ends.length, affordable, FEW_TREES) - 1);
   const countTo = async (end: string) => {
     const { rows: [row], last, open } = await list(`${commits}&until=${end}T23:59:59Z&per_page=1`);
     if (!row || !open) return { row, count: row ? last : 0, open };
+    if (again <= 0) return { row, count: null, open };
+    again -= 1;
     const upTo = await list(`${at}/commits?sha=${row.sha}&per_page=1`);
     // For the very longest histories GitHub sometimes gives neither.
     return { row, count: upTo.open ? null : upTo.last, open };
@@ -433,7 +440,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     Promise.all(tagged.map(async ({ name, at: tag, guessed }) => { const row = (await list(`${at}/commits?sha=${tag}&per_page=1`, guessed ? "guess" : "must")).rows[0]; return row ? [{ name, sha: row.sha, date: row.date }] : []; })),
     Promise.all(numbers.map(async (count) => ({ count, row: (await list(`${commits}&per_page=1&page=${total - count + 1}`)).rows[0] }))),
   ]);
-  const totals = settleTotals([...steps.map(({ count, row, open }) => ({ count, sha: row?.sha, sure: !open })), { count: total, sha: head.sha, sure: true }]);
+  const { totals, guessed } = settleTotals([...steps.map(({ count, row, open }) => ({ count, sha: row?.sha, sure: !open })), { count: total, sha: head.sha, sure: true }]);
   const trees: { ring: number; tree: string }[] = [];
   [...steps.map(({ row }) => row), head].forEach((row, ring) => { if (row && row.tree !== trees.at(-1)?.tree) trees.push({ ring, tree: row.tree }); });
   questions.tell("Comparing the files, step by step", questions.done + Math.min(trees.length, affordable) - 1 + lookups);
@@ -442,7 +449,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   return buildSnapshotRecording({
     repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, cut, arrivals, short: fewer || passedOver,
     history: {
-      every: false, byCommit: steps.some(({ open }) => open), first: seen(first), latest: seen(head),
+      every: false, byCommit: steps.some(({ open }) => open), guessed, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => count - (totals[ring - 1] ?? 0)),
       numbered: numbered.flatMap(({ count, row }) => (row ? [{ count, commit: seen(row) }] : [])),
     },
