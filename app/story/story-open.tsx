@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "react";
 import type { StoryRecording } from "@commit-atlas/core/story";
 import { makeStoryFiles, releaseStoryFiles, type StoryFile } from "@/lib/story/files";
-import { readRepoName } from "@/lib/story/github";
+import { readRepoName } from "@/lib/story/name";
 import { StoryCopy } from "./story-copy";
 import { StoryFleet } from "./story-fleet";
 import { StoryFilm } from "./story-film";

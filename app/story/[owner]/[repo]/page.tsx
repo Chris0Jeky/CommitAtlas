@@ -8,9 +8,10 @@ import { StoryKeep } from "../../story-keep";
 import { StoryPlayer } from "../../story-player";
 import { StoryMoments, StoryReading } from "../../story-moments";
 import { STORY_LINKS, StoryShelf } from "../../story-shelf";
+import { StoryAsk } from "../../story-ask";
 import { StoryVisit } from "../../story-visit";
 import { findStory } from "@/lib/story/catalog";
-import { STORY_REPO } from "@/lib/story/github";
+import { STORY_REPO } from "@/lib/story/name";
 import { decodeStoryOutline } from "@/lib/story/outline";
 import { STORY_PICTURES, storyMomentPath, storyMomentPicturePath, storyPath, storyPictureAlt, storyPicturePath } from "@/lib/story/pictures";
 import { PAGE_ROBOTS, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
@@ -81,6 +82,7 @@ export default async function StoryPage({ params, searchParams }: Props) {
           <StoryVisit key={name} repo={name} at={typeof at === "string" ? at : undefined} />
           <noscript><p className="shell story-lead">Your own browser reads this repository from GitHub, and that needs JavaScript. The stories below work without it.</p></noscript>
           <section className="shell" aria-labelledby="others-title">
+            <StoryAsk another>Any public repository on GitHub, yours too.</StoryAsk>
             <h2 className="story-heading" id="others-title">Ready <em>to watch</em></h2>
             <StoryShelf />
           </section>
@@ -111,6 +113,7 @@ export default async function StoryPage({ params, searchParams }: Props) {
         <StoryKeep recording={recording} />
 
         <section className="shell" aria-labelledby="others-title">
+          <StoryAsk another>Any public repository on GitHub, yours too.</StoryAsk>
           <h2 className="story-heading" id="others-title">Other <em>islands</em></h2>
           <StoryShelf except={recording.repo} />
           <p className="story-lead"><Link href="/story">All stories</Link></p>

@@ -14,6 +14,7 @@ import { summariseCiStates } from "@/lib/health";
 import { compactCount, signedPercent } from "@/lib/instruments";
 import { LANDING_DAYS, landingSnapshotSync } from "@/lib/landing";
 import { PAGE_ROBOTS, SOURCE_REPOSITORY } from "@/lib/site";
+import { StoryAsk } from "./story/story-ask";
 import { STORIES } from "@/lib/story/catalog";
 import { STORY_PICTURES, storyPath, storyPictureAlt, storyPicturePath } from "@/lib/story/pictures";
 import { storyCount, storyLength } from "@/lib/story/words";
@@ -75,7 +76,10 @@ export default function Home() {
                 <em>mapped clearly.</em>
               </h1>
             </div>
-            <HeroStory />
+            <div className="hero-side">
+              <HeroStory />
+              <StoryAsk>Yours too. Your own browser reads it from GitHub, with no sign-in and no key.</StoryAsk>
+            </div>
             <div className="hero-rest">
               <p className="lede">
                 Explore a clearly labelled synthetic example, then generate your own portfolio from

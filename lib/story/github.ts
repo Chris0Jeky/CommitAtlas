@@ -3,6 +3,7 @@ import {
 } from "@commit-atlas/core/story-snapshots";
 import { versionWeight } from "@commit-atlas/core/story-build";
 import type { StoryRecording } from "@commit-atlas/core/story";
+import { readRepoName, STORY_REPO } from "./name";
 
 /**
  * Reads the story of any public repository from GitHub's public API, in the reader's own browser.
@@ -29,7 +30,6 @@ const DATED_TAGS = 5;
 const TREE_BYTES = 12_000_000;
 const FILE_BYTES = 56;
 const AT_ONCE = 4;
-export const STORY_REPO = /^(?!-)[A-Za-z0-9-]{1,39}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/u;
 
 export interface StoryStore {
   get(key: string): Promise<unknown>;
@@ -58,13 +58,6 @@ export class StoryReadError extends Error {
     super(message);
     this.name = "StoryReadError";
   }
-}
-
-/** `owner/name` from what a person types or pastes, or null. */
-export function readRepoName(text: string): string | null {
-  const name = text.trim().replace(/^(?:https?:\/\/)?(?:www\.)?github\.com\//iu, "").replace(/^git@github\.com:/iu, "")
-    .split(/[?#]/u)[0]!.split("/").slice(0, 2).join("/").replace(/\.git$/iu, "");
-  return STORY_REPO.test(name) ? name : null;
 }
 
 interface Row { readonly sha: string; readonly date: string; readonly subject: string; readonly tree: string; readonly parents: readonly string[] }

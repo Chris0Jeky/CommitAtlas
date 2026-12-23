@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { inspect } from "node:util";
 import { storyDate, storyDay, type StoryRecording } from "@commit-atlas/core/story";
 import { parseStoryRecording } from "@commit-atlas/core/story-recording";
-import { MOST_CALLS, readRepoName, readStoryFromGitHub, StoryReadError, type StoryReader, type StoryStore, type StoryTrouble } from "./github";
+import { MOST_CALLS, readStoryFromGitHub, StoryReadError, type StoryReader, type StoryStore, type StoryTrouble } from "./github";
+import { readRepoName } from "./name";
 
 /* A small GitHub: a made-up history that answers the paths the reader asks, and counts them. */
 

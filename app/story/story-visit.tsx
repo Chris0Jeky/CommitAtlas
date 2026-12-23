@@ -82,7 +82,7 @@ export function StoryVisit({ repo, at }: { repo: string; at?: string | undefined
           <>
             <p className="story-wait-doing" aria-live="polite">{stage.at === "looking" ? "Looking on this device first" : stage.progress.doing}</p>
             <p className="story-wait-count">{stage.at === "reading" && stage.progress.done > 0 ? `${stage.progress.done} of about ${stage.progress.planned} questions answered` : "\u00a0"}</p>
-            <p className="story-wait-note">Your browser asks GitHub directly. No sign-in, no key, and nothing passes through this site.</p>
+            <p className="story-wait-note">Your browser asks GitHub directly, with no sign-in and no key. This site got only the name.</p>
           </>
         )}
       </div>

@@ -44,7 +44,7 @@ function htmlSecurityPolicy(response) {
 }
 
 test("the built Worker hardens every HTML document, including its not-found page", async () => {
-  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/story", 200], ["/story/git/git", 200], ["/story/octocat/nothing", 404], ["/missing-security-fixture", 404]]) {
+  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/story", 200], ["/story/git/git", 200], ["/story/octocat/nothing", 200], ["/story/octocat/-/", 404], ["/missing-security-fixture", 404]]) {
     const response = await render(path);
     assert.equal(response.status, status, path);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
@@ -59,7 +59,7 @@ test("the built Worker hardens every HTML document, including its not-found page
     assert.deepEqual(policy.get("font-src"), ["'self'"]);
     assert.deepEqual(policy.get("img-src"), ["'self'", "data:", "blob:"]);
     assert.deepEqual(policy.get("media-src"), ["'self'", "blob:"], "a film made in the browser plays from a blob");
-    assert.deepEqual(policy.get("connect-src"), ["'self'", "https://pulseboard-observatory.commit-atlas.workers.dev"]);
+    assert.deepEqual(policy.get("connect-src"), ["'self'", "https://api.github.com", "https://pulseboard-observatory.commit-atlas.workers.dev"]);
     await response.text();
   }
 });
@@ -1084,6 +1084,31 @@ test("the stories are served without calling GitHub, and every moment opens a so
     for (const source of sources) assert.ok(source.startsWith(`https://github.com/${repo}/`), source);
     assert.match(html, /What this recording does not know/, path);
   }
+});
+
+test("any other repository gets a page and a picture without this server asking GitHub", async () => {
+  const load = (path) => withMockedFetch(() => { throw new Error("the server must not call GitHub"); }, () => request(path));
+  const code = `1${"A7z_".repeat(38)}`;
+  const page = await load(`/story/octocat/nothing?i=${code}`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<meta name="robots" content="noindex, follow"/);
+  assert.match(html, new RegExp(`property="og:image" content="[^"]*/story/octocat/nothing/picture\\.png\\?i=${code}"`));
+  const forged = await (await load("/story/octocat/nothing?i=%22%3E%3Cscript%3Ealert(1)")).text();
+  assert.doesNotMatch(forged, /alert\(1\)[^\\]*<\/head>/s);
+  assert.match(forged, /property="og:image" content="[^"?]*\/picture\.png"/);
+  for (const path of [`/story/octocat/nothing/picture.png?i=${code}`, "/story/octocat/nothing/picture.png"]) {
+    const picture = await load(path);
+    assert.equal(picture.status, 200, path);
+    assert.equal(picture.headers.get("content-type"), "image/png");
+    assert.deepEqual([...new Uint8Array(await picture.arrayBuffer()).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  }
+  const sent = await load("/story?open=https%3A%2F%2Fgithub.com%2Fd3%2Fd3-array");
+  assert.ok([302, 303, 307, 308].includes(sent.status), String(sent.status));
+  assert.match(sent.headers.get("location") ?? "", /\/story\/d3\/d3-array$/);
+  const odd = await load("/story?open=nothing%20like%20it");
+  assert.equal(odd.status, 200);
+  assert.match(await odd.text(), /Write it as owner\/name/);
 });
 
 test("the gallery lists every registered output without calling GitHub", async () => {

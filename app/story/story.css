@@ -227,17 +227,6 @@
 
 /* --- any other repository ---------------------------------------------------- */
 
-.story-ask { max-width: 640px; margin-top: 30px; }
-.story-ask > label { display: block; margin-bottom: 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
-.story-ask > div { display: flex; border: 1px solid var(--chrome); background: var(--fascia); }
-.story-ask > div:focus-within { outline: 2px solid var(--cool-ink); outline-offset: 2px; }
-.story-ask input { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 0 16px; border: 0; outline: none; color: var(--ink); background: transparent; font: 400 17px/1.4 var(--font-geist-mono), ui-monospace, monospace; }
-.story-ask input::placeholder { color: var(--muted); opacity: 1; }
-.story-ask button { flex: none; min-height: 56px; padding: 0 24px; border: 0; color: var(--ground, #14150f); background: var(--chrome); font-size: 17px; font-weight: 620; letter-spacing: -0.015em; cursor: pointer; }
-.story-ask button:hover { filter: brightness(1.08); }
-.story-ask > p { margin: 10px 0 0 !important; font-size: 15px !important; }
-.story-ask > p[data-problem] { color: var(--fail-ink); }
-
 .story-wait { --sea: #05070a; --foam: #e9efe2; --mist: #a3b0ab; --lamp: #ffd166; position: relative; min-height: clamp(520px, calc(100svh - 150px), 960px); display: grid; align-items: end; overflow: hidden; color: var(--foam); background: radial-gradient(circle at 68% 48%, #0b2226, var(--sea) 62%); color-scheme: dark; }
 .story-wait-rings { position: absolute; left: 68%; top: 48%; width: max(112%, 900px); translate: -50% -50%; fill: none; mask-image: radial-gradient(circle closest-side, #000 62%, transparent); }
 .story-wait-rings path { stroke: rgba(150, 214, 204, 0.1); stroke-width: 0.5; transition: stroke 700ms ease, stroke-width 700ms ease; }
@@ -312,8 +301,6 @@
   .story-wait { min-height: calc(100svh - 120px); }
   .story-wait-rings { left: 50%; top: 34%; width: 190%; }
   .story-told { grid-template-columns: minmax(0, 1fr); margin-top: 32px; }
-  .story-ask input { font-size: 16px; }
-  .story-ask button { padding: 0 18px; }
   .story-keep-row, .story-own, .story-film:not([data-stage="idle"]) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {

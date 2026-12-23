@@ -1,4 +1,5 @@
 import { drawLinkPicture } from "@/lib/story/link-picture";
+import { STORY_REPO } from "@/lib/story/name";
 import { decodeStoryOutline } from "@/lib/story/outline";
 
 /**
@@ -7,13 +8,10 @@ import { decodeStoryOutline } from "@/lib/story/outline";
  * It is drawn from the address alone. It calls neither GitHub nor anything else and stores nothing, so
  * the same address is always the same picture.
  */
-/** The rule for `repo` in a story recording (packages/core/src/story-recording.ts). */
-const REPO = /^(?!-)[A-Za-z0-9-]{1,39}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/u;
-
 export async function GET(request: Request, context: { params: Promise<{ owner: string; repo: string }> }): Promise<Response> {
   const { owner, repo } = await context.params;
   const name = `${owner}/${repo}`;
-  if (!REPO.test(name)) {
+  if (!STORY_REPO.test(name)) {
     return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" } });
   }
   const outline = decodeStoryOutline(new URL(request.url).searchParams.get("i"));
