@@ -530,7 +530,8 @@ test("a reading with few questions left says that it is coarser, and only then",
 
 test("a subject with an address in it is not kept, not even for resuming", async () => {
   const history = shortHistory();
-  history.commit(505, ["src/a.ts"], { message: "Ask jane@example.invalid first" });
+  history.commit(504, ["src/a.ts"], { message: "Ask jane@example.invalid first" });
+  history.commit(505, ["src/a.ts"], { message: "Ask\rjane@example.invalid\u2028first" });
   const store = new MemoryStore();
   const recording = await read(new FakeGitHub(history), SHORT_TODAY, { store });
   assert.doesNotMatch(inspect([store.kept, recording], { depth: Infinity, maxArrayLength: Infinity }), /jane/u);

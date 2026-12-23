@@ -77,6 +77,8 @@ function readList(body: unknown, link: string | null, today: string): List {
     const { sha, commit, parents, html_url: page } = record(item);
     const { committer, message, tree } = record(commit);
     const date = day(record(committer).date);
+    // Trailers name people, and some follow the subject without an empty line.
+    const subject = text(message).split(/\r?\n(?:\s*\r?\n|(?=[A-Za-z-]+-by:))/iu)[0]!.replace(/\s*\r?\n\s*/gu, " ").trim().slice(0, 1_000);
     const treeSha = text(record(tree).sha);
     if (!SHA.test(text(sha)) || !SHA.test(treeSha) || !date) continue;
     name ??= /^https:\/\/github\.com\/([^/]+\/[^/]+)\/commit\//u.exec(text(page))?.[1] ?? null;
@@ -84,8 +86,8 @@ function readList(body: unknown, link: string | null, today: string): List {
       sha: text(sha), tree: treeSha,
       // A clock set ahead would put a commit after the last day there is.
       date: date > today ? today : date,
-      // Trailers name people, and some follow the subject without an empty line. A subject with an address in it is never quoted, so it is not kept.
-      subject: text(message).split(/\r?\n(?:\s*\r?\n|(?=[A-Za-z-]+-by:))/iu)[0]!.replace(/\s*\r?\n\s*/gu, " ").trim().slice(0, 1_000).replace(/^.*@.*$/u, ""),
+      // A subject with an address in it is never quoted, so it is not kept either.
+      subject: subject.includes("@") ? "" : subject,
       parents: items(parents).map((parent) => text(record(parent).sha)),
     });
   }
@@ -140,7 +142,7 @@ class Questions {
       await this.turn();
       this.left -= 1;
       let response = await this.send(path);
-      if (response.status >= 500 && this.left > 0) response = await this.send(path);
+      if (response.status >= 500 && this.left > 0 && !this.failed) response = await this.send(path);
       if (!response.ok) throw this.refusal(response);
       const value = reduce(await this.body(response), response.headers.get("link"));
       await this.reader.store?.set(path, value);
@@ -291,7 +293,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
     const arrivals = await arrivalsOf(from, plan.stepDays, compared, lookups);
     return buildSnapshotRecording({
       repo, head: head.sha, from, asOf, stepDays: plan.stepDays, calls: questions.done, compared, arrivals,
-      short: budget < MOST_CALLS && planSnapshots(from, asOf, line, Math.min(most, MOST_CALLS - newest.last - 1 - ARRIVALS)).stepDays < plan.stepDays,
+      short: budget < MOST_CALLS && (lookups < ARRIVALS || planSnapshots(from, asOf, line, Math.min(most, MOST_CALLS - newest.last - 1 - ARRIVALS)).stepDays < plan.stepDays),
       // GitHub lists the newest first.
       history: { every: true, commits: every.reverse().filter(({ parents }) => parents.length < 2).map(seen), merges: every.filter(({ parents }) => parents.length > 1).map(({ date }) => date) },
       tags: tags.flatMap(({ name, sha }) => { const row = rows.get(sha); return row ? [{ name, sha, date: row.date }] : []; }),
@@ -313,16 +315,20 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const versions = releases.some(({ name }) => weigh(name)) ? []
     : (await tagList()).flatMap((tag) => { const weight = weigh(tag.name); return weight ? [{ ...tag, tier: weight.tier }] : []; });
   const best = versions.filter(({ tier }) => tier === Math.min(...versions.map((version) => version.tier)));
+  const wantedNumbers = [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2);
+  const wantedDates = Math.min(DATED_TAGS, best.length);
+  const stepsFor = (questionsHeld: number, singles: number) => Math.max(FEWEST_COUNTS, Math.min(MOST_COUNTS, affordable, Math.floor((questionsHeld - singles) / 2) + 1));
+  const full = stepsFor(MOST_CALLS, questions.done + wantedDates + wantedNumbers.length + ARRIVALS);
   // The island comes first: with few questions left, at most half of what four steps leave over goes to single commits.
   let extra = Math.max(0, Math.floor((budget - questions.done - (FEWEST_COUNTS - 1) * 2) / 2));
   const take = (most: number) => { const taken = Math.min(most, extra); extra -= taken; return taken; };
-  const numbers = [100, 1_000, 10_000, 50_000].filter((count) => count < total).slice(-2);
-  numbers.splice(0, numbers.length - take(numbers.length));
+  const numbers = wantedNumbers.slice(wantedNumbers.length - take(wantedNumbers.length));
   const lookups = take(ARRIVALS);
-  const dating = take(Math.min(DATED_TAGS, best.length));
+  const dating = take(wantedDates);
   const tagged = Array.from({ length: dating }, (_, index) => best[Math.floor(index * (best.length / dating))]!);
   const spent = questions.done + tagged.length + numbers.length + lookups;
-  const { stepDays, ends } = planCounts(from, asOf, Math.max(FEWEST_COUNTS, Math.min(MOST_COUNTS, affordable, Math.floor((budget - spent) / 2) + 1)));
+  const { stepDays, ends } = planCounts(from, asOf, stepsFor(budget, spent));
+  const short = numbers.length < wantedNumbers.length || lookups < ARRIVALS || dating < wantedDates || stepsFor(budget, spent) < full;
   questions.tell("Counting its commits, step by step", spent + (ends.length - 1) * 2);
   const [steps, dates, numbered] = await Promise.all([
     Promise.all(ends.slice(0, -1).map((end) => list(`${commits}&until=${end}T23:59:59Z&per_page=1`))),
@@ -336,7 +342,7 @@ export async function readStoryFromGitHub(asked: string, reader: StoryReader): P
   const compared = await compare(trees);
   const arrivals = await arrivalsOf(from, stepDays, compared, lookups);
   return buildSnapshotRecording({
-    repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, arrivals, short: budget < MOST_CALLS,
+    repo, head: head.sha, from, asOf, stepDays, calls: questions.done, compared, arrivals, short,
     history: {
       every: false, first: seen(first), latest: seen(head),
       counts: totals.map((count, ring) => Math.max(0, count - (totals[ring - 1] ?? 0))),

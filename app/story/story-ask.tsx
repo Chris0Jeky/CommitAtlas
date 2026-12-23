@@ -38,6 +38,7 @@ export function StoryAsk({ another = false, children }: { another?: boolean; chi
       </div>
       <p id={`${id}-says`} role={problem ? "alert" : undefined} data-problem={problem || undefined}>
         {problem ? "Write it as owner/name, for example d3/d3, or paste its GitHub address." : children}
+        <noscript> This needs JavaScript.</noscript>
       </p>
     </form>
   );

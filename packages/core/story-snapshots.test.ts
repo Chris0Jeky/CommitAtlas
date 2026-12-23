@@ -252,9 +252,11 @@ describe("what a recording says about how it was read", () => {
     expect(whole.limitations.join(" ")).not.toMatch(/only partly read/iu);
     expect(whole.limitations).toContain("Every commit was read: its date and its subject.");
     expect(whole.limitations).toContain("Merge commits are not counted.");
-    expect(part.limitations).toContain("Only partly read: the history is too long to list, so GitHub was asked how many commits there were at 2 dates.");
+    expect(part.limitations).toContain("Only partly read: the commits were not listed, and GitHub was asked how many there were at 2 dates.");
     expect(part.limitations).toContain("Merge commits are counted, because GitHub's own count includes them.");
     expect(part.limitations.join(" ")).not.toContain("Every commit was read");
+    expect(part.limitations.join(" ")).not.toContain("Few questions");
+    expect(buildSnapshotRecording({ ...counted([4, 4], 30), short: true }).limitations.join(" ")).toContain("Few questions were left");
   });
 
   it("holds no address, mention or at sign, whatever the source says", () => {
