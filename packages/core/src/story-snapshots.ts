@@ -36,18 +36,25 @@ export interface SnapshotBuildInput {
   readonly stepDays: number;
   readonly calls: number;
   readonly short: boolean;
+  /** GitHub cuts the file list of every day after the last one compared short. */
+  readonly cut?: boolean;
   readonly history:
     /** Every commit that is not a merge, and the day of every merge. */
     | { readonly every: true; readonly commits: readonly SeenCommit[]; readonly merges: readonly string[] }
     /** New commits in each step, merges among them, and a few commits looked up by their place in the count. */
-    | { readonly every: false; readonly counts: readonly number[]; readonly first: SeenCommit; readonly latest: SeenCommit; readonly numbered: readonly { readonly count: number; readonly commit: SeenCommit }[] };
+    | { readonly every: false; /** Counted up to the newest commit of a date, not up to the date. */ readonly byCommit?: boolean; readonly counts: readonly number[]; readonly first: SeenCommit; readonly latest: SeenCommit; readonly numbered: readonly { readonly count: number; readonly commit: SeenCommit }[] };
   readonly tags: readonly DatedTag[];
   /** For each step after which the tree was read: the paths that differ from the tree before. In order of time. */
   readonly compared: readonly StoryComparison[];
   /** The first commit in a named area after the last day it was not there, by the area's label. */
   readonly arrivals?: ReadonlyMap<string, SeenCommit>;
 }
-export interface StoryComparison { readonly ring: number; readonly files: readonly string[] }
+export interface StoryComparison {
+  readonly ring: number;
+  readonly files: readonly string[];
+  /** The steps this difference belongs to, `ring` the last of them, when the trees between were not read. */
+  readonly over?: readonly number[];
+}
 export interface StoryArrival {
   readonly label: string;
   /** The last day on which the tree was read and the area was not in it. */
@@ -94,6 +101,24 @@ function endOf(from: string, asOf: string, stepDays: number, ring: number): stri
 
 const dated = ({ from, asOf, stepDays, compared }: Pick<SnapshotBuildInput, "from" | "asOf" | "stepDays" | "compared">) =>
   compared.map(({ ring, files }, index) => ({ date: index === 0 ? from : endOf(from, asOf, stepDays, ring), files }));
+/**
+ * Shares out what differs between two dates over the steps between them, by the commits in each. Whole
+ * files only, and every file once. The places where the rounding falls differ from one direction to the next.
+ */
+function spreadOver(touches: readonly number[], commits: readonly number[]): readonly number[][] {
+  const total = commits.reduce((sum, value) => sum + value, 0);
+  let sofar = 0;
+  let before = touches.map(() => 0);
+  return commits.map((value, at) => {
+    sofar += value;
+    const share = at === commits.length - 1 ? 1 : total > 0 ? sofar / total : 0;
+    const reached = touches.map((count, bin) => (share === 1 ? count : Math.min(count, Math.floor(count * share + (bin * 0.618_034) % 1))));
+    const now = share === 0 ? before : reached;
+    const part = now.map((count, bin) => count - before[bin]!);
+    before = now;
+    return part;
+  });
+}
 const lateFrom = (from: string, stepDays: number) => storyDate(storyDay(from) + stepDays);
 
 /** The areas whose arrival is worth one more question, so that the moment can open its commit. */
@@ -115,7 +140,8 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
   const dayOf = (date: string) => storyDay(date) - fromDay;
   const known = history.every ? [...history.commits].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) : [history.first, history.latest];
   if (known.length === 0 || known.some((commit) => !SHA.test(commit.sha) || !isRealDate(commit.date) || commit.date < from || commit.date > asOf)) throw new Error("Expected each commit with a full hash and a day inside the recording");
-  if (compared.length === 0 || compared.some(({ ring }, index) => ring >= ringCount || ring <= (compared[index - 1]?.ring ?? -1))) throw new Error("Expected the compared trees in order of time");
+  if (compared.length === 0 || compared.some(({ ring, over }, index) => ring >= ringCount || ring <= (compared[index - 1]?.ring ?? -1)
+    || (over && (over.at(-1) !== ring || over.some((step, at) => step <= (over[at - 1] ?? compared[index - 1]?.ring ?? -1)))))) throw new Error("Expected the compared trees in order of time");
 
   // Rings ----------------------------------------------------------------------------------------
   const layout = layOutAreas(dated(input), lateFrom(from, stepDays));
@@ -149,15 +175,21 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
   const total = counts.reduce((sum, count) => sum + count, 0);
   const ringTouches = new Map<number, number[]>();
   const dayAreaTouches = new Uint32Array(days * areas.length);
-  for (const { ring, files } of compared) {
+  const comparedTouches = compared.map(({ files }) => {
     const touches = new Array<number>(STORY_BINS).fill(0);
-    for (const file of files) {
-      const bin = layout.fileBin.get(file)!;
-      touches[bin]! += 1;
-      dayAreaTouches[lastDayOf[ring]! * areas.length + layout.areaOfBin[bin]!]! += 1;
-    }
-    if (files.length > 0) ringTouches.set(ring, touches);
-  }
+    for (const file of files) touches[layout.fileBin.get(file)!]! += 1;
+    return touches;
+  });
+  compared.forEach(({ ring, files, over = [ring] }, index) => {
+    if (files.length === 0) return;
+    spreadOver(comparedTouches[index]!, over.map((step) => counts[step]!)).forEach((touches, at) => {
+      const step = over[at]!;
+      if (touches.every((value) => value === 0)) return;
+      ringTouches.set(step, touches);
+      touches.forEach((value, bin) => { dayAreaTouches[lastDayOf[step]! * areas.length + layout.areaOfBin[bin]!]! += value; });
+    });
+  });
+  const filesTo = input.cut && compared.at(-1)!.ring < ringCount - 1 ? endOf(from, asOf, stepDays, compared.at(-1)!.ring) : undefined;
   const rings: StoryRing[] = counts.map((commits, ring) => ({ commits, touches: ringTouches.get(ring) ?? [] }));
 
   // Silences ---------------------------------------------------------------------------------------
@@ -193,8 +225,7 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
   for (const { area, index } of layout.late) {
     const commit = arrivals.get(area.label);
     if (!commit || index === 0) continue;
-    const { ring } = compared[index]!;
-    const touches = ringTouches.get(ring)!;
+    const touches = comparedTouches[index]!;
     let bin = area.from;
     for (let at = area.from; at < area.to; at += 1) if (touches[at]! > touches[bin]!) bin = at;
     tell({
@@ -205,7 +236,9 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
 
   const merges = history.every ? "Merge commits are not counted, though the source lists them." : "Merge commits are counted.";
   const busiest = counts.reduce((best, value, index) => (value > counts[best]! ? index : best), 0);
-  if (ringCount > 1 && counts[busiest]! >= 3 && counts[busiest]! >= 1.5 * (total / ringCount)) {
+  // Counted by commit, the last step also holds what was merged late from the steps before it, so it proves nothing.
+  const swollen = !history.every && history.byCommit === true && busiest === ringCount - 1;
+  if (ringCount > 1 && !swollen && counts[busiest]! >= 3 && counts[busiest]! >= 1.5 * (total / ringCount)) {
     const start = storyDate(fromDay + busiest * stepDays);
     const end = endOf(from, asOf, stepDays, busiest);
     candidates.push({ moment: {
@@ -251,14 +284,17 @@ export function buildSnapshotRecording(input: SnapshotBuildInput): StoryRecordin
     commits: total, merges: history.every ? history.merges.length : 0,
     span: { from, to: asOf }, stepDays, areas, rings,
     moments: settled.slice(0, MAX_STORY_MOMENTS),
-    chapters: writeChapters({ from, days, stepDays, ringCount, commits: total, areas, silences, dayCommits, dayAreaTouches, perChapter: 5 }),
-    reading: { from: "github-api", on: asOf, calls, every: history.every, compared: compared.length, short: input.short },
+    chapters: writeChapters({ from, days, stepDays, ringCount, commits: total, areas, silences, dayCommits, dayAreaTouches, placedDays: filesTo ? storyDay(filesTo) - fromDay + 1 : days, perChapter: 5 }),
+    reading: { from: "github-api", on: asOf, calls, every: history.every, compared: compared.length, short: input.short, ...(filesTo ? { filesTo } : {}) },
     limitations: [
       `Read from GitHub's public API on ${asOf}, up to ${head.slice(0, 7)}, in ${plural(calls, "request")}.`,
       history.every ? "Every commit was read: its date and its subject."
         : `Only partly read: the commits were not listed, and GitHub was asked how many there were at ${plural(ringCount, "date")}.`,
       ...(input.short ? ["Few questions were left in GitHub's hour, so the steps are coarser than they could be."] : []),
       `The files were compared at ${plural(compared.length, "date")}. A change that was undone between two of them is not seen, and a file changed many times between them counts once.${history.every ? "" : " Each time it is the newest commit on that date, which can stand on a branch that was merged later."}`,
+      ...(compared.some(({ over }) => over && over.length > 1) ? ["Fewer file lists were read than there are steps. What differs between two of them is spread over the steps between, by their commits."] : []),
+      ...(filesTo ? [`After ${humanDate(filesTo)} its file list is longer than GitHub hands over in one piece. Where later work fell is not known, so that land rises evenly on all sides, by its commits.`] : []),
+      ...(!history.every && history.byCommit ? ["GitHub does not count a history this long by date, so each count goes up to the newest commit of its date. Work merged later counts later, the latest in the last step. Where it gave no count, or a smaller one than before, the next rise is shared between the steps."] : []),
       history.every ? "Merge commits are not counted." : "Merge commits are counted, because GitHub's own count includes them.",
       "Dates are committer dates, so rebased or imported history can sit later than it was written. A commit dated after the last day is shown on it.",
       "File changes measure where work happened, not quality, effort or impact. A rename counts in both places.",

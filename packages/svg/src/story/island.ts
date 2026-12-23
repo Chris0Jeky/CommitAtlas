@@ -1,4 +1,4 @@
-import { STORY_BINS, type StoryRecording } from "@commit-atlas/core/story";
+import { STORY_BINS, storyDay, type StoryRecording } from "@commit-atlas/core/story";
 
 /**
  * The island a project's history makes.
@@ -6,7 +6,8 @@ import { STORY_BINS, type StoryRecording } from "@commit-atlas/core/story";
  * The summit is the first commit and the shore is the last day recorded. Every step of history adds
  * a ring of land. Direction is a place in the file tree, and the width of the ring there grows with
  * the number of file changes in that place during that step. A quiet step adds no land, so a long
- * silence is a cliff and a steady project is an even slope.
+ * silence is a cliff and a steady project is an even slope. Of a very large project GitHub hands over the
+ * file list only up to some day; land after it rises evenly on all sides, by its commits.
  *
  * One rendering liberty, stated wherever the island is explained: the plane is bent slightly so the
  * coast reads as land rather than as a radar chart. The bend never folds, so ring order, ring
@@ -30,14 +31,17 @@ const TAU = Math.PI * 2;
 /** Land never quite reaches the chart's edge, so water always surrounds it. */
 const REACH = 0.8;
 
-export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings">): StoryIsland {
+export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings"> & Partial<Pick<StoryRecording, "reading" | "span" | "stepDays">>): StoryIsland {
   const bins = STORY_BINS;
   const rings = recording.rings.length;
+  const unplaced = unplacedLand(recording);
   const radius: Float64Array[] = [new Float64Array(bins)];
-  for (const ring of recording.rings) {
+  for (const [index, ring] of recording.rings.entries()) {
     const previous = radius[radius.length - 1]!;
     const next = Float64Array.from(previous);
-    if (ring.touches.length === bins) {
+    if (unplaced[index]! > 0) {
+      for (let bin = 0; bin < bins; bin += 1) next[bin]! += unplaced[index]! ** 0.55;
+    } else if (ring.touches.length === bins) {
       const mean = ring.touches.reduce((sum, value) => sum + value, 0) / bins;
       if (mean > 0) {
         // A step with only a few changes says little about direction, so its land is spread more evenly.
@@ -51,6 +55,22 @@ export function buildStoryIsland(recording: Pick<StoryRecording, "repo" | "rings
   const longest = Math.max(...radius[rings]!) || 1;
   for (const ring of radius) for (let bin = 0; bin < bins; bin += 1) ring[bin]! *= REACH / longest;
   return shapeIsland(recording.repo, radius);
+}
+
+/**
+ * Changed files per direction for each step after the last file list GitHub handed over whole, as many for a commit
+ * as before it. Where they fell is not known, so they raise land evenly on all sides. 0 for every other step.
+ */
+export function unplacedLand({ rings, reading, span, stepDays }: Parameters<typeof buildStoryIsland>[0]): readonly number[] {
+  const none = rings.map(() => 0);
+  if (!reading?.filesTo || !span || !stepDays) return none;
+  const known = Math.floor((storyDay(reading.filesTo) - storyDay(span.from)) / stepDays) + 1;
+  const files = rings.map(({ touches }) => touches.reduce((sum, value) => sum + value, 0));
+  // The first files came all at once, so they say little about the files in a commit.
+  const from = known > 1 ? 1 : 0;
+  const commits = rings.slice(from, known).reduce((sum, ring) => sum + ring.commits, 0);
+  const rate = files.slice(from, known).reduce((sum, value) => sum + value, 0) / Math.max(1, commits) / STORY_BINS;
+  return rings.map((ring, index) => (index >= known ? ring.commits * rate : 0));
 }
 
 /**

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { inspect } from "node:util";
 import { storyDate, storyDay, type StoryRecording } from "@commit-atlas/core/story";
 import { parseStoryRecording } from "@commit-atlas/core/story-recording";
-import { MOST_CALLS, readStoryFromGitHub, StoryReadError, type StoryReader, type StoryStore, type StoryTrouble } from "./github";
+import { MOST_CALLS, readStoryFromGitHub, settleTotals, StoryReadError, type StoryReader, type StoryStore, type StoryTrouble } from "./github";
 import { readRepoName } from "./name";
 
 /* A small GitHub: a made-up history that answers the paths the reader asks, and counts them. */
@@ -92,6 +92,10 @@ class FakeGitHub {
   takenByOthersAfter = Infinity;
   override: (path: string) => Response | "offline" | undefined = () => undefined;
   heedsSignal = true;
+  /** A longer file list than this is cut short, as GitHub does with a very long one. */
+  mostFiles = Infinity;
+  /** GitHub does not say how many commits there were by a date when the history is very long. */
+  countsByDate = true;
   readonly requests: Request[] = [];
   /** Every question that counts against the hour, answered or refused. */
   readonly asked: string[] = [];
@@ -141,8 +145,8 @@ class FakeGitHub {
       if (!files || url.searchParams.get("recursive") !== "1") return this.reply(404, { message: "Not Found" });
       const folders = [...new Set([...files.keys()].filter((path) => path.includes("/")).map((path) => path.slice(0, path.indexOf("/"))))];
       return this.reply(200, {
-        sha, truncated: false,
-        tree: [...folders.map((path) => ({ path, type: "tree", sha: hash(path) })), ...[...files].map(([path, blob]) => ({ path, type: "blob", sha: blob }))],
+        sha, truncated: files.size > this.mostFiles,
+        tree: [...folders.map((path) => ({ path, type: "tree", sha: hash(path) })), ...[...files].slice(0, this.mostFiles).map(([path, blob]) => ({ path, type: "blob", sha: blob }))],
       });
     }
     return this.reply(404, { message: "Not Found" });
@@ -195,7 +199,7 @@ class FakeGitHub {
     const at = Number(url.searchParams.get("page") ?? 1);
     const last = Math.max(1, Math.ceil(rows.length / size));
     const to = (page: number, rel: string) => { const link = new URL(url); link.searchParams.set("page", String(page)); return `<${link.toString()}>; rel="${rel}"`; };
-    const links = [...(at > 1 ? [to(at - 1, "prev"), to(1, "first")] : []), ...(at < last ? [to(at + 1, "next"), to(last, "last")] : [])];
+    const links = [...(at > 1 ? [to(at - 1, "prev"), to(1, "first")] : []), ...(at < last ? [to(at + 1, "next"), ...(this.countsByDate || !url.searchParams.has("until") ? [to(last, "last")] : [])] : [])];
     return this.reply(200, rows.slice((at - 1) * size, at * size).map(show), links.length ? { link: links.join(", ") } : {});
   }
 }
@@ -487,7 +491,7 @@ test("without a store, a reading still takes at most 48 questions", async () => 
 });
 
 test("after the first failure a reading says nothing more, while answers on their way are still kept", async () => {
-  for (const fail of ["offline", "hour", "large"] as const) {
+  for (const fail of ["offline", "hour"] as const) {
     const history = shortHistory();
     for (let n = 0; n < 900; n += 1) history.commit(510, ["src/a.ts"]);
     const fake = new FakeGitHub(history);
@@ -497,15 +501,12 @@ test("after the first failure a reading says nothing more, while answers on thei
     const release: (() => void)[] = [];
     const slow: typeof fetch = async (input, init) => {
       const path = String(input);
-      if (!/[?&]page=/u.test(path) && !(fail === "large" && path.includes("git/trees"))) return fake.fetch(input, init);
-      if (fail === "large" && !path.includes("git/trees")) return fake.fetch(input, init);
+      if (!/[?&]page=/u.test(path)) return fake.fetch(input, init);
       asked += 1;
-      if (asked === (fail === "large" ? 1 : 4) + (fail === "large" ? 1 : 0)) {
+      if (asked === 4) {
         if (fail === "offline") throw new TypeError("fetch failed");
-        if (fail === "large") return fake.reply(200, { sha: "x", truncated: true, tree: [] });
         return fake.reply(403, {}, { "retry-after": "60" });
       }
-      if (fail === "large" && asked === 1) return fake.fetch(input, init);
       await new Promise<void>((go) => { release.push(go); });
       return fake.fetch(input, init);
     };
@@ -618,6 +619,81 @@ test("a tree GitHub cuts short is too large, not a small project", async () => {
   const fake = new FakeGitHub(shortHistory());
   fake.override = (path) => (path.includes("/git/trees/") ? fake.reply(200, { truncated: true, tree: [{ path: "a", type: "blob", sha: "b" }] }) : undefined);
   assert.equal((await troubleOf(read(fake, SHORT_TODAY, { store: new MemoryStore() }))).trouble, "large");
+});
+
+/** The rings up to the last whole file list, step by step or shared out between two lists, and none after it. */
+function assertCut(recording: StoryRecording, history: History, countMerges: boolean) {
+  const { filesTo } = recording.reading!;
+  assert.ok(filesTo && filesTo < recording.span.to);
+  let touched = 0;
+  recording.rings.forEach((ring, index) => {
+    const start = day(index * recording.stepDays); const end = day((index + 1) * recording.stepDays - 1);
+    const commits = history.all().filter((commit) => commit.at.slice(0, 10) >= start && commit.at.slice(0, 10) <= end && (countMerges || commit.parents.length < 2));
+    assert.equal(ring.commits, commits.length, `commits of ring ${index}`);
+    if (end > filesTo) assert.deepEqual(ring.touches, [], `nothing is claimed about ring ${index}`);
+    touched += sum(ring.touches);
+  });
+  // At least the files there are on the last day, and no more than every change there was.
+  assert.ok(touched >= history.stateAt(filesTo).size);
+  assert.ok(touched <= sum(history.all().filter((commit) => commit.at.slice(0, 10) <= filesTo).map((commit) => commit.changes.size)));
+  for (const chapter of recording.chapters) if (chapter.to > filesTo) assert.doesNotMatch(chapter.line, /change/u);
+  assert.match(recording.limitations.join(" "), /longer than GitHub hands over in one piece/u);
+}
+
+test("a project whose file list is cut short today is compared as far as the list was whole", async () => {
+  const { size } = longHistory().head!.files;
+  for (const mostFiles of [5, 9, size - 4, size - 1]) {
+    const fake = new FakeGitHub(longHistory());
+    fake.mostFiles = mostFiles;
+    const recording = await read(fake, LONG_TODAY, { store: new MemoryStore() });
+    assert.deepEqual(parseStoryRecording(recording), recording);
+    assert.equal(recording.commits, 3_000);
+    assert.equal(recording.rings.length, 19, "every step is counted, though few file lists are read");
+    assertCut(recording, fake.history, true);
+    const lists = fake.asked.filter((path) => path.includes("/git/trees/")).length;
+    assert.ok(lists <= 6, `${lists} file lists`);
+    assert.ok(fake.asked.length <= MOST_CALLS);
+    // The last whole list that was found stands close to the day the list grew too long.
+    const grown = fake.history.all().find((commit) => commit.files.size > mostFiles)!.at.slice(0, 10);
+    const { filesTo } = recording.reading!;
+    assert.ok(filesTo! < grown && storyDay(grown) - storyDay(filesTo!) <= 3 * recording.stepDays, `${filesTo} for ${grown}`);
+  }
+});
+
+test("a listed history with a file list cut short keeps every commit", async () => {
+  const history = shortHistory();
+  history.commit(511, Array.from({ length: 40 }, (_, n) => `vendor/file${n}.ts`));
+  const fake = new FakeGitHub(history);
+  fake.mostFiles = 39;
+  const recording = await read(fake, SHORT_TODAY, { store: new MemoryStore() });
+  assert.deepEqual(parseStoryRecording(recording), recording);
+  assert.equal(recording.reading!.every, true);
+  assertCut(recording, history, false);
+});
+
+test("where GitHub does not count by date, the commits are counted up to the newest of that date", async () => {
+  const fake = new FakeGitHub(longHistory());
+  fake.countsByDate = false;
+  const recording = await read(fake, LONG_TODAY, { store: new MemoryStore() });
+  assert.equal(recording.commits, 3_000);
+  recording.rings.forEach((ring, index) => {
+    const commits = fake.history.all().filter((commit) => Math.floor((storyDay(commit.at.slice(0, 10)) - storyDay(FROM)) / recording.stepDays) === index);
+    assert.equal(ring.commits, commits.length, `commits of ring ${index}`);
+  });
+  assert.ok(fake.asked.length <= MOST_CALLS, "the second question for each date is taken from the file lists");
+  assert.match(recording.limitations.join(" "), /does not count a history this long by date/u);
+});
+
+test("whatever is left of the hour, a very large project is read within it", async () => {
+  for (const history of [shortHistory(), longHistory()]) {
+    for (let left = 12; left <= 48; left += 3) {
+      const fake = new FakeGitHub(history);
+      fake.remaining = left; fake.mostFiles = history.head!.files.size - 1;
+      const trouble = await read(fake, history.commits.size > 1_000 ? LONG_TODAY : SHORT_TODAY).then(() => null, (error: StoryReadError) => error.trouble);
+      assert.equal(trouble, null, `${left} left`);
+      assert.ok(fake.asked.length <= left, `${fake.asked.length} of ${left}`);
+    }
+  }
 });
 
 test("a network failure is reported as offline, at the start or in the middle", async () => {
@@ -765,8 +841,8 @@ test("a commit that came from another project's history is no comparison", async
   history.releases.push({ tag: "v1.0.0", date: day(1_000) });
   const recording = await read(new FakeGitHub(history), day(1_899), { store: new MemoryStore() });
   assert.equal(recording.reading!.compared, 18, "one of nineteen dates is left out");
-  assert.equal(sum(recording.rings[10]!.touches), 0);
-  assert.ok(sum(recording.rings[11]!.touches) <= 5, String(sum(recording.rings[11]!.touches)));
+  const [tenth, eleventh] = [10, 11].map((ring) => sum(recording.rings[ring]!.touches));
+  assert.ok(tenth! + eleventh! > 0 && tenth! + eleventh! <= 5, "what the two steps changed is shared between them");
 });
 
 test("a latest commit dated before the first one, and a first commit from 1970, still give a recording", async () => {
@@ -825,4 +901,48 @@ test("a name that is none is refused without a single request", async () => {
   const fake = new FakeGitHub(shortHistory());
   assert.equal((await troubleOf(read(fake, SHORT_TODAY, {}, "https://evil.example/owner/name"))).trouble, "name");
   assert.deepEqual(fake.requests, []);
+});
+
+test("a story does without an area's first commit when GitHub fails to look for it", async () => {
+  const fake = new FakeGitHub(longHistory());
+  const store = new MemoryStore();
+  fake.override = (path) => (path.includes("&path=docs") ? fake.reply(500, { message: "Server Error" }) : undefined);
+  const recording = await read(fake, LONG_TODAY, { store });
+  assert.deepEqual(momentsOf(recording, "area").map(({ title }) => title).sort(), ["tests/ appears", "tools/ appears", "web/ appears"]);
+  assert.ok(![...store.kept.keys()].some((key) => key.includes("&path=docs")), "the failure is not kept as an answer");
+});
+
+/* Counts of a very long history. */
+
+test("a count that is missing or fell back is no silence: the next rise is shared among its steps", () => {
+  const steps = (...list: [number | null, string, boolean?][]) => settleTotals(list.map(([count, sha, sure = false]) => ({ count, sha, sure })));
+  assert.deepEqual(steps([10, "a"], [4, "b"], [40, "c"], [50, "d", true]), [10, 25, 40, 50]);
+  assert.deepEqual(steps([10, "a"], [null, "b"], [null, "c"], [100, "d", true]), [10, 40, 70, 100]);
+  assert.deepEqual(steps([null, "a"], [30, "b"], [31, "c", true]), [15, 30, 31], "also at the start");
+  assert.deepEqual(steps([10, "a"], [10, "a"], [40, "b"], [50, "c", true]), [10, 10, 40, 50], "the same newest commit is a silence");
+  assert.deepEqual(steps([10, "a"], [null, "a"], [40, "b"], [50, "c", true]), [10, 10, 40, 50], "also when it was not counted again");
+  assert.deepEqual(steps([10, "a"], [60, "b"], [50, "c", true]), [10, 30, 50], "no step holds more than there is");
+  // Counted by date, a smaller number cannot come, and an equal one is a silence.
+  assert.deepEqual(steps([10, "a", true], [10, "b", true], [50, "c", true]), [10, 10, 50]);
+});
+
+test("a commit from a clock that was never set does not begin the story", async () => {
+  const history = new History();
+  history.commit(-storyDay(FROM), ["src/a.ts"]);
+  for (let n = 0; n < 2_600; n += 1) history.commit(Math.floor(n / 4), [`src/f${n % 40}.ts`]);
+  const recording = await read(new FakeGitHub(history), day(700), { store: new MemoryStore() });
+  assert.equal(recording.span.from, FROM);
+  assert.equal(recording.commits, 2_601);
+  assert.equal(momentsOf(recording, "first")[0]!.date, FROM);
+});
+
+test("a late file list that a wrong clock puts first does not end the reading", async () => {
+  const fake = new FakeGitHub(longHistory());
+  // The list of the first step is cut short, those after it are whole, and the latest are cut short again.
+  let trees = 0;
+  fake.override = (path) => (path.includes("/git/trees/") && (trees += 1) === 2 ? fake.reply(200, { truncated: true, tree: [] }) : undefined);
+  fake.mostFiles = fake.history.head!.files.size - 1;
+  const recording = await read(fake, LONG_TODAY, { store: new MemoryStore() });
+  assert.ok(recording.reading!.compared >= 2);
+  assert.ok(sum(recording.rings[0]!.touches) > 0, "the first files are shared among the first steps");
 });

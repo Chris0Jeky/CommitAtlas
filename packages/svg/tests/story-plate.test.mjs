@@ -273,3 +273,12 @@ test("bad moments never produce a bad coordinate", () => {
   assertWellFormedXml(svg);
   assert.ok(!svg.includes("NaN"));
 });
+
+test("a plate says up to when a direction is a place", () => {
+  const reading = { from: "github-api", on: "2024-03-01", calls: 40, every: false, compared: 1, short: false };
+  const cut = renderStoryPlate(recording({ reading: { ...reading, filesTo: "2024-01-20" }, rings: [recording().rings[0], { commits: 4, touches: [] }, { commits: 2, touches: [] }] }));
+  assertWellFormedXml(cut);
+  assert.match(cut, /The place is known up to 20 Jan 2024; later land rises evenly/);
+  assert.match(cut, /up to\s*(<\/text><text[^>]*>)?\s*Jan 2024\. Later land is even\./);
+  assert.doesNotMatch(renderStoryPlate(recording({ reading })), /Later land|later land/);
+});

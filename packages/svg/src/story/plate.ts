@@ -1,6 +1,6 @@
 import { STORY_BINS, storyDate, storyDay, storyRingAt, type StoryMark, type StoryMoment, type StoryRecording } from "@commit-atlas/core/story";
 import { escapeXml, themes, type ThemeName } from "../theme.js";
-import { buildStoryIsland } from "./island.js";
+import { buildStoryIsland, unplacedLand } from "./island.js";
 
 /**
  * The still image of a story recording: one SVG chart of the island a history makes.
@@ -322,7 +322,8 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
   if (!(right - left > 1e-6) || !(bottom - top > 1e-6)) { left = -0.12; right = 0.12; top = -0.12; bottom = 0.12; }
   const boxW = frame.island.x1 - frame.island.x0;
   const boxH = frame.island.y1 - frame.island.y0;
-  const growing = recording.rings.filter((ring) => ring.touches.length > 0 && ring.touches.some((value) => value > 0)).length;
+  const unplaced = unplacedLand(recording);
+  const growing = recording.rings.filter((ring, index) => unplaced[index]! > 0 || ring.touches.some((value) => value > 0)).length;
   const presence = Math.min(1, 0.42 + 0.58 * Math.sqrt(Math.max(0, growing - 1) / 11));
   const scale = Math.min(boxW / (right - left), boxH / (bottom - top)) * presence;
   const ox = (frame.island.x0 + frame.island.x1) / 2 - ((left + right) / 2) * scale;
@@ -525,6 +526,7 @@ export function renderStoryPlate(recording: StoryRecording, options: StoryPlateO
     `A chart of the Git history of ${clean(recording.repo)}, drawn as an island seen from above.`,
     `${recording.commits} commits from ${recording.span.from} to ${recording.span.to}, in ${rings} steps of ${recording.stepDays} days, drawn as ${bands.length} contours.`,
     `The summit is the first commit, the shore is ${formatDate(recording.span.to)}, each contour is ${step * recording.stepDays} days, and a direction is a place in the file tree.`,
+    recording.reading?.filesTo ? `The place is known up to ${formatDate(recording.reading.filesTo)}; later land rises evenly on all sides, by its commits.` : "",
     "A heavy dark edge with ticks is a cliff: a long silence in the history.",
     recording.areas.length ? `Areas around the coast: ${recording.areas.map((area) => clean(area.label)).join(", ")}.` : "",
     chosen.length ? `${chosen.length} moments are marked: ${keyed.join("; ")}.` : "No moments are marked.",
@@ -755,7 +757,8 @@ function cartouche(recording: StoryRecording, look: Look, frame: Frame, growth: 
       ry += lines.length * 17 + 12;
     };
     note(`<g transform="translate(0 ${num(ry)})" stroke="${look.text}" stroke-opacity=".8" fill="none" stroke-linecap="round"><path d="M56 0h30" stroke-width="3"/><path d="M60 3v5M66 3v5M72 3v5M78 3v5M84 3v5" stroke-width=".9"/></g>`, "A heavy edge with ticks is a cliff: a long silence.");
-    note(`<g transform="translate(71 ${num(ry + 6)})" stroke="${look.muted}" fill="none"><circle r="12" stroke-width=".7" stroke-opacity=".7"/><path d="M0-12V12M-12 0H12" stroke-width=".6" stroke-opacity=".6"/><path d="M0-12L3 0L0 12L-3 0Z" fill="${look.accent}" stroke="none"/></g>`, "A direction is a place in the file tree, clockwise from the top.");
+    note(`<g transform="translate(71 ${num(ry + 6)})" stroke="${look.muted}" fill="none"><circle r="12" stroke-width=".7" stroke-opacity=".7"/><path d="M0-12V12M-12 0H12" stroke-width=".6" stroke-opacity=".6"/><path d="M0-12L3 0L0 12L-3 0Z" fill="${look.accent}" stroke="none"/></g>`, recording.reading?.filesTo
+      ? `A direction is a place in the file tree, up to ${formatMonth(recording.reading.filesTo)}. Later land is even.` : "A direction is a place in the file tree, clockwise from the top.");
     const marks = legendMarks(chosen, look);
     if (ry + Math.ceil(marks.length / 2) * 26 <= frame.height - 58) marks.forEach((mark, index) => {
       const mx = index % 2 === 0 ? 71 : 222; const my = ry + 6 + Math.floor(index / 2) * 27;

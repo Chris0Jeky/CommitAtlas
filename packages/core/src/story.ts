@@ -81,6 +81,8 @@ export interface StoryReadingWay {
   readonly compared: number;
   /** Few questions were left in GitHub's hour, so the steps are coarser than they could have been. */
   readonly short: boolean;
+  /** The last day whose files were compared, when GitHub cuts the file list of later days short. Nothing is known about where later work fell. */
+  readonly filesTo?: string | undefined;
 }
 
 export interface StoryRecording {
