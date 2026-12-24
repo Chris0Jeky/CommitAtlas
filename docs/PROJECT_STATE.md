@@ -36,6 +36,15 @@ in the source CLI only: no Action output and no npm release. Rules: `docs/STORY_
 
 The Studio's first screen now shows a card beside its controls at once, on a phone too (#493).
 
+## Scene compositions — 2026-12-24
+
+Issue #165, static part: the additive `compositions` config lays registered scenes into one
+`scene-<id>.svg` on a named grid (`pair`, `hero-pair`, `quad`, `stack`, `column`). Each slot is the scene
+engine's own output under its own namespace; bytes, animated elements and looping groups are summed against the
+scene budget, and an overrun stops generation by name. Unavailable slots keep their place. Checked by
+structural tests and, in Chromium, by `tests/signature-scenes-browser.mjs`. Not built: the Studio composer,
+and any hosted route, which #165 leaves out.
+
 ## Quiet craft scene — 2026-12-24
 
 Issue #164 adds the static-only `quiet-craft` signature scene (`survey`, `none | ambient`, map budgets):

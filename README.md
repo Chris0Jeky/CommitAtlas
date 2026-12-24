@@ -254,6 +254,10 @@ The Signature path is implemented in the shared static/Action source; its
 { "scenes": ["evidence-coverage"], "scenePack": "survey" }
 ```
 
+Several scenes can also share one image. `compositions` places registered scenes on a named layout
+(`pair`, `hero-pair`, `quad`, `stack` or `column`) and writes `scene-<composition-id>.svg`; see
+[Scene compositions](docs/STATIC_GENERATOR_PLAN.md#scene-compositions).
+
 Add these fields to an existing complete config. Update any exact consumer
 artifact allowlist with selected `scene-<id>.svg` names and, when `reducedMotion` is enabled,
 `scene-<id>.still.svg` names before enabling them.

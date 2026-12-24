@@ -339,6 +339,15 @@ namespaced instances, safe XML/injection, counters, accessibility and unavailabl
 The package test script also checks the source-scoped ESLint clock/random restrictions. The
 engine has no browser qualification claim; #113/#114 still govern backend and measured budgets.
 
+## Scene compositions
+
+`renderComposition(composition, inputs, context)` renders each slot through `renderSceneDefinition` and
+nests the finished documents on a named grid (`COMPOSITION_LAYOUTS`). `inputs` is one `SceneInputs` or a
+function from scene id to `SceneInputs`. Slot `n` renders under `<instanceNamespace>-slot<n>`, so the
+namespace may be at most 26 characters here. The result has the SVG, the counters summed over all slots
+and each slot's place. `validateComposition` runs the same checks without rendering. A total over
+`SCENE_MOTION_BUDGET` throws; nothing is dropped or shortened.
+
 ## Manual public pulse capsules
 
 `renderPulseCard(data, { nowMs, theme?, motion? })` renders the separately validated

@@ -1,4 +1,4 @@
-/** Text layout and timed playback of the Lens scenes other than Signature, in a real browser.
+/** Text layout and timed playback of the newer Lens scenes and of a composition, in a real browser.
  * Synthetic C0 fixtures only; this says nothing about GitHub, Camo or a published profile.
  * Run from the repository root after `npm ci` and `npm --prefix packages/svg run build`, with the same
  * external Playwright pin as signature-browser.mjs. LENS_SCENES_QA_OUTPUT must be a fresh absolute path.
@@ -26,7 +26,10 @@ await mkdir(out);
 const MOVING = {
   narrative: ['underline0', 'underline1', 'underline2'],
   'quiet-craft': ['bay-light'],
+  composition: ['underline0', 'underline1', 'underline2', 'bay-light'],
 };
+/** One scene twice, so the browser also resolves two namespaces of the same drawing. */
+const COMPOSITION = { wide: ['hero-pair', 'narrative', 'quiet-craft', 'quiet-craft'], compact: ['column', 'quiet-craft', 'narrative', 'quiet-craft'] };
 const LAYOUTS = ['wide', 'compact'], THEMES = ['ember', 'paper'], FONTS = ['native', 'serif', 'monospace'];
 const FRAME_TIMES = [0, 2_500, 6_000, 46_000], MAXIMUM_LATE_MS = 1_500;
 const fill = pattern => projection => {
@@ -41,9 +44,12 @@ const SCENARIOS = {
   decimals: { mutate(projection) { projection.themes = [['chore', 0.1 + 0.2], ['docs', 0.1234567890123456], ['refactor', 1e-7]].map(([key, share]) => ({ key, share })); } },
 };
 const inputs = Object.fromEntries(Object.entries(SCENARIOS).map(([name, options]) => [name, signatureInputs(options)]));
-const render = (id, scenario, options) => svg.renderSceneDefinition(svg.getScene(id), inputs[scenario], {
-  theme: 'ember', pack: 'survey', motion: 'none', backend: 'smil', layout: 'wide', instanceNamespace: 'evidence', seed: '', ...options,
-});
+const render = (id, scenario, options) => {
+  const { layout, ...context } = { theme: 'ember', pack: 'survey', motion: 'none', backend: 'smil', layout: 'wide', instanceNamespace: 'evidence', ...options };
+  if (id !== 'composition') return svg.renderSceneDefinition(svg.getScene(id), inputs[scenario], { ...context, layout, seed: '' });
+  const [grid, ...scenes] = COMPOSITION[layout];
+  return svg.renderComposition({ id: 'evidence-hero', layout: grid, slots: scenes.map(scene => ({ scene })) }, inputs[scenario], context);
+};
 const frame = body => {
   const [x, y, width, height] = /viewBox="([^"]+)"/u.exec(body)[1].split(' ').map(Number);
   return { x, y, width, height };
@@ -103,16 +109,13 @@ try {
     const view = await newPage({ viewport: { width: size.width, height: size.height }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     // Where the moving groups sit, read from the inline still before the page is reused for the image.
     await view.setContent(`<style>body{margin:0}svg{display:block;width:${size.width}px;height:${size.height}px}</style>${still}`);
-    const allowed = await view.evaluate(targets => targets.map(target => {
-      const { y, bottom } = document.querySelector(`g[id$="-element-${target}"]`).getBoundingClientRect();
-      return { top: Math.floor(y) - 3, bottom: Math.ceil(bottom) + 3 };
-    }), id === 'quiet-craft' ? [] : MOVING[id]);
-    const rails = id === 'quiet-craft' ? await view.evaluate(() => [...document.querySelectorAll('g[id$="-element-bay-light"] path')].map(node => {
+    const bands = await view.evaluate(targets => targets.flatMap(target => [...document.querySelectorAll(`g[id$="-element-${target}"] > path`)].map(node => {
       const { y, bottom } = node.getBoundingClientRect();
       return { top: Math.floor(y) - 3, bottom: Math.ceil(bottom) + 3 };
-    })) : [];
+    })), MOVING[id]);
+    assert.ok(bands.length >= MOVING[id].length, `${key} is missing a moving group`);
     await view.setContent(`<style>body{margin:0}img{display:block;width:${size.width}px;height:${size.height}px}</style>${reduced ? '<picture><source media="(prefers-reduced-motion: reduce)">' : ''}<img id="plate" alt="">${reduced ? '</picture>' : ''}`);
-    rows.push({ key, state, view, body, still, reduced, bands: [...allowed, ...rails], images: [], entry: { key, svgSha256: createHash('sha256').update(body).digest('hex'), frames: [] } });
+    rows.push({ key, state, view, body, still, reduced, bands, images: [], entry: { key, svgSha256: createHash('sha256').update(body).digest('hex'), frames: [] } });
   }
   await Promise.all(rows.map(row => row.view.evaluate(({ source, twin }) => new Promise((resolve, reject) => {
     const image = document.querySelector('#plate');

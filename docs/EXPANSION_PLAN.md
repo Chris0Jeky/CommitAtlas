@@ -375,6 +375,13 @@ The gallery's finding tile is the existing WB-C1 method-trial summary, not `rese
 | `reactor` | scene | projects, languages, releases, CI | particles converge; a controlled flare per release | Implemented #163, static-only, all four packs (`none \| subtle \| ambient`). One radial channel per project; stream ink comes from the theme language palette by primary language (no colour literals). Each project's particle share follows its observed open issues and pull requests, with a floor so every channel stays visible. Published releases add bounded seeded-phase core flares (M14); lit channels sweep converging packets (M13); pending beacons pulse; failing channels break and stay unlit with M7 and printed `FAILING`; missing CI states stay still. No counts, rates, or percentages printed |
 | `quiet-craft` | signature | `lens.themes` (tests, docs, refactor, chore) | maintenance-bay idiom | Implemented #164, static-only, `survey`, `none \| ambient`, map budgets. Decided as a scene of its own, not a `craft-ring` option: static config selects scenes by id and names each artifact after it, so an option could not deliver both compositions in one run, and an unlisted theme means something different here (one of four bays is empty) than on the nine-role ring. It reuses craft-ring's role names. Four bays print the exact supplied `test`, `docs`, `refactor` and `chore` shares, with column height on one 0 to 1 scale; a theme that was not supplied stays dashed and prints `EMPTY`, never 0, and none of the four makes the scene unavailable. Frame prints `DERIVED SIGNATURE · not a productivity score · coverage NN% · <privacyNote>`, and the footer carries `sceneLensDescription`. Ambient moves only the bay light (14s, one group). Stale projections keep the engine strip and stay still; expired or absent input renders `QUIET CRAFT UNAVAILABLE` (M20) |
 
+### Compositions
+
+Implemented for static output (#165): `packages/svg/src/composition.ts` nests finished scene documents on
+one of five named grids (`pair`, `hero-pair`, `quad`, `stack`, `column`), with distinct slot namespaces,
+optional per-slot motion and pack, and one combined scene/hero budget. Config, artifact names and rules are in
+[STATIC_GENERATOR_PLAN](./STATIC_GENERATOR_PLAN.md#scene-compositions). The Studio composer in #165 is not built.
+
 ### Scene packs
 
 | Pack | Grammar | Default textures |

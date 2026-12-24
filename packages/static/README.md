@@ -224,6 +224,12 @@ Ordinary generation does not enable an external benchmark. `delivery.json` carri
 references require caller-verified provenance. No source URL is fetched; see #245 before
 introducing a built-in numeric reference.
 
+## Scene compositions
+
+`compositions` lays several registered scenes into one `scene-<id>.svg` on a named grid, with one
+combined budget and optional per-slot `motion` and `pack`. The
+[configuration reference](../../docs/STATIC_GENERATOR_PLAN.md#scene-compositions) lists the layouts and rules.
+
 ## Optional synthetic Lens projection
 
 The source registry contains fifteen scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,

@@ -50,7 +50,7 @@ jobs:
           SIGNATURE_QA_OUTPUT: ${{ runner.temp }}/signature-evidence
         run: node tests/signature-browser.mjs
       # Runs after the build that signature-browser.mjs makes.
-      - name: Measure layout and playback of the narrative and quiet-craft scenes
+      - name: Measure layout and playback of the newer scenes and a composition
         env:
           PLAYWRIGHT_PREFIX: ${{ runner.temp }}/signature-playwright
           LENS_SCENES_QA_OUTPUT: ${{ runner.temp }}/lens-scenes-evidence
