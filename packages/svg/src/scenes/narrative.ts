@@ -35,7 +35,7 @@ interface Density {
 /** Statement text never falls below 9.5px; past the last step rows are shortened instead. */
 const DENSITY: readonly Density[] = [
   { title: 18, titleLine: 23, body: 13, bodyLine: 18, limitation: 11, limitationLine: 15, meta: 11, metaLine: 15, common: 10, commonLine: 13, gap: 26 },
-  { title: 15, titleLine: 19, body: 11.5, bodyLine: 15, limitation: 10, limitationLine: 13, meta: 10, metaLine: 13, common: 9, commonLine: 11, gap: 18 },
+  { title: 15, titleLine: 19, body: 11.5, bodyLine: 15, limitation: 10, limitationLine: 13, meta: 10, metaLine: 13, common: 9, commonLine: 12, gap: 18 },
   { title: 12, titleLine: 15, body: 9.5, bodyLine: 12, limitation: 9.5, limitationLine: 12, meta: 9, metaLine: 11, common: 8, commonLine: 10, gap: 12 },
 ];
 interface Fit { readonly level: number; readonly titleRows?: number; readonly bodyRows?: number; readonly limitationRows?: number }
