@@ -256,7 +256,7 @@ browser/Studio acceptance, and the #113/#180 transport matrix stay open. Scene p
 different motion primitives. Renderer metadata determines whether SVG CSP permits inline
 presentation styles.
 
-The [registry](../packages/svg/src/scene.ts) contains fourteen built-ins. The
+The [registry](../packages/svg/src/scene.ts) contains fifteen built-ins. The
 [hosted catalogue](../lib/hosted-scene-catalog.ts) exposes the first four through
 `/api/v1/scenes/<id>.svg`:
 
@@ -275,6 +275,7 @@ The [registry](../packages/svg/src/scene.ts) contains fourteen built-ins. The
 | `craft-ring` | Static/Action; complete validated C0 `lens` required | `none`, `ambient` |
 | `delivery-loop` | Static/Action; complete validated C0 `lens` required | `none`, `ambient` |
 | `narrative` | Static/Action; complete validated C0 `lens` required | `none`, `ambient` |
+| `quiet-craft` | Static/Action; complete validated C0 `lens` required | `none`, `ambient` |
 | `system-weather` | Static/Action; survey pack | `none`, `subtle`, `ambient` |
 
 Reactor supports all four packs; the other built-ins currently support only `survey`. The

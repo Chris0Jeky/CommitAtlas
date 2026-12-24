@@ -3,7 +3,7 @@
 **Status: partially implemented; source status reconciled 2026-10-26 after Signature/appearance
 PR #449 (`d4c9075`) and the earlier appearance PR #448 (`c72c3b2`).** Originally
 written 2026-08-29 from an owner brief and verified against the code at `2969032`.
-The compiler, scene engine, fourteen built-in scenes, static/Action source delivery, four pack
+The compiler, scene engine, fifteen built-in scenes, static/Action source delivery, four pack
 geometries and synthetic gallery now exist. The C0 Lens reader and first Signature consumer are
 implemented; [Signature's scoped C0 browser/bundle qualification](./SIGNATURE_EVIDENCE.md) is complete.
 The full README motion matrix, finding projection reader and remaining catalogue are still open. Shipped state stays in
@@ -306,10 +306,10 @@ Contract tests every scene must pass, written once in a shared harness and run p
 7. No `Date.now`, `Math.random`, or `crypto.randomUUID` in `packages/svg/src` — an ESLint
    restriction, not a review convention.
 
-The #128 implementation introduced the additive engine and shared contract harness. Fourteen built-ins
+The #128 implementation introduced the additive engine and shared contract harness. Fifteen built-ins
 are now registered: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`,
 `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`,
-`delivery-loop`, `narrative`, and `system-weather`. Renderers compile one scoped motion plan with an explicit backend/target; final
+`delivery-loop`, `narrative`, `quiet-craft`, and `system-weather`. Renderers compile one scoped motion plan with an explicit backend/target; final
 SVG bytes and trusted emitted targets/groups enforce the provisional classes. The Signature scene requires the complete C0 Lens context, validated against the pinned producer contract, canonical hash and snapshot-clock freshness; legacy common context is insufficient for its six readings. C1 publication remains disabled. The finding
 schema adapter remains reserved; #132 adds the bounded static identity adapter. See `packages/svg/README.md` for the public API and strict SVG subset.
 
@@ -317,7 +317,7 @@ schema adapter remains reserved; #132 adds the bounded static identity adapter. 
 
 Each row is one seeded issue. Data basis names the *only* inputs the scene may read.
 The motion column records design intent, not completed acceptance. Source status in Notes comes
-from the registry and scene tests: all fourteen built-ins support `survey`, and Reactor also supports
+from the registry and scene tests: all fifteen built-ins support `survey`, and Reactor also supports
 `orbital`, `spectral`, and `terminal` (the first pack-complete scene; its frame decorations use
 dimmed pack grids so readings stay legible). "Open under #111" identifies remaining programme work without implying that its issue has been closed or
 its browser behavior verified.
@@ -373,7 +373,7 @@ The gallery's finding tile is the existing WB-C1 method-trial summary, not `rese
 | `branch-river` | scene | needs branch/merge evidence CommitAtlas does not fetch today | flow particles | Blocked on a data decision (§14 Q-5) |
 | `contribution-city` | scene | projects, contribution days, releases, CI | windows light on active days; a beacon per release | Implemented #162, static-only, survey pack (`none \| subtle \| ambient \| cinematic`). Projects become districts, repositories their seeded buildings, each contribution day one lit-or-dark facade window (binary, never a count), a published release a halo ring, and CI a beacon shape plus printed state word. Subtle staggers buildings; ambient twinkles lit window bays (M12) and pulses only pending beacons; failing beacons use M7; cinematic adds M11 parallax on far/near depth layers. Over-budget fields fail closed; unavailable input renders an explicit empty plot |
 | `reactor` | scene | projects, languages, releases, CI | particles converge; a controlled flare per release | Implemented #163, static-only, all four packs (`none \| subtle \| ambient`). One radial channel per project; stream ink comes from the theme language palette by primary language (no colour literals). Each project's particle share follows its observed open issues and pull requests, with a floor so every channel stays visible. Published releases add bounded seeded-phase core flares (M14); lit channels sweep converging packets (M13); pending beacons pulse; failing channels break and stay unlit with M7 and printed `FAILING`; missing CI states stay still. No counts, rates, or percentages printed |
-| `quiet-craft` | signature | `lens.themes` (tests, docs, refactor, chore) | maintenance-bay idiom | A second composition of craft-ring data; decide after craft-ring ships |
+| `quiet-craft` | signature | `lens.themes` (tests, docs, refactor, chore) | maintenance-bay idiom | Implemented #164, static-only, `survey`, `none \| ambient`, map budgets. Decided as a scene of its own, not a `craft-ring` option: static config selects scenes by id and names each artifact after it, so an option could not deliver both compositions in one run, and an unlisted theme means something different here (one of four bays is empty) than on the nine-role ring. It reuses craft-ring's role names. Four bays print the exact supplied `test`, `docs`, `refactor` and `chore` shares, with column height on one 0 to 1 scale; a theme that was not supplied stays dashed and prints `EMPTY`, never 0, and none of the four makes the scene unavailable. Frame prints `DERIVED SIGNATURE · not a productivity score · coverage NN% · <privacyNote>`, and the footer carries `sceneLensDescription`. Ambient moves only the bay light (14s, one group). Stale projections keep the engine strip and stay still; expired or absent input renders `QUIET CRAFT UNAVAILABLE` (M20) |
 
 ### Scene packs
 
