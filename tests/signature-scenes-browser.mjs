@@ -76,7 +76,7 @@ try {
   for (const id of Object.keys(MOVING)) for (const scenario of Object.keys(SCENARIOS)) for (const theme of THEMES) for (const layout of LAYOUTS) for (const font of FONTS) {
     const { svg: body } = render(id, scenario, { theme, layout }), size = frame(body), key = `${id}-${scenario}-${theme}-${layout}-${font}`;
     await page.setViewportSize({ width: size.width, height: size.height });
-    await page.setContent(`<style>body{margin:0}svg{display:block;width:${size.width}px;height:${size.height}px}${font === 'native' ? '' : `svg text,svg tspan{font-family:${font}!important}`}</style>${body}`);
+    await page.setContent(`<style>body{margin:0}body>svg{display:block;width:${size.width}px;height:${size.height}px}${font === 'native' ? '' : `svg text,svg tspan{font-family:${font}!important}`}</style>${body}`);
     const lines = await page.evaluate(async () => {
       await document.fonts.ready;
       return [...document.querySelectorAll('svg text')].flatMap(node => node.querySelector('tspan') ? [...node.querySelectorAll('tspan')] : [node]).map(node => {
@@ -108,7 +108,7 @@ try {
     const size = frame(body), reduced = state === 'reduced', key = `${id}-${layout}-${state}`;
     const view = await newPage({ viewport: { width: size.width, height: size.height }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     // Where the moving groups sit, read from the inline still before the page is reused for the image.
-    await view.setContent(`<style>body{margin:0}svg{display:block;width:${size.width}px;height:${size.height}px}</style>${still}`);
+    await view.setContent(`<style>body{margin:0}body>svg{display:block;width:${size.width}px;height:${size.height}px}</style>${still}`);
     const bands = await view.evaluate(targets => targets.flatMap(target => [...document.querySelectorAll(`g[id$="-element-${target}"] > path`)].map(node => {
       const { y, bottom } = node.getBoundingClientRect();
       return { top: Math.floor(y) - 3, bottom: Math.ceil(bottom) + 3 };
