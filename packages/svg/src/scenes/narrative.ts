@@ -4,14 +4,17 @@ import type { RenderContext, SceneDefinition, SceneInputs, SceneLensProjection, 
 import type { MotionApplication, CompiledMotionPlan } from "../motion/types.js";
 import { INSTRUMENT_MOTION_BUDGET } from "../motion/profile.js";
 import { evidenceLabel, frame } from "../primitives/index.js";
-import { sceneNumber as num, sceneTextBlock } from "../scene-text.js";
+import { sceneNumber as num, sceneSentence, sceneTextBlock } from "../scene-text.js";
 import type { SceneTextBlock } from "../scene-text.js";
 
 /** Field bounds of `PublicLensProjection.v1`; the reader rejects anything longer before it gets here. */
 const TITLE_MAX = 80, BODY_MAX = 280, LIMITATION_MAX = 200, STATEMENTS_MAX = 3;
 const HEIGHT_MAX = 1_000;
-/** Room for the seed marker and the stale strip, which the engine adds after this renderer. */
-const BYTES_MAX = INSTRUMENT_MOTION_BUDGET.bytes - 1_000;
+/**
+ * Room for the seed marker, the stale strip and the longest underline motion. The composition is
+ * chosen on the still image alone, so an animated card can never lay out differently from its still.
+ */
+const STILL_BYTES_MAX = INSTRUMENT_MOTION_BUDGET.bytes - 3_000;
 const CLIPPED_NOTE = "… marks text shortened to fit. The image description carries it in full.";
 
 interface Statement { readonly order: number; readonly title: string; readonly body: string; readonly limitation: string }
@@ -72,7 +75,7 @@ function accessibility(model: NarrativeModel): { title: string; description: str
     title: "Narrative",
     description: `DERIVED SIGNATURE · Developer Lens · not a productivity score. ${model.rangeLabel}. ` +
       `${count} derived ${count === 1 ? "statement" : "statements"} in the supplied order, each with its limitation. ` +
-      model.statements.map(item => `Statement ${item.order}: ${item.title} ${item.body} Limitation: ${item.limitation} `).join("") +
+      model.statements.map(item => `Statement ${item.order}: ${sceneSentence(item.title)} ${sceneSentence(item.body)} Limitation: ${sceneSentence(item.limitation)} `).join("") +
       "Underlines are decorative and carry no reading. Historical projections stay still. " +
       `Projection generated ${model.generatedAt}. ${sceneLensDescription(model.lens)}`,
   };
@@ -90,7 +93,7 @@ function underlinePath(x: number, y: number, width: number): string {
   return `M${num(x)} ${num(y - UNDERLINE_TICK)}V${num(y)}H${num(x + width)}V${num(y - UNDERLINE_TICK)}`;
 }
 
-function compose(model: NarrativeModel, context: RenderContext, motion: CompiledMotionPlan, fit: Fit): { svg: string; height: number } {
+function compose(model: NarrativeModel, context: RenderContext, motion: Pick<CompiledMotionPlan, "style" | "bindings">, fit: Fit): { svg: string; height: number } {
   const theme = themes[context.theme], d = DENSITY[fit.level]!;
   const fresh = model.lens.freshness.status === "fresh";
   const { compact, width, textX, textWidth } = columns(context);
@@ -170,14 +173,11 @@ function renderNarrative(model: NarrativeModel, context: RenderContext): string 
       params: { length, durationMs: 9_000, delayMs: index * 1_400 },
     }))
     : [];
-  const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? "github-readme" });
-  let last = "";
-  for (const fit of FITS) {
-    const { svg, height } = compose(model, context, motion, fit);
-    if (height <= HEIGHT_MAX && new TextEncoder().encode(svg).length <= BYTES_MAX) return svg;
-    last = svg;
-  }
-  return last;
+  const fit = FITS.find(candidate => {
+    const { svg, height } = compose(model, context, { style: "", bindings: [] }, candidate);
+    return height <= HEIGHT_MAX && new TextEncoder().encode(svg).length <= STILL_BYTES_MAX;
+  }) ?? FITS.at(-1)!;
+  return compose(model, context, compileSceneMotion(context, applications, { target: context.motionTarget ?? "github-readme" }), fit).svg;
 }
 
 function renderUnavailable(state: SceneUnavailable, context: RenderContext, labels: Readonly<{ title: string; description: string }>): string {
