@@ -20,7 +20,7 @@ npm ci
 npm run dev
 ```
 
-The local site is served at `http://localhost:3000`. Before opening a pull request, run:
+The local site is served at the address it prints, normally `http://localhost:5173`. Before opening a pull request, run:
 
 ```bash
 npm run check

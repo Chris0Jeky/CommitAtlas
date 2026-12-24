@@ -233,7 +233,7 @@ export default function Home() {
                 <div className="station-stats">
                   <div>
                     <b>8</b>
-                    <span>SVG routes</span>
+                    <span>Card routes</span>
                   </div>
                   <div>
                     <b>4</b>
@@ -290,7 +290,7 @@ export default function Home() {
 function CapabilityStatus() {
   return (
     <section className="capabilities shell" id="capabilities" aria-labelledby="capabilities-title">
-      <p className="numeral">01 // Product boundary · August 2026</p>
+      <p className="numeral">01 // Product boundary · December 2026</p>
       <div className="section-head">
         <h2 id="capabilities-title">What you can use <em>today.</em></h2>
         <p className="section-aside">Public-only by design<br />Unknown is never green</p>
@@ -299,7 +299,7 @@ function CapabilityStatus() {
         <article>
           <span className="capability-state available">Available now</span>
           <h3>Hosted cards + Studio</h3>
-          <p>Eight public SVG routes with synthetic or live-public previews, plus an HTML dashboard with project actions.</p>
+          <p>Eight card routes and four scene routes with synthetic or live-public previews, plus an HTML dashboard with project actions.</p>
           <Link href="/studio">Open Studio <span aria-hidden="true">→</span></Link>
         </article>
         <article>
