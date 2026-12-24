@@ -167,7 +167,7 @@ export function sceneLensDescription(lens: Pick<PublicLensProjection, "coverage"
   if (age && (!Number.isInteger(age.ageDays) || age.ageDays < 0 || !["fresh", "stale", "expired"].includes(age.status))) throw new Error("invalid lens freshness");
   return `Coverage: ${c.complete} complete, ${c.partial} partial, ${c.unavailable} unavailable, ${c.total} total.` +
     (coverage.scorePercent !== undefined ? ` Coverage ${coverage.scorePercent}%.` : "") + ` Privacy: ${validated.privacyNote}` +
-    (c.warnings.length ? ` Warnings: ${c.warnings.join("; ")}.` : "") + (age ? ` ${projectionAgeText(age)}` : "");
+    (c.warnings.length ? ` Warnings: ${c.warnings.map(item => /[.!?]$/u.test(item) ? item : `${item}.`).join(" ")}` : "") + (age ? ` ${projectionAgeText(age)}` : "");
 }
 export function sceneUnavailable(reason: string): SceneUnavailable {
   return Object.freeze({ state: "unavailable", reason: text(reason, 240, "unavailable reason") });
