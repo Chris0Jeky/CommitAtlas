@@ -19,7 +19,7 @@ test("each slot is the scene engine's own output, moved into its cell", () => {
   const result = render(HERO, { motion: "ambient" }, inputs);
   const root = assertWellFormedXml(result.svg).root;
   assert.equal(root.attrs.role, "img");
-  assert.equal(root.attrs.viewBox, `0 0 980 ${Number(Math.max(...result.slots.map(slot => slot.y + slot.height)).toFixed(3))}`);
+  assert.equal(root.attrs.viewBox, `0 0 980 ${Math.ceil(Math.max(...result.slots.map(slot => slot.y + slot.height)))}`);
   const nested = slots(result.svg);
   assert.equal(nested.length, 3);
   nested.forEach((node, index) => {
@@ -42,6 +42,7 @@ test("every named layout keeps its slots inside the canvas and apart from each o
   for (const layout of svg.COMPOSITION_LAYOUTS) {
     const result = render(of(layout, ...["narrative", "delivery-loop", "signature", "quiet-craft"].slice(0, svg.compositionSlotCount(layout))));
     const [, , width, height] = parseSceneXml(result.svg).root.attrs.viewBox.split(" ").map(Number);
+    assert.ok(Number.isInteger(height), `${layout} height ${height}`);
     result.slots.forEach((a, index) => {
       assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.width <= width && a.y + a.height <= height + 1e-6, `${layout} slot ${index + 1}`);
       for (const b of result.slots.slice(index + 1)) {

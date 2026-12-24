@@ -108,9 +108,10 @@ export function renderComposition(
   let bottom = 0;
   for (let row = 0; row < rows; row += 1) {
     tops.push(bottom);
-    bottom = round(bottom + Math.max(...rendered.filter(({ cell }) => cell.row === row).map(({ height }) => height)) + GAP);
+    // Whole pixels, so the image has a whole intrinsic height.
+    bottom += Math.ceil(Math.max(...rendered.filter(({ cell }) => cell.row === row).map(({ height }) => height))) + GAP;
   }
-  const height = round(bottom - GAP);
+  const height = bottom - GAP;
   const slots = rendered.map(({ cell, slot, result, height: slotHeight }) => ({
     scene: slot.scene, unavailable: result.unavailable, x: cell.x, y: tops[cell.row]!, width: cell.width, height: slotHeight,
   }));
