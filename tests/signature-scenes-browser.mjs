@@ -98,7 +98,7 @@ try {
   }
   assert.deepEqual(broken.map(entry => entry.key), [], 'rendered text leaves its frame or overlaps');
 
-  // Every row owns its document and image clock, so all rows can be watched at once.
+  // Every row owns its document and image clock, so the rows of one subject can be watched at once.
   const rows = [];
   for (const id of Object.keys(MOVING)) for (const layout of LAYOUTS) for (const state of ['smil', 'css', 'none', 'stale', 'reduced']) {
     const backend = state === 'css' ? 'css' : 'smil', scenario = state === 'stale' ? 'stale' : 'fresh';
@@ -115,22 +115,27 @@ try {
     })), MOVING[id]);
     assert.ok(bands.length >= MOVING[id].length, `${key} is missing a moving group`);
     await view.setContent(`<style>body{margin:0}img{display:block;width:${size.width}px;height:${size.height}px}</style>${reduced ? '<picture><source media="(prefers-reduced-motion: reduce)">' : ''}<img id="plate" alt="">${reduced ? '</picture>' : ''}`);
-    rows.push({ key, state, view, body, still, reduced, bands, images: [], entry: { key, svgSha256: createHash('sha256').update(body).digest('hex'), frames: [] } });
+    rows.push({ id, key, state, view, body, still, reduced, bands, captures: [], images: [], entry: { key, svgSha256: createHash('sha256').update(body).digest('hex'), frames: [] } });
   }
-  await Promise.all(rows.map(row => row.view.evaluate(({ source, twin }) => new Promise((resolve, reject) => {
-    const image = document.querySelector('#plate');
-    image.onload = () => { window.loadedAt = performance.now(); resolve(); };
-    image.onerror = () => reject(new Error('the SVG failed to decode'));
-    if (twin) document.querySelector('source').srcset = twin;
-    image.src = source;
-  }), { source: dataUri(row.body), twin: row.reduced ? dataUri(row.still) : null })));
-  for (const requestedMs of FRAME_TIMES) await Promise.all(rows.map(async row => {
-    await row.view.waitForFunction(target => performance.now() - window.loadedAt >= target, requestedMs, { timeout: 60_000 });
-    const png = await row.view.locator('#plate').screenshot({ path: path.join(out, `${row.key}-${requestedMs}.png`), animations: 'allow' });
-    const lateMs = await row.view.evaluate(target => performance.now() - window.loadedAt - target, requestedMs);
-    row.entry.frames.push({ requestedMs, lateMs });
-    row.images.push(decodePng(png));
-  }));
+  // One subject at a time: more pages at once than this and the screenshots fall behind the clock.
+  for (const id of Object.keys(MOVING)) {
+    const batch = rows.filter(row => row.id === id);
+    await Promise.all(batch.map(row => row.view.evaluate(({ source, twin }) => new Promise((resolve, reject) => {
+      const image = document.querySelector('#plate');
+      image.onload = () => { window.loadedAt = performance.now(); resolve(); };
+      image.onerror = () => reject(new Error('the SVG failed to decode'));
+      if (twin) document.querySelector('source').srcset = twin;
+      image.src = source;
+    }), { source: dataUri(row.body), twin: row.reduced ? dataUri(row.still) : null })));
+    for (const requestedMs of FRAME_TIMES) await Promise.all(batch.map(async row => {
+      await row.view.waitForFunction(target => performance.now() - window.loadedAt >= target, requestedMs, { timeout: 60_000 });
+      const png = await row.view.locator('#plate').screenshot({ path: path.join(out, `${row.key}-${requestedMs}.png`), animations: 'allow' });
+      const lateMs = await row.view.evaluate(target => performance.now() - window.loadedAt - target, requestedMs);
+      row.entry.frames.push({ requestedMs, lateMs });
+      row.captures.push(png);
+    }));
+  }
+  for (const row of rows) row.images = row.captures.map(decodePng);
   for (const row of rows) {
     const control = rows.find(other => other.key === row.key.replace(/-(?:smil|css|reduced)$/u, '-none'));
     row.entry.differences = row.images.slice(1).map(image => pixelDifference(row.images[0], image));
