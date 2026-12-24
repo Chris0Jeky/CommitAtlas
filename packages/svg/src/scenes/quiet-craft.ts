@@ -28,7 +28,7 @@ interface Density {
 }
 const DENSITY: readonly Density[] = [
   { meta: 11, metaLine: 15, common: 10, commonLine: 13, column: 120, gap: 22 },
-  { meta: 10, metaLine: 13, common: 9, commonLine: 11, column: 96, gap: 16 },
+  { meta: 10, metaLine: 13, common: 9, commonLine: 12, column: 96, gap: 16 },
   { meta: 9, metaLine: 11, common: 8, commonLine: 10, column: 72, gap: 12 },
 ];
 const BAY_GAP = 16;
