@@ -52,7 +52,8 @@ budgets). It prints the projection's one to three `lens.narratives` in supplied 
 title, body, limitation and derived label; a statement that lacks its limitation makes the card
 unavailable instead of printing half a finding. The longest admitted Latin text prints whole at 480 and
 860px, never below 9.5px. Text in wider scripts can end in `…` in the compact layout; the card then prints
-a note, and `<desc>` carries every word. Ambient plots only the title underlines (M19). Zero statements,
+a note, and `<desc>` carries every word. The layout is chosen on the still image, so motion never changes
+it, and rows never split a combining mark or a joined emoji. Ambient plots only the title underlines (M19). Zero statements,
 expired and absent input render `NARRATIVE UNAVAILABLE`. Checked by the structural tests and still
 renders; no browser playback was recorded. `packages/svg/src/scene-text.ts` holds the wrapped-text helpers.
 

@@ -4,7 +4,7 @@ import test from "node:test";
 import * as svg from "../../dist/index.js";
 import { COVERAGE_WARNINGS } from "../../../core/dist/lens-projection.js";
 import { parseSceneXml, sceneVisibleText, sceneXmlText } from "../../dist/scene-svg.js";
-import { sceneTextBlock, sceneTextWidth, wrapSceneText } from "../../dist/scene-text.js";
+import { sceneSentence, sceneTextBlock, sceneTextWidth, wrapSceneText } from "../../dist/scene-text.js";
 import { assertSceneContract, stripSceneMotion } from "../scene-harness.mjs";
 import { sceneContext, sceneInputs } from "../scene.fixture.mjs";
 import { signatureInputs, signatureProjection } from "../signature.fixture.mjs";
@@ -214,6 +214,26 @@ test("ambient plots only the decorative underlines and frame zero equals the sti
   }
 });
 
+test("a card near its byte budget lays out the same moving and still", () => {
+  let shortened = 0;
+  for (const pattern of ["&", '"', "a&", "界&"]) for (let length = 150; length <= 220; length += 10) for (const layout of ["wide", "compact"]) {
+    const inputs = signatureInputs({ mutate(projection) {
+      fill(pattern)(projection);
+      for (const item of projection.narratives) for (const field of ["title", "body", "limitation"]) item[field] = item[field].slice(0, length);
+    } });
+    let still;
+    // Statements that are almost all markup characters exceed the budget outright, in either profile.
+    try { still = render(inputs, { layout }).svg; } catch (error) { assert.match(error.message, /byte budget exceeded/u); continue; }
+    if (paintedBlocks(still).includes(NOTE)) shortened += 1;
+    for (const backend of ["css", "smil"]) {
+      let moving;
+      try { moving = render(inputs, { layout, motion: "ambient", backend }).svg; } catch (error) { assert.match(error.message, /byte budget exceeded/u); continue; }
+      assert.equal(stripSceneMotion(moving), still, `${pattern} x ${length}/${layout}/${backend}`);
+    }
+  }
+  assert.ok(shortened > 0, "the sweep reaches cards shortened for bytes");
+});
+
 test("a stale projection keeps its strip and wording and stays still", () => {
   for (const layout of ["wide", "compact"]) for (const mutate of [undefined, fill("界")]) {
     const inputs = signatureInputs({ ageDays: 55, mutate });
@@ -236,7 +256,7 @@ test("markup in title, body and limitation renders as text", () => {
   } });
   const result = render(inputs), blocks = paintedBlocks(result.svg);
   for (const text of ['Title <&> "quoted"', "Body <b>bold & 'single'", "LIMITATION · Limit <script>x &amp;"]) assert.ok(blocks.includes(text), text);
-  assert.ok(description(result.svg).includes('Statement 1: Title <&> "quoted" Body <b>bold & \'single\' Limitation: Limit <script>x &amp;'));
+  assert.ok(description(result.svg).includes('Statement 1: Title <&> "quoted". Body <b>bold & \'single\'. Limitation: Limit <script>x &amp;.'));
   assert.doesNotMatch(result.svg, /<script|<b>|<foreignObject|<image/iu);
 });
 
@@ -258,6 +278,27 @@ test("wrapped scene text keeps every character until a row limit, and an ellipsi
     assert.equal((short.svg.match(/…/gu) ?? []).length, 1);
   }
   assert.throws(() => wrapSceneText("W", 2, 11), /too narrow/u);
+});
+
+test("rows never split a combining mark, a skin tone, a joined emoji or a flag", () => {
+  for (const cluster of ["e\u0301", "\u{1F44D}\u{1F3FD}", "\u{1F469}\u200D\u{1F4BB}", "\u{1F3F3}\uFE0F\u200D\u{1F308}", "\u{1F1EE}\u{1F1F9}", "स्"]) {
+    const source = cluster.repeat(30);
+    for (const width of [40, 61, 95]) {
+      const rows = wrapSceneText(source, width, 11, true);
+      assert.ok(rows.length > 1);
+      assert.equal(rows.join(""), source);
+      for (const row of rows) assert.equal(row, cluster.repeat(row.length / cluster.length), `${JSON.stringify(cluster)} at ${width}`);
+      const short = sceneXmlText(parseSceneXml(`<svg>${sceneTextBlock(source, 0, 0, width, { size: 11, lineHeight: 14, ink: "currentColor", sans: true, maxRows: 1 }).svg}</svg>`).root);
+      assert.equal(short, `${cluster.repeat((short.length - 1) / cluster.length)}…`);
+    }
+  }
+  assert.equal(sceneTextWidth("e\u0301", 10, true), sceneTextWidth("e", 10, true), "a combining mark adds no width");
+});
+
+test("the description closes every field as its own sentence", () => {
+  assert.deepEqual(["Done", "Done.", "Done?", "Done…", "完了。"].map(sceneSentence), ["Done.", "Done.", "Done?", "Done…", "完了。"]);
+  const inputs = signatureInputs({ mutate(projection) { Object.assign(projection.narratives[0], { title: "Steady upkeep", body: "Tests came first", limitation: "One window" }); } });
+  assert.ok(description(render(inputs).svg).includes("Statement 1: Steady upkeep. Tests came first. Limitation: One window. Statement 2:"));
 });
 
 test("the module uses no clock, randomness or colour literals", async () => {
