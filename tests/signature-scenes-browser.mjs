@@ -37,7 +37,7 @@ const fill = pattern => projection => {
 };
 const SCENARIOS = {
   fresh: {}, stale: { ageDays: 55 }, expired: { ageDays: 91 },
-  words: { mutate: fill('measured words ') }, latin: { mutate: fill('W') }, cjk: { mutate: fill('界') }, 'cjk-stale': { ageDays: 55, mutate: fill('界') },
+  words: { mutate: fill('measured words ') }, latin: { mutate: fill('W') }, cjk: { mutate: fill('界') }, marks: { mutate: fill('नमस्ते e\u0301 \u{1F469}\u200D\u{1F4BB} ') }, 'cjk-stale': { ageDays: 55, mutate: fill('界') },
   decimals: { mutate(projection) { projection.themes = [['chore', 0.1 + 0.2], ['docs', 0.1234567890123456], ['refactor', 1e-7]].map(([key, share]) => ({ key, share })); } },
 };
 const inputs = Object.fromEntries(Object.entries(SCENARIOS).map(([name, options]) => [name, signatureInputs(options)]));
@@ -158,4 +158,6 @@ try {
   await browser?.close();
   await writeFile(path.join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
 }
+// Pixels that differ from the still image at each frame time: a moving row starts and ends near 0.
+for (const { key, frames, versusStill } of report.playback) if (versusStill[0]) console.log(key, versusStill.map((delta, index) => `${frames[index].requestedMs}ms:${delta.changedPixels}`).join(' '));
 console.log(JSON.stringify({ browser: report.browserVersion, layoutCases: report.layout.length, playbackRows: report.playback.length, framesPerRow: FRAME_TIMES.length, complete: report.complete }));

@@ -43,7 +43,8 @@ four maintenance bays with the exact `test`, `docs`, `refactor` and `chore` shar
 `themes`, on one 0 to 1 scale. It is a scene of its own rather than a `craft-ring` option; EXPANSION_PLAN
 §7 records why. A theme that was not supplied prints `EMPTY`, never 0. Ambient moves only the bay light
 (M20). Expired or absent input, or none of the four themes, renders `QUIET CRAFT UNAVAILABLE`. Checked by
-the structural tests and still renders; no browser playback was recorded.
+the structural tests and, for text layout and playback in Chromium, `tests/signature-scenes-browser.mjs`.
+GitHub and Camo playback were not observed.
 
 ## Narrative card — 2026-12-24
 
@@ -54,8 +55,9 @@ unavailable instead of printing half a finding. The longest admitted Latin text 
 860px, never below 9.5px. Text in wider scripts can end in `…` in the compact layout; the card then prints
 a note, and `<desc>` carries every word. The layout is chosen on the still image, so motion never changes
 it, and rows never split a combining mark or a joined emoji. Ambient plots only the title underlines (M19). Zero statements,
-expired and absent input render `NARRATIVE UNAVAILABLE`. Checked by the structural tests and still
-renders; no browser playback was recorded. `packages/svg/src/scene-text.ts` holds the wrapped-text helpers.
+expired and absent input render `NARRATIVE UNAVAILABLE`. Checked by the structural tests
+and, for text layout and playback in Chromium, `tests/signature-scenes-browser.mjs`; GitHub and Camo were
+not observed. `packages/svg/src/scene-text.ts` holds the wrapped-text helpers.
 
 ## Repository story export — 2026-12-20
 
