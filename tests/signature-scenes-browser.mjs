@@ -86,6 +86,10 @@ try {
   }
   await page.context().close();
   const broken = report.layout.filter(entry => entry.outside.length || entry.collisions.length);
+  for (const { key, outside, collisions } of broken) {
+    const box = ({ text, x, y, right, bottom }) => `"${text.slice(0, 24)}" ${[x, y, right, bottom].map(value => value.toFixed(1)).join(' ')}`;
+    console.error(key, [...outside.slice(0, 2).map(line => `outside ${box(line)}`), ...collisions.slice(0, 2).map(pair => pair.map(box).join(' overlaps '))].join('; '), `(${outside.length} outside, ${collisions.length} overlaps)`);
+  }
   assert.deepEqual(broken.map(entry => entry.key), [], 'rendered text leaves its frame or overlaps');
 
   // Every row owns its document and image clock, so all rows can be watched at once.
