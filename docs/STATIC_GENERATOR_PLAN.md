@@ -311,4 +311,10 @@ as `scene-<id>.svg` beside the ordinary scenes:
   list compositions with the scenes.
 
 **Profile consumers with an exact artifact allowlist must add `scene-<composition-id>.svg`** and, when
-enabled, its still twin. There is no hosted composition route, and the Studio composer in #165 is not built.
+enabled, its still twin. There is no hosted composition route.
+
+The Studio's **Compose several scenes into one image** panel writes this block for you. It loads the four
+hosted scenes, lays them out in the browser with the generator's own layout code, and shows the totals
+against the budget. Once the image has loaded it offers the config block and `<picture>` Markdown for the
+files, with the still twins first. Scenes without a hosted route, such as the Lens ones, can be added to
+the config by hand; the Studio cannot preview them.

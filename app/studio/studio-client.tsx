@@ -67,6 +67,7 @@ import {
   STUDIO_HANDLE_FIELD_ID,
 } from "./studio-draft";
 import { StudioCardPreview } from "./studio-card-preview-image";
+import { StudioComposer } from "./studio-composer-panel";
 import { StudioScenePreview } from "./studio-scene-preview-image";
 import { StudioPreviewButtons } from "./studio-svg-preview";
 import { scenePreviewToken, sceneReceiptMatches, type SceneImageReceipt, type ScenePreviewView } from "./studio-scene-preview";
@@ -821,6 +822,12 @@ export default function StudioClient() {
               />
             ))}
           </div>
+
+          <StudioComposer
+            options={{ ...sceneRouteOptions, motion: previewConfiguration.motion }}
+            revision={scenePreviewToken(previewConfigurationKey, "composer", "profile", sceneReplay)}
+            current={previewIsValidated}
+          />
 
           <div className="dashboard-heading"><div><p>Project dashboard</p><h3>{dashboardHeading}</h3></div><span>Open links below</span></div>
           <div className="dashboard-list">

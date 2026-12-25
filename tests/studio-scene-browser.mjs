@@ -11,7 +11,7 @@ const { chromium } = require("playwright");
 assert.equal(require("playwright/package.json").version, "1.57.0", "use the pinned external browser driver");
 const sourceFiles = {};
 for (const file of ["app/studio/studio-card-preview-image.tsx", "app/studio/studio-scene-preview-image.tsx",
-  "app/studio/studio-svg-preview.tsx", "app/studio/studio-client.tsx", "app/globals.css",
+  "app/studio/studio-svg-preview.tsx", "app/studio/studio-client.tsx", "app/studio/studio-composer.ts", "app/studio/studio-composer-panel.tsx", "app/globals.css",
   "tests/studio-scene-browser.mjs", "tests/studio-browser-server.mjs"]) {
   sourceFiles[file] = createHash("sha256").update(await readFile(file)).digest("hex");
 }
@@ -71,7 +71,7 @@ try {
   await page.goto(`${origin}/studio`, { waitUntil: "domcontentloaded", timeout: 45_000 });
   await page.waitForFunction(() => [...document.querySelectorAll("input")].some(element => Object.keys(element).some(key => key.startsWith("__reactProps"))));
   // Scene, card and project settings sit in disclosure groups below the workbench.
-  await page.evaluate(() => document.querySelectorAll("details.studio-group").forEach(group => { group.open = true; }));
+  await page.evaluate(() => document.querySelectorAll(".studio-more details.studio-group").forEach(group => { group.open = true; }));
   const runPreview = async () => {
     await page.locator('button[type="submit"]').click();
     // Old images remain visible while JSON refresh is pending and must not approve copying.
@@ -328,6 +328,65 @@ try {
   assert.notEqual(reducedMotionChrome.focusOutline, "none", "keyboard focus has no visible outline");
   assert.notEqual(reducedMotionChrome.selectedBackground, reducedMotionChrome.unselectedBackground, "selected view has no treatment separate from focus");
   scenarios.push("44px preview tools stay bounded at desktop/mobile widths; reduced-motion UI keeps a stationary panel and distinct selected/focus treatments");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  const composer = page.locator("details.studio-composer");
+  const composition = composer.locator("[data-composition-preview]");
+  const config = composer.getByRole("textbox", { name: "Generated composition config" });
+  const composedMarkdown = composer.getByRole("textbox", { name: "Generated composition Markdown" });
+  const composed = () => composer.getByText("Composed image loaded.", { exact: false }).waitFor({ timeout: 30_000 });
+  const composerRequests = [];
+  page.on("request", request => { if (new URL(request.url()).pathname.startsWith("/api/v1/scenes/")) composerRequests.push(request.url()); });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    if (!await composer.evaluate(element => element.open)) {
+      assert.equal(composerRequests.length, 0, "a closed Composer asks for nothing");
+      await composer.locator("summary").click();
+    }
+    await composed();
+    const box = await composition.locator("img").evaluate(image => ({ natural: [image.naturalWidth, image.naturalHeight], shown: [image.clientWidth, image.clientHeight] }));
+    assert.equal(box.natural[0], 980);
+    assert.ok(Math.abs(box.shown[1] / box.shown[0] - box.natural[1] / box.natural[0]) < 0.01, "the composed image keeps its shape");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Composer overflows at ${width}px`);
+    const heights = await composer.locator("select, input, .scene-image-tools button").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
+    assert.ok(heights.every(height => height >= 44), "Composer controls keep a 44px target");
+    await composer.screenshot({ path: path.join(out, `composer-${width}.png`) });
+  }
+  assert.equal(composerRequests.length, 3, "one request per slot");
+  assert.ok(composerRequests.every(url => !new URL(url).searchParams.has("target")), "the Composer previews README timing");
+  assert.equal(JSON.parse(await config.inputValue()).compositions[0].id, "profile-hero");
+  assert.match(await composedMarkdown.inputValue(), /assets\/commitatlas\/scene-profile-hero\.still\.svg/);
+  assert.equal(await composer.getByRole("button", { name: "Copy config" }).isEnabled(), true);
+
+  const name = composer.getByRole("textbox", { name: "Name" });
+  await name.fill("quiet-craft");
+  await composer.getByText("already the name of a scene", { exact: false }).waitFor();
+  assert.equal(await config.inputValue(), "", "a refused name withholds the config");
+  await name.fill("my-hero");
+  assert.equal(JSON.parse(await config.inputValue()).compositions[0].id, "my-hero");
+  assert.equal(composerRequests.length, 3, "typing a name reloads nothing");
+  await composer.getByRole("button", { name: "Reduced-motion view" }).click();
+  await composer.getByText("Still twin loaded.", { exact: false }).waitFor({ timeout: 30_000 });
+  assert.equal(await config.inputValue(), "", "a still twin does not approve the animated image");
+  assert.ok(composerRequests.slice(3).every(url => !new URL(url).searchParams.has("motion")));
+  await composer.getByRole("button", { name: "Profile view" }).click();
+  await composed();
+  assert.notEqual(await config.inputValue(), "");
+  scenarios.push("Composer lays out hosted scenes at desktop/mobile widths, withholds output for a taken name or a still twin, and approves the loaded profile image");
+
+  await composer.getByLabel("Grid", { exact: true }).selectOption("column");
+  for (const slot of [1, 2, 3]) await composer.getByLabel(`Slot ${slot} scene`).selectOption("chronograph");
+  await composer.getByLabel("Slot 1 motion").selectOption("ambient");
+  await composer.getByLabel("Slot 2 motion").selectOption("ambient");
+  await composer.getByLabel("Slot 3 motion").selectOption("ambient");
+  await composer.getByText("looping group budget exceeded (9 of 6)", { exact: false }).waitFor({ timeout: 30_000 });
+  assert.equal(await composition.getAttribute("data-composition-preview"), "failed");
+  assert.equal(await config.inputValue(), "");
+  await composer.getByLabel("Slot 1 motion").selectOption("none");
+  await composed();
+  assert.equal(await composition.locator("dd").nth(2).textContent(), "6 of 6");
+  assert.equal(JSON.parse(await config.inputValue()).compositions[0].slots.length, 3);
+  scenarios.push("Composer shows the same scene three times without id collisions, names an over-budget total and recovers when a slot is stilled");
   assert.deepEqual(errors, []);
   const receipt = { source: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
     sourceWorkingTreeDirty: Boolean(execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" }).trim()), sourceFiles,

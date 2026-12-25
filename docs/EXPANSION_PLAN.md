@@ -380,7 +380,9 @@ The gallery's finding tile is the existing WB-C1 method-trial summary, not `rese
 Implemented for static output (#165): `packages/svg/src/composition.ts` nests finished scene documents on
 one of five named grids (`pair`, `hero-pair`, `quad`, `stack`, `column`), with distinct slot namespaces,
 optional per-slot motion and pack, and one combined scene/hero budget. Config, artifact names and rules are in
-[STATIC_GENERATOR_PLAN](./STATIC_GENERATOR_PLAN.md#scene-compositions). The Studio composer in #165 is not built.
+[STATIC_GENERATOR_PLAN](./STATIC_GENERATOR_PLAN.md#scene-compositions). The Studio's composer panel lays out hosted scene
+responses in the browser with the same `composition-document.ts`, so it needs neither a hosted composition
+route nor a renderer in the client bundle.
 
 ### Scene packs
 

@@ -42,8 +42,10 @@ Issue #165, static part: the additive `compositions` config lays registered scen
 `scene-<id>.svg` on a named grid (`pair`, `hero-pair`, `quad`, `stack`, `column`). Each slot is the scene
 engine's own output under its own namespace; bytes, animated elements and looping groups are summed against the
 scene budget, and an overrun stops generation by name. Unavailable slots keep their place. Checked by
-structural tests and, in Chromium, by `tests/signature-scenes-browser.mjs`. Not built: the Studio composer,
-and any hosted route, which #165 leaves out.
+structural tests and, in Chromium, by `tests/signature-scenes-browser.mjs`. The Studio panel
+composes the four hosted scenes in the browser with the same layout code, tested byte for byte against the
+static renderer, and offers the config and Markdown only after the image has loaded. No hosted composition
+route exists, which #165 leaves out. Lens scenes cannot be previewed there until #152.
 
 ## Quiet craft scene — 2026-12-24
 
