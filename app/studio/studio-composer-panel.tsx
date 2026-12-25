@@ -58,7 +58,7 @@ export function StudioComposer({ options, revision, current }: PanelProps) {
             {idIssue && <small className="field-error" id="composer-id-message">{idIssue}</small>}
           </label>
           <label>Grid
-            <select value={draft.layout} onChange={event => setDraft(withComposerLayout(draft, event.target.value as CompositionLayout))}>
+            <select aria-label="Grid" value={draft.layout} onChange={event => setDraft(withComposerLayout(draft, event.target.value as CompositionLayout))}>
               {COMPOSITION_LAYOUTS.map(layout => <option key={layout} value={layout}>{COMPOSER_LAYOUT_LABELS[layout]}</option>)}
             </select>
           </label>
