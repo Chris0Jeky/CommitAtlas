@@ -42,7 +42,7 @@ function declaredRuntimeExports(packageJson) {
 function runPack(packageRoot) {
   const npmExecPath = process.env.npm_execpath;
   assert.ok(npmExecPath, "npm_execpath must be available for portable npm invocation");
-  const result = spawnSync(process.execPath, [npmExecPath, "pack", "--dry-run", "--json", "--silent"], {
+  const result = spawnSync(process.execPath, [npmExecPath, "pack", "--dry-run", "--json", "--foreground-scripts", "--loglevel=notice"], {
     cwd: packageRoot,
     encoding: "utf8",
     env: process.env,
@@ -50,9 +50,14 @@ function runPack(packageRoot) {
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const output = result.stdout.trim();
-  const jsonStart = output.indexOf("[");
+  // Foreground lifecycle logs prove the actual prepack build order without a
+  // second build. npm versions can send lifecycle output to stderr or place
+  // it before the JSON manifest on stdout.
+  const jsonStart = output.search(/^\[/m);
   assert.notEqual(jsonStart, -1, `npm pack did not return JSON: ${output}`);
-  return JSON.parse(output.slice(jsonStart));
+  const builds = [...(result.stderr + "\n" + output.slice(0, jsonStart)).matchAll(/^> @commit-atlas\/([^@]+)@[^\s]+ build\r?$/gm)]
+    .map((match) => match[1]);
+  return { packs: JSON.parse(output.slice(jsonStart)), builds };
 }
 
 function runNode(arguments_, options = {}) {
@@ -139,18 +144,26 @@ test("package cleanup rejects linked roots and dist directories", { concurrency:
   }
 });
 
-test("all published packages remove stale dist output before packing", { concurrency: false }, async () => {
-  for (const directory of packageDirectories) {
+test("all published packages clean and build their prerequisites once before packing", { concurrency: false }, async () => {
+  for (const [index, directory] of packageDirectories.entries()) {
     const packageRoot = path.join(repositoryRoot, "packages", directory);
     const packageJson = JSON.parse(readPackageJson(packageRoot));
     assert.equal(packageJson.scripts.build, "node ../../scripts/build-package.mjs");
-    const marker = path.join(packageRoot, "dist", "zz-seeded-stale-output.js");
-    mkdirSync(path.dirname(marker), { recursive: true });
-    writeFileSync(marker, "stale output should never ship\n");
-
+    // The packages form a dependency chain: each package (including static)
+    // must rebuild every preceding package before itself, even on a warm tree.
+    const expectedBuilds = packageDirectories.slice(0, index + 1);
+    const markers = expectedBuilds.map((name) =>
+      path.join(repositoryRoot, "packages", name, "dist", "zz-seeded-stale-output.js"));
     try {
-      const packResults = runPack(packageRoot);
-      assert.equal(existsSync(marker), false, `${directory} retained stale dist output on disk`);
+      for (const marker of markers) {
+        mkdirSync(path.dirname(marker), { recursive: true });
+        writeFileSync(marker, "stale output should never ship\n");
+      }
+      const { packs: packResults, builds } = runPack(packageRoot);
+      assert.deepEqual(builds, expectedBuilds, `${directory} rebuilt a prerequisite unnecessarily or skipped one`);
+      for (const marker of markers) {
+        assert.equal(existsSync(marker), false, `${directory} retained stale dist output: ${marker}`);
+      }
       assert.equal(packResults.length, 1);
       const manifest = new Set(packResults[0].files.map((file) => file.path));
       for (const required of ["LICENSE", "README.md", "package.json", "dist/index.js", "dist/index.d.ts"]) {
@@ -171,7 +184,7 @@ test("all published packages remove stale dist output before packing", { concurr
         assert.match(result.stderr, /Usage: commitatlas generate/);
       }
     } finally {
-      rmSync(marker, { force: true });
+      for (const marker of markers) rmSync(marker, { force: true });
     }
   }
 });
