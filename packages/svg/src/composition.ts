@@ -123,7 +123,7 @@ export function renderComposition(
   }).join("");
   const title = `Composition: ${rendered.map(item => item.title).join(" · ")}`;
   const description = rendered.map((item, index) => `Slot ${index + 1} of ${rendered.length}, ${item.title}. ${item.description}`).join(" ");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${sceneEscapeXml(title)}" viewBox="0 0 ${grid.width} ${height}">` +
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${sceneEscapeXml(title)}" width="${grid.width}" height="${height}" viewBox="0 0 ${grid.width} ${height}">` +
     `<title>${sceneEscapeXml(title)}</title><desc>${sceneEscapeXml(description)}</desc>${body}</svg>`;
 
   const ids = parseSceneXml(svg).nodes.map(node => node.attrs.id).filter(value => value !== undefined);

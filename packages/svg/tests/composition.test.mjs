@@ -20,6 +20,7 @@ test("each slot is the scene engine's own output, moved into its cell", () => {
   const root = assertWellFormedXml(result.svg).root;
   assert.equal(root.attrs.role, "img");
   assert.equal(root.attrs.viewBox, `0 0 980 ${Math.ceil(Math.max(...result.slots.map(slot => slot.y + slot.height)))}`);
+  assert.deepEqual([root.attrs.width, root.attrs.height], root.attrs.viewBox.split(" ").slice(2), "an <img> without a set size gets the real one");
   const nested = slots(result.svg);
   assert.equal(nested.length, 3);
   nested.forEach((node, index) => {
