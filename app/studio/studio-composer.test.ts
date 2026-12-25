@@ -10,7 +10,7 @@ import { COMPOSITION_LAYOUTS, compositionSlotCount, getScene, listScenes, MOTION
 import { compositionSlotLayouts, renameSceneNamespace } from "@/packages/svg/src/composition-document";
 import { parseStaticConfig } from "@/packages/static/src/config";
 import {
-  COMPOSER_LAYOUT_LABELS, composerConfig, composerIdIssue, composerMarkdown, composerPacks, composerSceneUrls, composeStudioScenes,
+  COMPOSER_LAYOUT_LABELS, composerConfig, composerIdIssue, composerMarkdown, composerMotionIssue, composerPacks, composerSceneUrls, composeStudioScenes,
   REGISTERED_SCENE_IDS, STARTER_COMPOSITION, withComposerLayout, withComposerSlot, type ComposerDraft,
 } from "./studio-composer";
 import { STUDIO_SCENE_IDS, type StudioRouteOptions } from "./studio-urls";
@@ -84,24 +84,41 @@ test("moving a scene to another namespace changes names and never text", () => {
     '<svg id="ca-12-static-slot1-1-a-x" class="ca-12-static-slot1-1-a-y" aria-label="ca-6-hosted-1-a"><style>.ca-12-static-slot1-1-a-y{animation:ca-12-static-slot1-1-a-k 1s}</style><path fill="url(#ca-12-static-slot1-1-a-p)" d="M0 0"/><text>ca-6-hosted-1-a</text></svg>');
 });
 
-test("the generated config parses in the static generator and names the files the Markdown shows", () => {
-  for (const theme of ["ember", "aurora", "midnight", "paper"]) {
-    const draft = withComposerSlot(withComposerSlot(STARTER_COMPOSITION, 1, { motion: "none" }), 2, { motion: "ambient" });
-    const raw = JSON.parse(composerConfig(draft, { theme, motion: "ambient" })) as Record<string, unknown>;
-    const config = parseStaticConfig({ version: 1, user: "octocat", projects: [{ repo: "octocat/Hello-World", label: "Hello", lifecycle: "active" }], ...raw });
-    assert.deepEqual(config.compositions, [{ id: "profile-hero", layout: "hero-pair",
-      slots: [{ scene: "activity-terrain" }, { scene: "evidence-coverage", motion: "none" }, { scene: "chronograph" }] }], "only real overrides are written");
-    assert.equal(config.reducedMotion, true);
-    const dirs = [config.outputDir, ...config.themes.map(item => item.outputDir)];
-    const markdown = composerMarkdown(draft, { theme });
-    const files = [...markdown.matchAll(/(?:srcset|src)="([^"]+)"/gu)].map(match => match[1]!);
-    assert.deepEqual([...new Set(files)].sort(), dirs.flatMap(dir => [`${dir}/scene-profile-hero.still.svg`, `${dir}/scene-profile-hero.svg`]).sort());
-    const media = [...markdown.matchAll(/media="([^"]+)"/gu)].map(match => match[1]!);
-    assert.deepEqual(media.map(item => item.includes("reduced-motion")), [true, true, false, false], "still twins are offered first");
-    // Each source points at the directory of its own scheme.
-    const light = theme === "paper" ? "assets/commitatlas" : "assets/commitatlas/light";
-    for (const line of markdown.split("\n").filter(item => item.includes("scheme: light"))) assert.ok(line.includes(`srcset="${light}/scene-`), line);
+const base = { version: 1, user: "octocat", outputDir: "assets/commitatlas", projects: [{ repo: "octocat/Hello-World", label: "Hello", lifecycle: "active" }] };
+
+test("the copied block works in any file that already works, and leaves its other settings alone", () => {
+  const block = JSON.parse(composerConfig(STARTER_COMPOSITION, { motion: "subtle" })) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(block), ["reducedMotion", "compositions"]);
+  let files = 0;
+  for (const scene of listScenes()) for (const motion of scene.supportedMotion) for (const scenePack of scene.supportedPacks) {
+    const file = { ...base, theme: "midnight", motion, scenePack, scenes: [scene.id], themes: [{ theme: "paper", outputDir: "out/light" }],
+      ...(scene.id === "identity-beacon" ? { identity: { name: "Someone" } } : {}) };
+    const before = parseStaticConfig(file), after = parseStaticConfig({ ...file, ...block });
+    assert.deepEqual({ ...after, reducedMotion: before.reducedMotion, compositions: before.compositions }, before, `${scene.id}/${motion}/${scenePack}`);
+    assert.equal(after.compositions?.length, 1);
+    files += 1;
   }
+  assert.ok(files > listScenes().length);
+});
+
+test("the copied block draws exactly the slots that were previewed, and the Markdown names its files", async () => {
+  const draft = withComposerSlot(withComposerSlot(STARTER_COMPOSITION, 1, { motion: "none" }), 2, { motion: "subtle" });
+  const config = parseStaticConfig({ ...base, theme: "ember", motion: "cinematic", ...JSON.parse(composerConfig(draft, { motion: "ambient" })) as object });
+  assert.deepEqual(config.compositions![0]!.slots.map(item => item.motion), ["ambient", "none", "subtle"]);
+  const context = { theme: "ember", pack: config.scenePack!, motion: config.motion, backend: MOTION_BACKEND_DEFAULTS["github-readme"], instanceNamespace: "static" } as const;
+  assert.equal(renderComposition(config.compositions![0]!, toSceneInputs(snapshot, { demo: true }), context).svg, (await compose(draft)).svg);
+  const files = [...composerMarkdown(draft).matchAll(/(?:srcset|src)="([^"]+)"/gu)].map(match => match[1]!);
+  assert.deepEqual(files, [`${config.outputDir}/scene-profile-hero.still.svg`, `${config.outputDir}/scene-profile-hero.svg`]);
+});
+
+test("the Studio and the generator refuse the same motion", () => {
+  for (const layout of COMPOSITION_LAYOUTS) for (const motion of ["none", "subtle", "ambient"] as const) for (const scene of STUDIO_SCENE_IDS) {
+    const draft = withComposerSlot(withComposerLayout(STARTER_COMPOSITION, layout), 0, { scene });
+    const parse = () => parseStaticConfig({ ...base, ...JSON.parse(composerConfig(draft, { motion })) as object });
+    if (composerMotionIssue(draft, motion) === null) assert.doesNotThrow(parse, `${layout}/${motion}/${scene}`);
+    else assert.throws(parse, /looping group budget exceeded/u, `${layout}/${motion}/${scene}`);
+  }
+  assert.match(composerMotionIssue(withComposerLayout(STARTER_COMPOSITION, "quad"), "ambient")!, /can reach 7 looping groups and the limit is 6/u);
 });
 
 test("layout and scene changes keep a valid draft", () => {

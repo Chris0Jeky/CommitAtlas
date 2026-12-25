@@ -307,6 +307,9 @@ as `scene-<id>.svg` beside the ordinary scenes:
   change; a row is as tall as its tallest slot.
 - One budget covers the whole image: 120 KiB, 96 animated elements and 6 looping groups. Going over
   stops generation with an error that names the total. Setting `"motion": "none"` on a slot frees its share.
+- Looping groups are also checked when the config is read, at the most each scene can use. Some scenes move
+  less on some days (a stale Lens projection stands still), so a config that could go over is refused at once
+  and never stops a later scheduled run for that reason.
 - `reducedMotion: true` adds `scene-<id>.still.svg`. The Action's `scenes` and `scene-stills` outputs
   list compositions with the scenes.
 
@@ -316,5 +319,6 @@ enabled, its still twin. There is no hosted composition route.
 The Studio's **Compose several scenes into one image** panel writes this block for you. It loads the four
 hosted scenes, lays them out in the browser with the generator's own layout code, and shows the totals
 against the budget. Once the image has loaded it offers the config block and `<picture>` Markdown for the
-files, with the still twins first. Scenes without a hosted route, such as the Lens ones, can be added to
+files, with the still twin first. The block states each slot's own motion, so adding it leaves the file's
+`motion`, `theme` and output folders alone, and the image takes the file's theme. Scenes without a hosted route, such as the Lens ones, can be added to
 the config by hand; the Studio cannot preview them.

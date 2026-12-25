@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import * as svg from "../dist/index.js";
+import { SCENE_LOOPING_GROUPS } from "../dist/composition-document.js";
 import { parseSceneXml, sceneVisibleText, sceneXmlText } from "../dist/scene-svg.js";
 import { assertWellFormedXml, SCENE_INJECTION, stripSceneMotion } from "./scene-harness.mjs";
 import { sceneInputs } from "./scene.fixture.mjs";
+import { demoContributions, demoProjects } from "../../github/dist/index.js";
+import { calculateContributionMetrics } from "../../core/dist/index.js";
 import { maximumSignatureProjection, signatureInputs } from "./signature.fixture.mjs";
 
 const context = { theme: "ember", pack: "survey", motion: "none", backend: "smil", motionTarget: "github-readme", instanceNamespace: "test" };
@@ -100,7 +103,7 @@ test("the title names every slot, the description carries every reading, and eac
 });
 
 test("an unavailable slot shows its own unavailable plate and keeps every cell in place", () => {
-  const mixed = of("quad", "craft-ring", "chronograph", "activity-terrain", "quiet-craft");
+  const mixed = of("quad", "craft-ring", { scene: "chronograph", motion: "none" }, "activity-terrain", "quiet-craft");
   const ready = render(mixed), missing = render(mixed, { motion: "ambient" }, sceneInputs());
   assert.deepEqual(ready.slots.map(slot => slot.unavailable), [false, false, false, false]);
   assert.deepEqual(missing.slots.map(slot => slot.unavailable), [true, false, false, true]);
@@ -136,7 +139,11 @@ test("slot overrides change only their slot", () => {
 
 test("the combined budget is summed over slots and overruns fail by name, dropping nothing", () => {
   const four = of("quad", "constellation", "craft-ring", "signature", "quiet-craft");
-  assert.throws(() => render(four, { motion: "ambient" }), /^Error: composition profile-hero: looping group budget exceeded \(7 of 6\)$/u);
+  // Refused whatever today's data is: fresh, stale and missing projections all give the same answer.
+  for (const inputs of [signatureInputs(), signatureInputs({ ageDays: 55 }), signatureInputs({ ageDays: 91 }), sceneInputs()]) {
+    assert.throws(() => render(four, { motion: "ambient" }, inputs), /^Error: composition profile-hero: looping group budget exceeded \(its scenes can reach 7 of 6\); set a slot's motion to none$/u);
+  }
+  assert.doesNotThrow(() => render(four));
   const fits = render({ ...four, slots: [{ scene: "constellation", motion: "none" }, ...four.slots.slice(1)] }, { motion: "ambient" });
   assert.equal(fits.counters.loopingGroups, 5);
   assert.equal(fits.counters.bytes, new TextEncoder().encode(fits.svg).length);
@@ -151,6 +158,33 @@ test("the combined budget is summed over slots and overruns fail by name, droppi
   } });
   assert.ok(render(of("pair", "narrative", "narrative"), {}, heavy).counters.bytes < svg.SCENE_MOTION_BUDGET.bytes);
   assert.throws(() => render(of("quad", "narrative", "narrative", "narrative", "narrative"), {}, heavy), /^Error: composition profile-hero: byte budget exceeded \(\d+ of 122880\)$/u);
+});
+
+test("the looping limits are exactly what each scene reaches, and count every loop its source names", async () => {
+  const names = ["one", "two", "three", "four"], full = sceneInputs(), now = new Date(full.snapshot.freshness.generatedAt);
+  const contributions = demoContributions("scene-demo", 365, now);
+  full.snapshot.contributions = contributions;
+  full.snapshot.metrics = calculateContributionMetrics(contributions.days, { commits: contributions.commits, issues: contributions.issues,
+    pullRequests: contributions.pullRequests, reviews: contributions.reviews, days: 365, asOf: "2026-01-07" });
+  full.snapshot.projects = demoProjects("scene-demo", names, new Map(names.map(name => [name, "active"])), new Map(names.map(name => [name, "ci.yml"])), now);
+  assert.deepEqual(full.snapshot.projects.projects.map(({ ci }) => ci.state), ["passing", "pending", "stale", "failing"]);
+  full.identity = svg.createIdentityConfig({ name: "Ada", focus: ["one", "two"] });
+
+  const directory = new URL("../src/scenes/", import.meta.url);
+  assert.deepEqual(Object.keys(SCENE_LOOPING_GROUPS).sort(), svg.listScenes().map(({ id }) => id));
+  assert.equal((await readdir(directory)).filter(name => name.endsWith(".ts")).length, svg.listScenes().length);
+  for (const scene of svg.listScenes()) {
+    const limits = SCENE_LOOPING_GROUPS[scene.id];
+    for (const motion of ["none", "subtle", "ambient", "cinematic"]) {
+      const counts = scene.supportedMotion.includes(motion) ? [full, signatureInputs()].flatMap(inputs => ["wide", "compact"].flatMap(layout => ["css", "smil"].map(backend =>
+        svg.renderSceneDefinition(scene, inputs, { ...context, motion, layout, backend, seed: "" }).counters.loopingGroups))) : [0];
+      assert.equal(Math.max(...counts), limits[motion] ?? 0, `${scene.id}/${motion}`);
+    }
+    const source = await readFile(new URL(`${scene.id}.ts`, directory), "utf8");
+    const named = new Set([...source.matchAll(/loopGroup: ["']([\w-]+)["']/gu)].map(match => match[1]));
+    if (scene.id === "chronograph") for (const [, name] of /RING_GROUPS = \[([^\]]+)\]/u.exec(source)[1].matchAll(/["']([\w-]+)["']/gu)) named.add(name);
+    assert.equal(Math.max(limits.ambient, limits.cinematic), named.size, `${scene.id}: every loop group in its source is counted`);
+  }
 });
 
 test("invalid compositions fail with an error that names the slot", () => {

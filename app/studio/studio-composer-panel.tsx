@@ -5,7 +5,7 @@ import type { HostedMotionProfile } from "@/packages/svg/src/index";
 import { SCENE_MOTION_BUDGET } from "@/packages/svg/src/motion/profile";
 import { COMPOSITION_LAYOUTS, compositionSlotLayouts, type CompositionLayout } from "@/packages/svg/src/composition-document";
 import {
-  COMPOSER_LAYOUT_LABELS, COMPOSER_MOTIONS, composerConfig, composerIdIssue, composerMarkdown, composerPacks, composerSceneUrls,
+  COMPOSER_LAYOUT_LABELS, COMPOSER_MOTIONS, composerConfig, composerIdIssue, composerMarkdown, composerMotionIssue, composerPacks, composerSceneUrls,
   composeStudioScenes, STARTER_COMPOSITION, withComposerLayout, withComposerSlot,
   type ComposedPreview, type ComposerDraft,
 } from "./studio-composer";
@@ -30,12 +30,12 @@ export function StudioComposer({ options, revision, current }: PanelProps) {
   const [attempt, setAttempt] = useState(0);
   const [approved, setApproved] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-  const idIssue = composerIdIssue(draft.id);
+  const idIssue = composerIdIssue(draft.id), motionIssue = composerMotionIssue(draft, options.motion);
   const urls = useMemo(() => composerSceneUrls(draft, options, view !== "profile"), [draft, options, view]);
   // The name reaches only the config and the file names, so typing it reloads nothing.
   const token = JSON.stringify([revision, urls, draft.layout, attempt]);
-  const ready = current && !idIssue && view === "profile" && approved === token;
-  const config = composerConfig(draft, options), markdown = composerMarkdown(draft, options);
+  const ready = current && !idIssue && !motionIssue && view === "profile" && approved === token;
+  const config = composerConfig(draft, options), markdown = composerMarkdown(draft);
 
   function choose(next: ScenePreviewView) { setView(next); setAttempt(value => value + 1); }
   async function copy(text: string, name: string) {
@@ -88,7 +88,8 @@ export function StudioComposer({ options, revision, current }: PanelProps) {
         ))}
         {open && <>
           <StudioImageTools title="Composition" view={view} choose={choose} />
-          <ComposedImage key={token} draft={draft} urls={urls} token={token} view={view} onApproved={setApproved} />
+          {motionIssue && view === "profile" ? <p className="scene-preview-status" role="status">{motionIssue}</p> :
+          <ComposedImage key={token} draft={draft} urls={urls} token={token} view={view} onApproved={setApproved} />}
         </>}
         <div className="markdown-panel">
           <div><p>Config for .commitatlas.json</p><button type="button" disabled={!ready} onClick={() => copy(config, "Config")}>Copy config</button></div>
@@ -96,7 +97,9 @@ export function StudioComposer({ options, revision, current }: PanelProps) {
           <div><p>README Markdown for the written files</p><button type="button" disabled={!ready} onClick={() => copy(markdown, "Markdown")}>Copy composition Markdown</button></div>
           <textarea aria-label="Generated composition Markdown" readOnly value={ready ? markdown : ""} placeholder="Appears once the composed image has loaded." />
           <small>{!current ? "Run Preview so the composition uses the settings above."
-            : "Merge the config into your own file. If your outputDir differs, change the paths in the Markdown to match."}</small>
+            : "Add these two fields to your own file. If it already has compositions, add this one to the list. The image is drawn in your file's own theme, and reducedMotion also writes a still copy of your other scenes."}</small>
+          <small>The Markdown expects outputDir to be assets/commitatlas. If yours differs, change its paths.</small>
+          {options.demo && <small>This preview uses made-up data. The generator draws your own.</small>}
           <small role="status">{notice}</small>
         </div>
       </div>
@@ -106,7 +109,7 @@ export function StudioComposer({ options, revision, current }: PanelProps) {
 
 interface ImageProps {
   readonly draft: ComposerDraft; readonly urls: readonly string[]; readonly token: string; readonly view: ScenePreviewView;
-  readonly onApproved: (token: string) => void;
+  readonly onApproved: (token: string | null) => void;
 }
 /** Keyed by its token: each configuration, view and replay loads once and owns its object URL. */
 function ComposedImage({ draft, urls, token, view, onApproved }: ImageProps) {
@@ -116,6 +119,8 @@ function ComposedImage({ draft, urls, token, view, onApproved }: ImageProps) {
   // Fixed for this mount: a new name must not start the requests again.
   const [request] = useState({ draft, urls });
   useEffect(() => {
+    // Approval belongs to one load. The same settings can come back after a change, so the last one ends here.
+    onApproved(null);
     let objectUrl: string | undefined;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20_000);
@@ -135,8 +140,8 @@ function ComposedImage({ draft, urls, token, view, onApproved }: ImageProps) {
           : "UNAVAILABLE. One of the scenes could not be loaded, so nothing was composed.");
       })
       .finally(() => clearTimeout(timeout));
-    return () => { clearTimeout(timeout); controller.abort("unmounted"); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [request]);
+    return () => { onApproved(null); clearTimeout(timeout); controller.abort("unmounted"); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [onApproved, request]);
   const preview = composed?.preview;
   function loaded(event: SyntheticEvent<HTMLImageElement>) {
     if (!(event.currentTarget.naturalWidth > 0 && event.currentTarget.naturalHeight > 0)) { setFailure("UNAVAILABLE. The composed image did not decode."); return; }

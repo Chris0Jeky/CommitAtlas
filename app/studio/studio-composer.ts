@@ -1,10 +1,10 @@
 import type { HostedMotionProfile, ScenePack } from "@/packages/svg/src/index";
 import {
-  assembleComposition, compositionSlotCount, compositionSlotLayouts, compositionSlotNamespace, isCompositionId, renameSceneNamespace,
+  assembleComposition, compositionLoopingGroups, compositionSlotCount, compositionSlotLayouts, compositionSlotNamespace, isCompositionId, renameSceneNamespace,
   type AssembledComposition, type CompositionLayout,
 } from "@/packages/svg/src/composition-document";
+import { SCENE_MOTION_BUDGET } from "@/packages/svg/src/motion/profile";
 import { HOSTED_SCENE_PACKS, isHostedSceneId } from "@/lib/hosted-scene-catalog";
-import { isLightCardTheme, THEME_PAIRS } from "./studio-markdown";
 import { buildStudioSceneUrl, type StudioRouteOptions } from "./studio-urls";
 import { readStudioScenePreview, type ScenePreviewState } from "./studio-scene-preview";
 
@@ -68,6 +68,14 @@ export function composerIdIssue(id: string): string | null {
   return null;
 }
 
+/** The generator refuses what its scenes could reach on a busier day, so the Studio says so first. */
+export function composerMotionIssue(draft: ComposerDraft, motion: HostedMotionProfile = "none"): string | null {
+  const loops = compositionLoopingGroups(draft.slots.map(item => ({ scene: item.scene, motion: item.motion ?? motion })));
+  return loops > SCENE_MOTION_BUDGET.loopingGroups
+    ? `Too much motion for one image: these scenes can reach ${loops} looping groups and the limit is ${SCENE_MOTION_BUDGET.loopingGroups}. Set a slot's motion to Still.`
+    : null;
+}
+
 /** One hosted request per slot, for the README timing that the static generator also uses. */
 export function composerSceneUrls(draft: ComposerDraft, options: StudioRouteOptions, still = false): readonly string[] {
   return compositionSlotLayouts(draft.layout).map((layout, index) => {
@@ -95,43 +103,28 @@ export async function composeStudioScenes(draft: ComposerDraft, responses: reado
   return { ...assembleComposition(draft.id, draft.layout, parts), state };
 }
 
-function outputDirs(theme: string): readonly { readonly theme: string; readonly dir: string }[] {
-  const partner = THEME_PAIRS[theme];
-  return [{ theme, dir: OUTPUT_DIR }, ...(partner ? [{ theme: partner, dir: `${OUTPUT_DIR}/${isLightCardTheme(partner) ? "light" : "dark"}` }] : [])];
-}
-
-/** Fields to merge into `.commitatlas.json`. Slot overrides appear only where they differ. */
-export function composerConfig(draft: ComposerDraft, options: { readonly theme: string; readonly motion?: HostedMotionProfile }): string {
-  const [main, ...others] = outputDirs(options.theme);
-  const motion = options.motion ?? "none";
+/**
+ * Fields to add to a working `.commitatlas.json`. Every slot states its own motion and pack, so the block
+ * neither needs nor changes the file's `theme`, `motion`, `scenePack` or output folders: a file-wide motion
+ * could stop another selected scene that does not support it.
+ */
+export function composerConfig(draft: ComposerDraft, options: { readonly motion?: HostedMotionProfile }): string {
   return JSON.stringify({
-    theme: main!.theme,
-    outputDir: main!.dir,
-    themes: others.map(({ theme, dir }) => ({ theme, outputDir: dir })),
-    motion,
     reducedMotion: true,
     compositions: [{
       id: draft.id,
       layout: draft.layout,
-      slots: draft.slots.map(item => ({
-        scene: item.scene,
-        ...(item.motion !== null && item.motion !== motion ? { motion: item.motion } : {}),
-        ...(item.pack !== "survey" ? { pack: item.pack } : {}),
-      })),
+      slots: draft.slots.map(item => ({ scene: item.scene, motion: item.motion ?? options.motion ?? "none", pack: item.pack })),
     }],
   }, null, 2);
 }
 
-/** Markdown for the files that config writes, still twins first as the static guide asks. */
-export function composerMarkdown(draft: ComposerDraft, options: { readonly theme: string }): string {
-  const files = outputDirs(options.theme), path = (dir: string, still: boolean) => `${dir}/scene-${draft.id}${still ? ".still" : ""}.svg`;
-  const scheme = (theme: string) => `(prefers-color-scheme: ${isLightCardTheme(theme) ? "light" : "dark"})`;
-  const label = `CommitAtlas composition ${draft.id}`;
+/** Markdown for the files that block writes in the main output folder, still twin first as the static guide asks. */
+export function composerMarkdown(draft: ComposerDraft): string {
   return [
     "<picture>",
-    ...files.map(({ theme, dir }) => `  <source media="(prefers-reduced-motion: reduce) and ${scheme(theme)}" srcset="${path(dir, true)}">`),
-    ...files.map(({ theme, dir }) => `  <source media="${scheme(theme)}" srcset="${path(dir, false)}">`),
-    `  <img alt="${label}" src="${path(files[0]!.dir, false)}">`,
+    `  <source media="(prefers-reduced-motion: reduce)" srcset="${OUTPUT_DIR}/scene-${draft.id}.still.svg">`,
+    `  <img alt="CommitAtlas composition ${draft.id}" src="${OUTPUT_DIR}/scene-${draft.id}.svg">`,
     "</picture>",
   ].join("\n");
 }

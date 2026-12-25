@@ -1,9 +1,10 @@
 import { getScene, renderSceneDefinition } from "./scene.js";
 import type { RenderContext, SceneInputs, ScenePack, SceneRenderResult } from "./scene.js";
 import {
-  assembleComposition, compositionSlotCount, compositionSlotLayouts, compositionSlotNamespace, isCompositionId, isCompositionLayout,
+  assembleComposition, compositionLoopingGroups, compositionSlotCount, compositionSlotLayouts, compositionSlotNamespace, isCompositionId, isCompositionLayout,
 } from "./composition-document.js";
 import type { AssembledComposition, CompositionLayout } from "./composition-document.js";
+import { SCENE_MOTION_BUDGET } from "./motion/profile.js";
 import type { MotionProfile } from "./motion/profile.js";
 
 export interface CompositionSlot {
@@ -40,6 +41,10 @@ export function validateComposition(composition: SceneComposition, defaults: { r
     if (!definition) throw new Error(`${at}: unknown scene`);
     if (!definition.supportedPacks.includes(slot.pack ?? defaults.pack)) throw new Error(`${at}: unsupported pack for ${definition.id}`);
     if (!definition.supportedMotion.includes(slot.motion ?? defaults.motion)) throw new Error(`${at}: unsupported motion for ${definition.id}`);
+  }
+  const loops = compositionLoopingGroups(slots.map(slot => ({ scene: slot.scene, motion: slot.motion ?? defaults.motion })));
+  if (loops > SCENE_MOTION_BUDGET.loopingGroups) {
+    throw new Error(`composition ${id}: looping group budget exceeded (its scenes can reach ${loops} of ${SCENE_MOTION_BUDGET.loopingGroups}); set a slot's motion to none`);
   }
 }
 

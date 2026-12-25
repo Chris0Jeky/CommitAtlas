@@ -47,6 +47,28 @@ export function compositionSlotNamespace(instanceNamespace: string, index: numbe
   return `${instanceNamespace}-slot${index + 1}`;
 }
 
+/**
+ * The most looping groups each built-in scene can use. The real number depends on the day's data: a stale
+ * Lens projection stands still and a pending build adds a pulse. `ambient` and `cinematic` are the only
+ * looping profiles. A test holds this table against the scene sources and their rendered counters.
+ */
+export const SCENE_LOOPING_GROUPS: Readonly<Record<string, Readonly<{ ambient: number; cinematic: number }>>> = Object.freeze({
+  "activity-terrain": { ambient: 1, cinematic: 0 }, chronograph: { ambient: 3, cinematic: 0 }, constellation: { ambient: 2, cinematic: 0 },
+  "contribution-city": { ambient: 2, cinematic: 3 }, "craft-ring": { ambient: 2, cinematic: 0 }, "delivery-loop": { ambient: 1, cinematic: 0 },
+  "evidence-coverage": { ambient: 1, cinematic: 0 }, "identity-beacon": { ambient: 2, cinematic: 1 }, "lifecycle-map": { ambient: 2, cinematic: 0 },
+  narrative: { ambient: 1, cinematic: 0 }, nebula: { ambient: 1, cinematic: 0 }, "quiet-craft": { ambient: 1, cinematic: 0 },
+  reactor: { ambient: 3, cinematic: 0 }, signature: { ambient: 2, cinematic: 0 }, "system-weather": { ambient: 1, cinematic: 0 },
+});
+/**
+ * The looping groups these slots can reach together. Checked before any data is read, so a composition
+ * that would pass today and stop the generator tomorrow is refused on day one. A scene registered by a
+ * caller counts 0 here and is still checked after it renders.
+ */
+export function compositionLoopingGroups(slots: readonly { readonly scene: string; readonly motion: string }[]): number {
+  return slots.reduce((total, { scene, motion }) => total +
+    (motion === "ambient" || motion === "cinematic" ? SCENE_LOOPING_GROUPS[scene]?.[motion] ?? 0 : 0), 0);
+}
+
 /** One finished scene document, rendered in its slot's layout and namespace. */
 export interface CompositionPart {
   readonly scene: string;

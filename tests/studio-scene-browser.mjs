@@ -396,8 +396,8 @@ try {
   await composer.getByLabel("Slot 1 motion").selectOption("ambient");
   await composer.getByLabel("Slot 2 motion").selectOption("ambient");
   await composer.getByLabel("Slot 3 motion").selectOption("ambient");
-  await composer.getByText("looping group budget exceeded (9 of 6)", { exact: false }).waitFor({ timeout: 30_000 });
-  assert.equal(await composition.getAttribute("data-composition-preview"), "failed");
+  await composer.getByText("these scenes can reach 9 looping groups", { exact: false }).waitFor({ timeout: 30_000 });
+  assert.equal(await composition.count(), 0, "a refused composition shows no image");
   assert.equal(await config.inputValue(), "");
   await composer.getByLabel("Slot 1 motion").selectOption("none");
   await composed();

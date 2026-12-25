@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { generateStaticFromSnapshot, generatedScenePaths, generatedSceneStillPaths, parseStaticConfig, renderStaticArtifacts } from "../dist/index.js";
+import { computeLensProjectionHash } from "../../core/dist/lens-projection.js";
 import { demoProjects } from "../../github/dist/index.js";
 import { stripSceneMotion } from "../../svg/tests/scene-harness.mjs";
 import { signatureInputs, signatureProjection } from "../../svg/tests/signature.fixture.mjs";
@@ -16,11 +17,11 @@ const raw = (extra = {}) => ({ version: 1, user: "scene-demo", cards: ["profile"
   lens: { path: "lens.json" }, theme: "ember", motion: "ambient", outputDir: "output/dark",
   themes: [{ theme: "paper", outputDir: "output/light" }], compositions: [HERO], ...extra });
 const configuration = extra => parseStaticConfig(raw(extra));
-async function temporary(run) {
+async function temporary(run, projection = signatureProjection) {
   const root = await mkdtemp(path.join(os.tmpdir(), "commitatlas-compositions-"));
   try {
     execFileSync("git", ["init", "-q", root]);
-    await writeFile(path.join(root, "lens.json"), JSON.stringify(signatureProjection));
+    await writeFile(path.join(root, "lens.json"), JSON.stringify(projection));
     execFileSync("git", ["-C", root, "add", "lens.json"]);
     await run(root);
   } finally { await rm(root, { recursive: true, force: true }); }
@@ -99,9 +100,22 @@ test("invalid compositions fail config validation, parsed or programmatic", () =
   ]) assert.throws(() => renderStaticArtifacts(snapshot, { ...configuration(), ...extra }), error);
 });
 
-test("a combined budget overrun stops generation before anything is written", async () => temporary(async root => {
+test("a composition that could pass the looping limit is refused when the config is read", () => {
   const slots = ["constellation", "craft-ring", "signature", "quiet-craft"].map(scene => ({ scene }));
-  const config = configuration({ compositions: [{ id: "wall", layout: "quad", slots }] });
-  await assert.rejects(generateStaticFromSnapshot({ root, config, snapshot: signatureInputs().snapshot }), /composition wall: looping group budget exceeded \(7 of 6\)/u);
-  await assert.rejects(readFile(path.join(root, "output/dark/manifest.json")), { code: "ENOENT" });
-}));
+  const wall = extra => ({ compositions: [{ id: "wall", layout: "quad", slots }], ...extra });
+  assert.throws(() => configuration(wall()), /composition wall: looping group budget exceeded \(its scenes can reach 7 of 6\)/u);
+  assert.doesNotThrow(() => configuration(wall({ motion: "none" })));
+  assert.doesNotThrow(() => configuration({ compositions: [{ id: "wall", layout: "quad", slots: [{ ...slots[0], motion: "none" }, ...slots.slice(1)] }] }));
+});
+
+test("a combined byte overrun stops generation before anything is written", async () => {
+  const text = length => "&界".repeat(length / 2), projection = structuredClone(signatureProjection);
+  projection.privacyNote = text(240);
+  projection.narratives = [1, 2, 3].map(order => ({ order, title: text(80), body: text(280), limitation: text(200) }));
+  projection.provenance.projectionHash = computeLensProjectionHash(projection);
+  await temporary(async root => {
+    const config = configuration({ compositions: [{ id: "wall", layout: "quad", slots: Array.from({ length: 4 }, () => ({ scene: "narrative" })) }] });
+    await assert.rejects(generateStaticFromSnapshot({ root, config, snapshot: signatureInputs().snapshot }), /composition wall: byte budget exceeded \(\d+ of 122880\)/u);
+    await assert.rejects(readFile(path.join(root, "output/dark/manifest.json")), { code: "ENOENT" });
+  }, projection);
+});
