@@ -374,6 +374,23 @@ try {
   assert.notEqual(await config.inputValue(), "");
   scenarios.push("Composer lays out hosted scenes at desktop/mobile widths, withholds output for a taken name or a still twin, and approves the loaded profile image");
 
+  // Change a slot and change it back before the first change has loaded, then let that reload fail.
+  const firstScene = composer.getByLabel("Slot 1 scene");
+  const originalScene = await firstScene.inputValue();
+  fault = "delay";
+  delayed = new Promise(resolve => { releaseDelayed = resolve; });
+  await firstScene.selectOption("lifecycle-map");
+  fault = "html";
+  await firstScene.selectOption(originalScene);
+  await composer.getByText("UNAVAILABLE. One of the scenes", { exact: false }).waitFor({ timeout: 30_000 });
+  assert.equal(await config.inputValue(), "", "an earlier load of the same settings does not approve a failed one");
+  for (const button of ["Copy config", "Copy composition Markdown"]) assert.equal(await composer.getByRole("button", { name: button }).isEnabled(), false, button);
+  releaseDelayed(); fault = "none";
+  await composer.getByRole("button", { name: "Replay" }).click();
+  await composed();
+  assert.notEqual(await config.inputValue(), "");
+  scenarios.push("Composer withholds copying when a reload of already approved settings fails");
+
   await composer.getByLabel("Grid", { exact: true }).selectOption("column");
   for (const slot of [1, 2, 3]) await composer.getByLabel(`Slot ${slot} scene`).selectOption("chronograph");
   await composer.getByLabel("Slot 1 motion").selectOption("ambient");
