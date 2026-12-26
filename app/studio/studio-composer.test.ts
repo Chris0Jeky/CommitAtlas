@@ -148,3 +148,21 @@ test("the browser half of the Composer pulls in no renderer", () => {
     for (const [statement, from] of source.matchAll(/^import (?!type)[\s\S]*?from "([^"]+)"/gmu)) assert.doesNotMatch(from!, /svg\/src\/index|\/scene(?:\.js)?$|packages\/static/u, statement);
   }
 });
+
+test("before the first Preview the Composer says what its config boxes wait for, and its notes do not run together", async () => {
+  // The image can load from the page's starting settings before any Preview, so a box that says
+  // "Appears once the composed image has loaded" under a loaded image tells the visitor nothing.
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { StudioComposer } = await import("./studio-composer-panel");
+  const before = renderToStaticMarkup(createElement(StudioComposer, { options, revision: "r1", current: false }));
+  assert.equal(before.match(/placeholder="Appears after you press Preview atlas, above\."/gu)?.length, 2);
+  assert.match(before, /Press Preview atlas, above, so the composition uses those settings\./u);
+  const after = renderToStaticMarkup(createElement(StudioComposer, { options, revision: "r1", current: true }));
+  assert.equal(after.match(/placeholder="Appears once the composed image has loaded\."/gu)?.length, 2);
+  // Several notes sit side by side under the boxes; inline, they read as one run-on line.
+  const css = readFileSync(new URL("../globals.css", import.meta.url), "utf8");
+  const rules = [...css.matchAll(/\n\.markdown-panel small \{([^}]*)\}/gu)].map(match => match[1]!);
+  assert.ok(rules.length, "the Markdown panel's notes have no rule of their own");
+  assert.ok(rules.some(body => /display:\s*block/u.test(body)), "the Markdown panel's notes are still inline");
+});

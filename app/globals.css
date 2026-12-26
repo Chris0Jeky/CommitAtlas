@@ -1430,7 +1430,7 @@ button, input, select, textarea { font: inherit; }
 .markdown-panel button { min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--chrome) 40%, transparent); color: var(--chrome); background: transparent; font: 500 10px/1 var(--font-geist-mono), monospace; letter-spacing: 0.08em; cursor: pointer; }
 .markdown-panel button:disabled { cursor: not-allowed; opacity: 0.45; }
 .markdown-panel textarea { width: 100%; min-height: 120px; max-height: 200px; margin: 10px 0 7px; padding: 14px; resize: vertical; border: 1px solid var(--hairline); border-radius: 0; color: var(--muted); background: var(--ground); font: 500 10px/1.7 var(--font-geist-mono), monospace; white-space: pre-wrap; word-break: break-all; }
-.markdown-panel small { color: var(--muted); font-size: 10px; }
+.markdown-panel small { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; }
 
 /* ============================================================================
    RESPONSIVE — 4D mobile, 390×844

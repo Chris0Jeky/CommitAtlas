@@ -36,6 +36,8 @@ export function StudioComposer({ options, revision, current }: PanelProps) {
   const token = JSON.stringify([revision, urls, draft.layout, attempt]);
   const ready = current && !idIssue && !motionIssue && view === "profile" && approved === token;
   const config = composerConfig(draft, options), markdown = composerMarkdown(draft);
+  // The image can load before the first Preview, so say what the boxes are really waiting for.
+  const waiting = current ? "Appears once the composed image has loaded." : "Appears after you press Preview atlas, above.";
 
   function choose(next: ScenePreviewView) { setView(next); setAttempt(value => value + 1); }
   async function copy(text: string, name: string) {
@@ -93,10 +95,10 @@ export function StudioComposer({ options, revision, current }: PanelProps) {
         </>}
         <div className="markdown-panel">
           <div><p>Config for .commitatlas.json</p><button type="button" disabled={!ready} onClick={() => copy(config, "Config")}>Copy config</button></div>
-          <textarea aria-label="Generated composition config" readOnly value={ready ? config : ""} placeholder="Appears once the composed image has loaded." />
+          <textarea aria-label="Generated composition config" readOnly value={ready ? config : ""} placeholder={waiting} />
           <div><p>README Markdown for the written files</p><button type="button" disabled={!ready} onClick={() => copy(markdown, "Markdown")}>Copy composition Markdown</button></div>
-          <textarea aria-label="Generated composition Markdown" readOnly value={ready ? markdown : ""} placeholder="Appears once the composed image has loaded." />
-          <small>{!current ? "Run Preview so the composition uses the settings above."
+          <textarea aria-label="Generated composition Markdown" readOnly value={ready ? markdown : ""} placeholder={waiting} />
+          <small>{!current ? "Press Preview atlas, above, so the composition uses those settings."
             : "Add these two fields to your own file. If it already has compositions, add this one to the list. The image is drawn in your file's own theme, and reducedMotion also writes a still copy of your other scenes."}</small>
           <small>The Markdown expects outputDir to be assets/commitatlas. If yours differs, change its paths.</small>
           {options.demo && <small>This preview uses made-up data. The generator draws your own.</small>}
