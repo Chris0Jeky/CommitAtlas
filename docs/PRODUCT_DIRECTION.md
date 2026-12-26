@@ -26,7 +26,7 @@ CommitAtlas must not become a private-data ingestion service, a runtime bridge i
 
 ## Shipped foundation
 
-The v0.4.0 product provides:
+Current `main`, which is ahead of the v0.4.0 release, provides:
 
 - a live Studio with hosted SVG cards and scenes;
 - ten source/static card types through the CLI and pinned Node 24 Action;
