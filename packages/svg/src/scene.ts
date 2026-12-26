@@ -8,9 +8,12 @@ import { signatureScene } from "./scenes/signature.js";
 import { constellationScene } from "./scenes/constellation.js";
 import { craftRingScene } from "./scenes/craft-ring.js";
 import { deliveryLoopScene } from "./scenes/delivery-loop.js";
+import { narrativeScene } from "./scenes/narrative.js";
+import { quietCraftScene } from "./scenes/quiet-craft.js";
 import { contributionCityScene } from "./scenes/contribution-city.js";
 import { reactorScene } from "./scenes/reactor.js";
 import { systemWeatherScene } from "./scenes/system-weather.js";
+import { sceneSentence } from "./scene-text.js";
 import type { PortfolioSnapshot } from "@commit-atlas/github";
 import { COVERAGE_WARNINGS, coverageScorePercentCandidates, LensProjectionError, parseLensProjection, lensProjectionFreshness, type PublicLensProjection as LensProjectionArtifact, type LensProjectionFreshness } from "@commit-atlas/core/lens";
 import type { ThemeName } from "./index.js";
@@ -165,7 +168,7 @@ export function sceneLensDescription(lens: Pick<PublicLensProjection, "coverage"
   if (age && (!Number.isInteger(age.ageDays) || age.ageDays < 0 || !["fresh", "stale", "expired"].includes(age.status))) throw new Error("invalid lens freshness");
   return `Coverage: ${c.complete} complete, ${c.partial} partial, ${c.unavailable} unavailable, ${c.total} total.` +
     (coverage.scorePercent !== undefined ? ` Coverage ${coverage.scorePercent}%.` : "") + ` Privacy: ${validated.privacyNote}` +
-    (c.warnings.length ? ` Warnings: ${c.warnings.join("; ")}.` : "") + (age ? ` ${projectionAgeText(age)}` : "");
+    (c.warnings.length ? ` Warnings: ${c.warnings.map(sceneSentence).join(" ")}` : "") + (age ? ` ${projectionAgeText(age)}` : "");
 }
 export function sceneUnavailable(reason: string): SceneUnavailable {
   return Object.freeze({ state: "unavailable", reason: text(reason, 240, "unavailable reason") });
@@ -207,6 +210,10 @@ function loadBuiltins(): void {
   registry.set(craftRing.id, craftRing);
   const deliveryLoop = definitionSnapshot(deliveryLoopScene) as SceneDefinition<unknown>;
   registry.set(deliveryLoop.id, deliveryLoop);
+  const narrative = definitionSnapshot(narrativeScene) as SceneDefinition<unknown>;
+  registry.set(narrative.id, narrative);
+  const quietCraft = definitionSnapshot(quietCraftScene) as SceneDefinition<unknown>;
+  registry.set(quietCraft.id, quietCraft);
   const city = definitionSnapshot(contributionCityScene) as SceneDefinition<unknown>;
   registry.set(city.id, city);
   const reactor = definitionSnapshot(reactorScene) as SceneDefinition<unknown>;
