@@ -4,7 +4,7 @@ The hosted scene allowlist is a small browser-safe catalogue shared by the route
 Studio. It currently contains evidence coverage, activity terrain, chronograph, and lifecycle map.
 Only registered instrument/map definitions with an explicit catalogue entry are hosted;
 registry and pack-capability parity is tested. Adding a map no longer implicitly widens
-the public endpoint. Other packs stay visibly unsupported until their implementations
+the public endpoint. The Studio shows the other packs but does not let them be chosen until their implementations
 are accepted. The renderer package is not bundled into the browser just to read labels.
 
 ## What authorizes scene Markdown

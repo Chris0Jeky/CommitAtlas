@@ -10,6 +10,10 @@ export const HOSTED_SCENE_PACKS = Object.freeze({
   "evidence-coverage": Object.freeze(["survey"] as const),
   "lifecycle-map": Object.freeze(["survey"] as const),
 });
+/** Whether any hosted scene draws this pack. The Studio offers no pack that would leave every scene blank. */
+export function isDrawnScenePack(pack: string): boolean {
+  return HOSTED_SCENE_IDS.some((id) => (HOSTED_SCENE_PACKS[id] as readonly string[]).includes(pack));
+}
 export function isHostedSceneId(value: string): value is HostedSceneId {
   return (HOSTED_SCENE_IDS as readonly string[]).includes(value);
 }
