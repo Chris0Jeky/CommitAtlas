@@ -15,6 +15,10 @@ export type {
   SceneInputs, RenderContext, SceneDefinition, SceneUnavailable, ScenePack, BudgetClass,
   SceneRenderResult, PublicLensProjection, PublicDemoLensContext, SceneLensProjection, PublicDemoCoverage, LensBasis, ResearchFindingProjection, IdentityConfig,
 } from "./scene.js";
+export { renderComposition, validateComposition } from "./composition.js";
+export { COMPOSITION_LAYOUTS, compositionSlotCount } from "./composition-document.js";
+export type { SceneComposition, CompositionSlot, CompositionContext, CompositionRenderResult } from "./composition.js";
+export type { CompositionLayout, CompositionSlotResult } from "./composition-document.js";
 export { MotionPlan } from "./motion/compiler.js";
 export { MOTION_PRIMITIVES } from "./motion/types.js";
 export type { MotionApplication, MotionParameterMap, MotionPlanOptions, MotionBinding, CompiledMotionPlan } from "./motion/types.js";

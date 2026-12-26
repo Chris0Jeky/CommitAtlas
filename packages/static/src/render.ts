@@ -10,6 +10,7 @@ import type {
 import {
   renderSceneDefinition, MOTION_BACKEND_DEFAULTS,
   renderActivityCard,
+  renderComposition,
   renderAtlasCard,
   renderCadenceCard,
   renderContributionBreakdownCard,
@@ -27,7 +28,7 @@ import {
 } from "@commit-atlas/svg";
 import { beaconSnapshot } from "./beacon-input.js";
 import type { StaticCardName, StaticConfig } from "./config.js";
-import { sceneArtifactName, sceneStillArtifactName, staticSceneOptions, type SceneArtifactName, type SceneStillArtifactName } from "./scene-config.js";
+import { sceneArtifactName, sceneStillArtifactName, staticCompositions, staticSceneOptions, stillComposition, type SceneArtifactName, type SceneStillArtifactName } from "./scene-config.js";
 
 export type StaticStillArtifactName = "atlas-still.svg" | "atlas-compact-still.svg" | "atlas-wide-still.svg" | "activity-still.svg" | SceneStillArtifactName;
 export type StaticArtifactName = `${StaticCardName}.svg` | "atlas-compact.svg" | "atlas-wide.svg" | StaticStillArtifactName | SceneArtifactName;
@@ -96,6 +97,7 @@ export function assembleStaticPortfolio(
 
 export function renderStaticArtifacts(snapshot: PortfolioSnapshot, config: StaticConfig, lens?: SceneLensProjection): StaticSvgArtifacts {
   const scenes = staticSceneOptions(config);
+  const compositions = staticCompositions(config);
   const selected = new Set(config.cards);
   const width = config.layout === "compact" ? 480 : 720;
   const dashboardWidth = config.layout === "compact" ? 480 : 860;
@@ -219,18 +221,25 @@ export function renderStaticArtifacts(snapshot: PortfolioSnapshot, config: Stati
       projectsUnavailable: projectStates.length - projectsWithReleaseEvidence.length,
     }, { ...common, width });
   }
+  const sceneInputs = (id: string) => ({
+    snapshot: id === "identity-beacon" && scenes.identity ? beaconSnapshot(snapshot, config.projects, scenes.identity.focus) : snapshot,
+    ...(lens ? { lens } : {}), ...(scenes.identity ? { identity: scenes.identity } : {}),
+  });
+  const base = {
+    theme: config.theme, pack: scenes.pack, motion: config.motion, backend: MOTION_BACKEND_DEFAULTS["github-readme"], instanceNamespace: "static",
+  } as const;
   for (const definition of scenes.definitions) {
-    const inputs = {
-      snapshot: definition.id === "identity-beacon" && scenes.identity ? beaconSnapshot(snapshot, config.projects, scenes.identity.focus) : snapshot,
-      ...(lens ? { lens } : {}), ...(scenes.identity ? { identity: scenes.identity } : {}),
-    };
-    const context = {
-      theme: config.theme, pack: scenes.pack, motion: config.motion, backend: MOTION_BACKEND_DEFAULTS["github-readme"],
-      layout: config.layout, instanceNamespace: "static", seed: "",
-    } as const;
+    const inputs = sceneInputs(definition.id);
+    const context = { ...base, layout: config.layout, seed: "" } as const;
     artifacts[sceneArtifactName(definition.id)] = renderSceneDefinition(definition, inputs, context).svg;
     if (config.reducedMotion === true) {
       artifacts[sceneStillArtifactName(definition.id)] = renderSceneDefinition(definition, inputs, { ...context, motion: "none" }).svg;
+    }
+  }
+  for (const composition of compositions) {
+    artifacts[sceneArtifactName(composition.id)] = renderComposition(composition, sceneInputs, base).svg;
+    if (config.reducedMotion === true) {
+      artifacts[sceneStillArtifactName(composition.id)] = renderComposition(stillComposition(composition), sceneInputs, base).svg;
     }
   }
   return artifacts;

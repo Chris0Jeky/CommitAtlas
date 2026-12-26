@@ -266,3 +266,59 @@ A complete turnover now requires 149 operations per theme: the fixed inventory, 
 32 new scenes, their still twins, and the manifest. Its bound is 160 operations and 256 KiB per
 four-theme journal, with a separate 96-entry bound on each declared generation. These are test-only
 planning limits; production continues to use the existing integrity-aware v1 publisher.
+
+## Scene compositions
+
+The optional `compositions` list (at most eight) places several registered scenes in one image, written
+as `scene-<id>.svg` beside the ordinary scenes:
+
+```json
+{
+  "motion": "ambient",
+  "compositions": [
+    {
+      "id": "profile-hero",
+      "layout": "hero-pair",
+      "slots": [
+        { "scene": "constellation" },
+        { "scene": "craft-ring" },
+        { "scene": "quiet-craft", "motion": "none" }
+      ]
+    }
+  ]
+}
+```
+
+| Layout | Slots, in order | Canvas width |
+| --- | --- | --- |
+| `pair` | two compact scenes side by side | 980 |
+| `hero-pair` | one wide scene over two compact ones | 980 |
+| `quad` | four compact scenes, two by two | 980 |
+| `stack` | two wide scenes, one above the other | 860 |
+| `column` | three compact scenes in one narrow column | 480 |
+
+- A slot names a scene and may override `motion` and `pack`. The theme is the output's own, and the
+  layout picks each scene's wide or compact form, so the top-level `layout` does not apply here.
+- The id must not be a registered scene id. An unknown scene, a pack or motion the scene does not
+  support, a wrong number of slots or a repeated id fails config validation and names the slot.
+- Every slot is the scene engine's own output with its own ids, so the same scene can appear twice.
+  Each frame keeps its stamp, and the outer `<title>` and `<desc>` carry every slot's text.
+- An unavailable scene draws its own unavailable plate in its slot. Columns, order and widths never
+  change; a row is as tall as its tallest slot.
+- One budget covers the whole image: 120 KiB, 96 animated elements and 6 looping groups. Going over
+  stops generation with an error that names the total. Setting `"motion": "none"` on a slot frees its share.
+- Looping groups are also checked when the config is read, at the most each scene can use. Some scenes move
+  less on some days (a stale Lens projection stands still), so a config that could go over is refused at once
+  and never stops a later scheduled run for that reason.
+- `reducedMotion: true` adds `scene-<id>.still.svg`. The Action's `scenes` and `scene-stills` outputs
+  list compositions with the scenes.
+
+**Profile consumers with an exact artifact allowlist must add `scene-<composition-id>.svg`** and, when
+enabled, its still twin. There is no hosted composition route.
+
+The Studio's **Compose several scenes into one image** panel writes this block for you. It loads the four
+hosted scenes, lays them out in the browser with the generator's own layout code, and shows the totals
+against the budget. Once the image has loaded it offers the config block and `<picture>` Markdown for the
+files, with the still twin first. The block states each slot's own motion, so adding it leaves the file's
+`motion`, `theme` and output folders alone, and the image takes the file's theme. Scenes without a hosted route, such as the Lens ones, can be added to
+the config by hand; the Studio cannot preview them.

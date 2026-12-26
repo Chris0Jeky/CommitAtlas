@@ -8,8 +8,8 @@ import {
   parseManifest,
   type ProjectManifest,
 } from "@commit-atlas/core";
-import type { IdentityConfig, MotionProfile, ScenePack } from "@commit-atlas/svg";
-import { MAX_STATIC_SCENES, STATIC_SCENE_PACKS, staticSceneOptions } from "./scene-config.js";
+import { COMPOSITION_LAYOUTS, type CompositionLayout, type IdentityConfig, type MotionProfile, type SceneComposition, type ScenePack } from "@commit-atlas/svg";
+import { MAX_STATIC_COMPOSITIONS, MAX_STATIC_SCENES, STATIC_SCENE_PACKS, staticCompositions, staticSceneOptions } from "./scene-config.js";
 import { z } from "zod";
 import { configuredBeaconLabels } from "./beacon-input.js";
 
@@ -39,6 +39,7 @@ const RelativePathSchema = z.string().trim().min(1).max(240).refine((value) => {
   return !value.replaceAll("\\", "/").split("/").some((part) => part === "." || part === ".." || part === "");
 }, "Expected a contained relative path");
 
+const MotionSchema = z.enum(["none", "subtle", "ambient", "cinematic"]);
 const RawStaticConfigSchema = z.object({
   version: z.literal(1),
   user: z.string().trim().min(1).max(39),
@@ -48,7 +49,7 @@ const RawStaticConfigSchema = z.object({
     outputDir: RelativePathSchema,
   }).strict()).max(3).default([]),
   days: z.union([z.number().int().min(7).max(730), z.literal("auto")]).default(365),
-  motion: z.enum(["none", "subtle", "ambient", "cinematic"]).default("none"),
+  motion: MotionSchema.default("none"),
   layout: z.enum(["wide", "compact"]).default("wide"),
   responsiveAtlas: z.boolean().default(false),
   reducedMotion: z.boolean().default(false),
@@ -57,6 +58,15 @@ const RawStaticConfigSchema = z.object({
   projects: z.array(z.unknown()).min(1).max(6),
   scenes: z.array(z.string().max(48)).max(MAX_STATIC_SCENES).default([]),
   scenePack: z.enum(STATIC_SCENE_PACKS).default("survey"),
+  compositions: z.array(z.object({
+    id: z.string().max(48),
+    layout: z.enum(COMPOSITION_LAYOUTS as readonly [CompositionLayout, ...CompositionLayout[]]),
+    slots: z.array(z.object({
+      scene: z.string().max(48),
+      motion: MotionSchema.optional(),
+      pack: z.enum(STATIC_SCENE_PACKS).optional(),
+    }).strict()).min(1).max(8),
+  }).strict()).max(MAX_STATIC_COMPOSITIONS).default([]),
   identity: z.unknown().optional(),
   lens: z.object({ path: RelativePathSchema, maxAgeDays: z.number().int().min(1).max(3650).default(45) }).strict().optional(),
   story: z.object({ repo: z.string().trim().min(3).max(140), path: RelativePathSchema }).strict().optional(),
@@ -78,6 +88,8 @@ export interface StaticConfig {
   readonly projects: ProjectManifest["projects"];
   readonly scenes?: readonly string[];
   readonly scenePack?: ScenePack;
+  /** Named grids of registered scenes, each written as `scene-<id>.svg`. */
+  readonly compositions?: readonly SceneComposition[];
   readonly lens?: { readonly path: string; readonly maxAgeDays: number };
   /** Emit `story.json` and `story.html` for one configured project from a tracked history file. */
   readonly story?: { readonly repo: string; readonly path: string };
@@ -98,6 +110,7 @@ export interface LoadedStaticConfig {
 export function parseStaticConfig(input: unknown): StaticConfig {
   const raw = RawStaticConfigSchema.parse(input);
   const sceneOptions = staticSceneOptions(raw);
+  const compositions = staticCompositions(raw);
   const cards = [...new Set(raw.cards)];
   if (cards.length !== raw.cards.length) throw new Error("cards must not contain duplicates");
   if (raw.responsiveAtlas && !cards.includes("atlas")) {
@@ -130,7 +143,8 @@ export function parseStaticConfig(input: unknown): StaticConfig {
     if (!configured) throw new Error("story.repo must name a configured project");
     story = { repo: configured.repo, path: raw.story.path.replaceAll("\\", "/") };
   }
-  if (sceneOptions.identity && sceneOptions.definitions.some(({ id }) => id === "identity-beacon")) {
+  const selectedScenes = [...sceneOptions.definitions.map(({ id }) => id), ...compositions.flatMap(({ slots }) => slots.map(({ scene }) => scene))];
+  if (sceneOptions.identity && selectedScenes.includes("identity-beacon")) {
     configuredBeaconLabels(manifest.projects, sceneOptions.identity.focus);
   }
   return {
@@ -148,6 +162,7 @@ export function parseStaticConfig(input: unknown): StaticConfig {
     projects: manifest.projects,
     scenes: sceneOptions.definitions.map(({ id }) => id),
     scenePack: sceneOptions.pack,
+    compositions,
     ...(raw.lens ? { lens: { path: raw.lens.path.replaceAll("\\", "/"), maxAgeDays: raw.lens.maxAgeDays } } : {}),
     ...(story ? { story } : {}),
     ...(sceneOptions.identity ? { identity: sceneOptions.identity } : {}),

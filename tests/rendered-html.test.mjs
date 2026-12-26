@@ -411,6 +411,10 @@ test("server-renders an honest interactive Studio shell", async () => {
   assert.match(html, /Scenes to show &amp; copy/);
   assert.match(html, /<span>Evidence coverage<\/span>/);
   assert.match(html, /<legend>Preview tools<\/legend>/);
+  assert.match(html, /Compose several scenes into one image/);
+  for (const slot of [1, 2, 3]) for (const field of ["scene", "motion", "pack"]) assert.ok(html.includes(`aria-label="Slot ${slot} ${field}"`), `slot ${slot} ${field}`);
+  for (const button of ["Copy config", "Copy composition Markdown"]) assert.match(html, new RegExp(`<button type="button" disabled="">${button}</button>`));
+  assert.doesNotMatch(html, /scene-profile-hero/, "nothing to copy before the composed image has loaded");
   assert.match(html, /<button type="button"[^>]*>Replay<\/button>/);
   assert.match(html, /<button type="button"[^>]*>Reduced-motion view<\/button>/);
   assert.match(html, /<button type="button"[^>]*>Frame zero<\/button>/);

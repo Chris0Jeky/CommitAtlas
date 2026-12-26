@@ -121,6 +121,16 @@ test("motion none emits no stylesheet, and lifecycle is declared rather than a s
   assert.equal(deliveryLoop.family, "signature");
   assert.equal(deliveryLoop.rung, deliveryLoop.state === "unavailable" ? "unavailable" : "derived");
   assert.equal(deliveryLoop.studioHref, "/studio");
+  const narrative = first.tiles.find((tile) => tile.id === "narrative");
+  assert.ok(narrative);
+  assert.equal(narrative.family, "signature");
+  assert.equal(narrative.rung, narrative.state === "unavailable" ? "unavailable" : "derived");
+  assert.equal(narrative.studioHref, "/studio");
+  const quietCraft = first.tiles.find((tile) => tile.id === "quiet-craft");
+  assert.ok(quietCraft);
+  assert.equal(quietCraft.family, "signature");
+  assert.equal(quietCraft.rung, quietCraft.state === "unavailable" ? "unavailable" : "derived");
+  assert.equal(quietCraft.studioHref, "/studio");
   const chronograph = first.tiles.find((tile) => tile.id === "chronograph");
   assert.ok(chronograph);
   assert.equal(chronograph.studioHref, "/studio?scene=chronograph");

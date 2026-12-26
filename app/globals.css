@@ -1331,6 +1331,15 @@ button, input, select, textarea { font: inherit; }
 .studio-group-body { max-width: 760px; padding: 2px 20px 24px; border-top: 1px solid var(--hairline); }
 .group-help { margin: 16px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .studio-group-body .field-help { margin-top: 16px; }
+.studio-composer { margin-top: 28px; }
+.studio-composer .studio-group-body { max-width: none; display: grid; gap: 16px; }
+.composer-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+.composer-fields label { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12px; line-height: 1.3; }
+.composer-fields input, .composer-fields select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; color: var(--ink); background: var(--ground); font-size: 14px; }
+.composer-fields input[aria-invalid="true"] { border-color: var(--fail-ink); }
+.composer-fields input:focus-visible, .composer-fields select:focus-visible { outline: 2px solid var(--cool-ink); outline-offset: -4px; }
+.composer-slot { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--hairline); }
+.composer-slot legend { padding: 0 6px; color: var(--ink); font-size: 13px; }
 .add-project { min-height: 44px; margin-top: 14px; padding: 0 14px; border: 1px solid var(--line); color: var(--ink); background: transparent; font: 500 12px/1 var(--font-geist-mono), monospace; letter-spacing: 0.08em; cursor: pointer; }
 .add-project:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -1421,7 +1430,7 @@ button, input, select, textarea { font: inherit; }
 .markdown-panel button { min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--chrome) 40%, transparent); color: var(--chrome); background: transparent; font: 500 10px/1 var(--font-geist-mono), monospace; letter-spacing: 0.08em; cursor: pointer; }
 .markdown-panel button:disabled { cursor: not-allowed; opacity: 0.45; }
 .markdown-panel textarea { width: 100%; min-height: 120px; max-height: 200px; margin: 10px 0 7px; padding: 14px; resize: vertical; border: 1px solid var(--hairline); border-radius: 0; color: var(--muted); background: var(--ground); font: 500 10px/1.7 var(--font-geist-mono), monospace; white-space: pre-wrap; word-break: break-all; }
-.markdown-panel small { color: var(--muted); font-size: 10px; }
+.markdown-panel small { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; }
 
 /* ============================================================================
    RESPONSIVE — 4D mobile, 390×844
