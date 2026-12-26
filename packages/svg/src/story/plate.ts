@@ -187,7 +187,12 @@ function formatSpan(recording: StoryRecording): string {
   const days = Math.round(storyDay(recording.span.to) - storyDay(recording.span.from));
   if (!Number.isFinite(days) || days < 0) return "";
   if (days < 45) return `${days} ${days === 1 ? "day" : "days"}`;
-  if (days < 700) { const months = Math.max(1, Math.round(days / 30.44)); return `${months} ${months === 1 ? "month" : "months"}`; }
+  if (days < 700) {
+    // Whole calendar months, never rounded up: the story page beside the chart counts them the same way.
+    const [from, to] = [recording.span.from, recording.span.to].map((date) => date.split("-").map(Number));
+    const months = Math.max(1, (to![0]! - from![0]!) * 12 + to![1]! - from![1]! - (to![2]! < from![2]! ? 1 : 0));
+    return `${months} ${months === 1 ? "month" : "months"}`;
+  }
   return `${(Math.round((days / 365.25) * 10) / 10).toFixed(1)} years`;
 }
 export const group = (value: number): string => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");

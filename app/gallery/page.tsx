@@ -59,7 +59,7 @@ export default function GalleryPage() {
           {gallery.families.map((family, index) => (
             <a href={`#gallery-${family.id}`} key={family.id}>
               <span className="gallery-index-label"><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>{family.title}</span>
-              <span className="gallery-index-count">{family.tiles.length}<span className="sr-only"> outputs</span></span>
+              <span className="gallery-index-count">{family.tiles.length}<span className="sr-only"> {family.tiles.length === 1 ? "output" : "outputs"}</span></span>
             </a>
           ))}
         </nav>
