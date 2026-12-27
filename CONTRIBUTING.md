@@ -49,6 +49,13 @@ The harness emits a JSON check receipt and exits nonzero on failure. It requires
 repository development dependencies, including esbuild, but adds no runtime or default-gate
 browser dependency. `npm run test:studio` remains part of `npm run check`.
 
+## Reduced-motion story player
+
+`node tests/story-player-motion.browser.mjs --playwright-cli /path/to/playwright/cli.js`
+uses a local synthetic recording and counts WebGL draw calls in Chromium. It checks that a
+held slide does not redraw and that the next cue and regular-motion playback still render.
+As with Studio QA, pass `--browser-executable` to use an existing browser. WebGL2 is required.
+
 ## Pull requests
 
 - Use a present-tense Conventional Commit title, such as `feat(cards): add project release signals`.
