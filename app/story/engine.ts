@@ -96,7 +96,16 @@ export class StoryEngine {
     seen.observe(scene);
     signal.addEventListener("abort", () => { size.disconnect(); seen.disconnect(); });
     document.addEventListener("visibilitychange", () => { this.last = 0; this.wake(); }, { signal });
-    this.still.addEventListener("change", () => { this.touch(); }, { signal });
+    this.still.addEventListener("change", () => {
+      this.held = 0;
+      if (this.still.matches) {
+        this.spin = 0;
+        // The cover turns while it waits; a still picture is framed on its moment, so that turn must go.
+        this.idle = 0;
+        if (this.rewind > 0) { this.rewind = 0; this.at = this.score.cues[0]?.start ?? 0; }
+      }
+      this.touch();
+    }, { signal });
     canvas.addEventListener("webglcontextlost", () => {
       this.at = this.score.seconds;
       this.mode = "cover";
@@ -114,7 +123,7 @@ export class StoryEngine {
     scene.addEventListener("pointermove", (event) => {
       if (!this.drag) return;
       const next = this.drag.swing - ((event.clientX - this.drag.x) / Math.max(320, scene.clientWidth)) * 3.4;
-      this.spin = next - this.swing;
+      this.spin = this.still.matches ? 0 : next - this.swing;
       this.swing = next;
       this.touch();
     }, { signal });
@@ -136,6 +145,7 @@ export class StoryEngine {
 
   play(): void {
     if (this.mode === "cover" || this.mode === "ended" || this.at >= this.score.seconds - 0.05) {
+      this.held = 0;
       this.rewind = this.still.matches ? 0 : REWIND;
       this.at = 0;
       if (this.still.matches) this.at = this.score.cues[0]?.start ?? 0;
@@ -161,6 +171,7 @@ export class StoryEngine {
     const target = this.score.cues[Math.min(this.score.cues.length - 1, Math.max(0, cue))];
     if (!target) return;
     this.rewind = 0;
+    this.held = 0;
     this.at = target.start + 0.01;
     this.mode = "paused";
     this.touch();
@@ -179,6 +190,7 @@ export class StoryEngine {
   /** Scrub to a position on the calendar. */
   seek(ring: number): void {
     this.rewind = 0;
+    this.held = 0;
     this.at = ring >= this.rings ? this.score.seconds - 0.1 : this.score.secondsAt(ring);
     this.mode = "paused";
     this.touch();
@@ -206,7 +218,8 @@ export class StoryEngine {
     if (this.mode !== "playing" && !this.dirty && this.last && gap < 0.045) { this.wake(); return; }
     const spent = Math.min(0.1, gap);
     this.last = time;
-    this.adapt(gap);
+    if (!quiet) this.adapt(gap);
+    const needsDraw = this.dirty;
     this.dirty = false;
     if (!quiet) {
       this.clock += spent;
@@ -216,14 +229,18 @@ export class StoryEngine {
     }
     if (!this.drag && Math.abs(this.spin) > 0.0004) { this.swing += this.spin; this.spin *= 0.92; this.dirty = true; }
 
+    // While a reduced-motion slide is held, only its clock changes. There is
+    // no new camera, relief, label, date or count to draw until the next cue.
+    if (quiet && this.mode === "playing") {
+      const advanced = this.stillStep(spent);
+      if (!advanced && !needsDraw) { this.wake(); return; }
+      this.report();
+    }
     let ring = this.score.ringAt(this.at);
-    if (this.mode === "playing") {
+    if (this.mode === "playing" && !quiet) {
       if (this.rewind > 0) {
         this.rewind = Math.max(0, this.rewind - spent);
         ring = this.rings * smooth(this.rewind / REWIND);
-      } else if (quiet) {
-        this.stillStep(spent);
-        ring = this.score.ringAt(this.at);
       } else {
         this.at += spent * this.speed;
         if (this.at >= this.score.seconds) { this.at = this.score.seconds; this.mode = "ended"; }
@@ -237,13 +254,14 @@ export class StoryEngine {
 
   private held = 0;
   /** Without motion the story is a sequence of still pictures, one per moment. */
-  private stillStep(spent: number): void {
+  private stillStep(spent: number): boolean {
     this.held += spent * this.speed;
-    if (this.held < STILL_REST) return;
+    if (this.held < STILL_REST) return false;
     this.held = 0;
     const next = this.score.cues.find((cue) => cue.start > this.at + 0.02);
     if (next) this.at = next.start + 0.01;
     else { this.at = this.score.seconds; this.mode = "ended"; }
+    return true;
   }
 
   /** Give up sharpness before smoothness on a slow device. */
