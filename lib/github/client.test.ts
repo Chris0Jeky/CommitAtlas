@@ -336,8 +336,8 @@ test("reads the credential-free public profile calendar and labelled activity pe
   assert.equal(contributions.freshness.source, "github-profile-html");
 });
 
-test("recovers one public calendar 502 or 503 without changing its year or sending credentials", async () => {
-  for (const status of [502, 503]) {
+test("recovers one public calendar 502, 503 or 504 without changing its year or sending credentials", async () => {
+  for (const status of [502, 503, 504]) {
     const calls: { url: string; authorization: string | null }[] = [];
     let cancelled = false;
     const fetchImpl: typeof fetch = async (input, init) => {
@@ -359,8 +359,8 @@ test("recovers one public calendar 502 or 503 without changing its year or sendi
   }
 });
 
-test("bounds public calendar 502 or 503 recovery to one retry", async () => {
-  for (const status of [502, 503]) {
+test("bounds public calendar 502, 503 or 504 recovery to one retry", async () => {
+  for (const status of [502, 503, 504]) {
     let attempts = 0;
     await assert.rejects(new GitHubClient({ now: () => NOW, fetchImpl: async () => {
       attempts += 1;
@@ -387,7 +387,7 @@ test("identifies the public calendar upstream status without exposing its error 
 });
 
 test("honors public calendar Retry-After seconds and HTTP dates before retrying", async () => {
-  for (const status of [502, 503]) {
+  for (const status of [502, 503, 504]) {
     for (const retryAfterHeader of [() => "1", () => new Date(Math.ceil(Date.now() / 1_000) * 1_000 + 1_000).toUTCString()]) {
       const retryAfter = retryAfterHeader();
       let attempts = 0;
@@ -424,8 +424,8 @@ test("does not retry a public calendar refusal or wait past the shared deadline"
   }
 });
 
-test("waits the default one second before retrying a public calendar 502 or 503 without Retry-After", async () => {
-  for (const status of [502, 503]) {
+test("waits the default one second before retrying a public calendar 502, 503 or 504 without Retry-After", async () => {
+  for (const status of [502, 503, 504]) {
     let attempts = 0;
     let firstAttemptAt = 0;
     let retriedAt = 0;
@@ -444,7 +444,7 @@ test("waits the default one second before retrying a public calendar 502 or 503 
 });
 
 test("reports a public calendar retry that outlives the shared deadline as a timeout", async () => {
-  for (const status of [502, 503]) {
+  for (const status of [502, 503, 504]) {
     let attempts = 0;
     await assert.rejects(new GitHubClient({ deadlineMs: 1_300, now: () => NOW, fetchImpl: async (_input, init) => {
       attempts += 1;
