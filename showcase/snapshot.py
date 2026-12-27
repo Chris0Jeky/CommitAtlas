@@ -24,15 +24,24 @@ def rough(v, digits):
 
 
 def together(parts):
-    """One number for several projects: nothing unless three took part, the largest counts for no more than all the others, and one digit is left."""
+    """One number for several projects: nothing unless three took part, the largest counts for no more than all the others,
+    one digit is left, and nothing below ten is said: a three would mean three projects with one each."""
     parts = sorted(x for x in parts if x)
-    return rough(sum(parts[:-1]) + min(parts[-1], sum(parts[:-1])), 1) if len(parts) >= MIN_GROUP else 0
+    if len(parts) < MIN_GROUP: return 0
+    total = sum(parts[:-1]) + min(parts[-1], sum(parts[:-1])); return rough(total, 1) if total >= 10 else 0
 
 
-def pool(rest, end):
+def block_ends(end):
+    """The last days of the 13 whole blocks before `end`, oldest first."""
+    last = GRID + dt.timedelta(days=((end - GRID).days + 1) // BLOCK * BLOCK - 1)
+    return [last - dt.timedelta(days=BLOCK * i) for i in range(BLOCKS - 1, -1, -1)]
+
+
+def pool(rest, end, sent):
     """The only way out for private projects without a card. `rest`: the commit days and the merge days of each one.
-    A block is published once it is over. Until the next one is over, nothing here changes, whatever happens in these projects."""
-    last = GRID + dt.timedelta(days=((end - GRID).days + 1) // BLOCK * BLOCK - 1)  # the last day of the last whole block
+    A block is worked out once, when it is over, and then stays as it was sent (`sent`, see remember()). So neither old commits
+    that arrive late nor a project that joins or leaves can move a number that a reader has already seen."""
+    ends = block_ends(end); last = ends[-1]; keep = [sent.get(d.isoformat(), {}) for d in ends]
     def blocks(kind):
         per = [[0] * BLOCKS for _ in rest]
         for own, x in zip(per, rest):
@@ -41,9 +50,16 @@ def pool(rest, end):
                 if d <= last and i >= 0: own[i] += 1
         for i, own in enumerate(per):
             if any(own): active.add(i)
-        return [together(x) for x in zip(*per)]
+        return [k.get(kind, together(x)) for k, x in zip(keep, zip(*per) if per else [()] * BLOCKS)]
     active = set(); out = {"to": last.isoformat(), "commits": blocks("commits"), "merged": blocks("merged")}
-    return {**out, "projects": len(active)} if len(active) >= MIN_GROUP else None
+    out["projects"] = keep[-1].get("projects", len(active)); return out if out["projects"] >= MIN_GROUP else None
+
+
+def remember(pub, sent):
+    """What the page says about the rest, block by block, for the next runs. It holds nothing that is not on the page."""
+    ends = [d.isoformat() for d in block_ends(dt.date.fromisoformat(pub["to"]))]; u = pub["unnamed"]
+    now = {d: {k: u[k][i] if u else 0 for k in ("commits", "merged")} for i, d in enumerate(ends)}; now[ends[-1]]["projects"] = u["projects"] if u else 0
+    return {**now, **sent}
 
 
 def check_levels(meta, levels):
@@ -86,7 +102,7 @@ def link_of(repo, login, levels):
     return levels["projects"].get(repo["id"], {}).get("link") or ("" if repo["isPrivate"] else f"https://github.com/{login}/{repo['name']}")
 
 
-def build(raw, levels, today):
+def build(raw, levels, today, sent=None):
     with open(os.path.join(raw, "repos.json"), encoding="utf-8") as f: meta = json.load(f)
     check_levels(meta, levels); tz = ZoneInfo(levels.get("timezone", "UTC"))
     when = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(tz)
@@ -94,6 +110,7 @@ def build(raw, levels, today):
     if when(meta["collectedAt"]).date() <= end: raise ValueError("the collected data is older than the window")
     start = end - dt.timedelta(days=363)          # 52 whole weeks
     day = lambda d: (d - start).days
+    monday = end - dt.timedelta(days=(end.weekday() + 1) % 7 + 363)  # the hours: 52 whole calendar weeks, so two days in a row do not give the hours of one day
     hours = [[0] * 24 for _ in range(52)]; cards, named, rest = [], [], []
     tot = collections.Counter({k: 0 for k in ("commits", "merged", "week", "releases", "active", "active30")})
     for r in meta["repos"]:
@@ -115,8 +132,9 @@ def build(raw, levels, today):
         for stamp, _ in data["commits"]:
             t = when(stamp); i = day(t.date())
             if 0 <= i < 364:
-                n += 1; last = max(last, i); weeks[i // 7] += 1; hours[i // 7][t.hour] += 1
+                n += 1; last = max(last, i); weeks[i // 7] += 1
                 if i >= 350: recent[i - 350] += 1
+            if 0 <= (h := (t.date() - monday).days) < 364: hours[h // 7][t.hour] += 1
         year = [i for i in (day(when(b).date()) for _, b in data["merged"]) if 0 <= i < 364]
         week = sum(i >= 357 for i in year); month = sum(i >= 336 for i in year)
         rel = [when(x["publishedAt"]) for x in r["releases"]["nodes"] if x["publishedAt"] and not x["isDraft"]]
@@ -129,7 +147,7 @@ def build(raw, levels, today):
                     released=len(rel_year), release_weeks=sorted({day(x.date()) // 7 for x in rel_year}),
                     quiet_days=max(0, 363 - last) if n else None)
         cards.append(item)
-    group = pool(rest, end)
+    group = pool(rest, end, sent or {})
     if group:
         for k in ("commits", "merged"): tot[k] = rough(tot[k] + sum(group[k]), 3)
         tot["active"] += group["projects"]

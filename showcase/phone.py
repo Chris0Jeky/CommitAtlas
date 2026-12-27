@@ -58,10 +58,10 @@ def range_day(theme):
         pts = [(x, H - 40 - interp(ring, min(1, x / W)) / m * 84 - nz(x / 30, 5) * 2.4) for x in range(0, W + 3, 3)]
         b += f'<path d="{A.area(pts, H, W)}" fill="#14132f"/>'
         for h in range(0, 24, 6): b += text("cond-500", 17, f"{h:02d}:00", h / 24 * W + (14 if h == 0 else 0), H - 13, anchor="start" if h == 0 else "middle", fill="#e9e2ff")
-        b += text("park-700", 27, f"{NIGHT}% of it happens at night.", 24, 46, fill="#fff") + text("sofia-400", 19, f"Commits by hour, {WHO['place']} time, all year.", 24, 74, fill="#fff")
+        b += text("park-700", 27, f"{NIGHT}% of it happens at night.", 24, 46, fill="#fff") + "".join(text("sofia-400", 19, ln, 24, 74 + 23 * i, fill="#fff") for i, ln in enumerate(wrap("sofia-400", 19, f"Commits by hour{ON_SHOW}, {WHO['place']} time, all year.", W - 48)))
         x = BUSIEST / 24 * W; lab = f"busiest at {BUSIEST:02d}:00"; right = x + 12 + measure("cond-500", 18, lab) < W - 12
         b += f'<circle cx="{n1(x)}" cy="{H-40-84-8}" r="3.5" fill="#ffd98a"' + (' class="l"' if moving else "") + "/>" + text("cond-500", 18, lab, x + (10 if right else -10), H - 40 - 84 - 5, anchor="start" if right else "end", fill="#fff")
-        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "When the work happens", f"{NIGHT}% of commits fall between 22:00 and 06:00, {WHO['place']} time.", A.CSS if moving else "", defs)
+        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "When the work happens", f"{NIGHT}% of commits{ON_SHOW} fall between 22:00 and 06:00, {WHO['place']} time.", A.CSS if moving else "", defs)
     return draw
 
 
@@ -84,8 +84,8 @@ def rings_hero(theme):
         for ln in wrap("besley-600", 37, "What does a year of work look like?", W - 48): b += text("besley-600", 37, ln, 24, y, fill=c["ink"]); y += 42
         for x, v, lab in ((24, T["merged"], "changes merged"), (184, T["active"], "projects"), (330, T["releases"], "releases")): b += text("besley-450", 32, n(v), x, 168, fill=c["ink"]) + text("sofia-400", 18, lab, x, 190, fill=c["soft"])
         y = 694
-        for ln in wrap("sofia-400", 18.5, "Each ring is one week, the newest in orange at the edge. Heavier line, more commits at that hour.", W - 48): b += text("sofia-400", 18.5, ln, 24, y, fill=c["soft"]); y += 24
-        return svg(W, H, b, "A year of work, engraved as rings", f"One ring for each week up to {AS_OF}, round a 24-hour clock. {ABOUT}{n(T['merged'])} merged changes, {T['active']} projects, {T['releases']} releases.", B.CSS if moving else "")
+        for ln in wrap("sofia-400", 18.5, f"Each ring is one week{ON_SHOW}, the newest in orange at the edge. Heavier line, more commits at that hour.", W - 48): b += text("sofia-400", 18.5, ln, 24, y, fill=c["soft"]); y += 24
+        return svg(W, H, b, "A year of work, engraved as rings", f"One ring for each of the last 52 whole weeks, round a 24-hour clock. {ABOUT}{n(T['merged'])} merged changes, {T['active']} projects, {T['releases']} releases{ON_SHOW}.", B.CSS if moving else "")
     return draw
 
 
@@ -104,10 +104,10 @@ def rings_ledger(theme):
                 v = math.sqrt(max(0, interp(weeks, j / 207))) / top * 13
                 if v > .25: up.append(f"M{n1(24+j*432/208)} {n1(y+47-v)}v{n1(2*v)}")
             b += f'<path d="M24 {y}H456" stroke="{c["rule"]}"/><path d="{"".join(up)}" stroke="{c["hot"] if hot else c["ink"]}" stroke-width="1.1"/>'
-            b += text("besley-600" if hot else "besley-450", 19, name, 24, y + 25, fill=c["hot"] if hot else c["ink"]) + text("besley-450", 20, n(merged), 366, y + 25, anchor="end", fill=c["ink"]) + text("besley-450", 20, n(week) if week else "–", 456, y + 25, anchor="end", fill=c["ink"]); y += 66
+            b += text("besley-600" if hot else "besley-450", 19, name, 24, y + 25, fill=c["hot"] if hot else c["ink"]) + text("besley-450", 20, n(merged) if merged else "–", 366, y + 25, anchor="end", fill=c["ink"]) + text("besley-450", 20, n(week) if week else "–", 456, y + 25, anchor="end", fill=c["ink"]); y += 66
         y += 22
         for ln in wrap("sofia-400", 17.5, "Each band is the last 52 weeks, wider where there were more commits." + (" Private projects without a card are one rough number." if U else ""), W - 48): b += text("sofia-400", 17.5, ln, 24, y, fill=c["soft"]); y += 22
-        return svg(W, H, b, "Where the year went", "; ".join(f"{l[0]}, {n(l[2])} merged" + (f", {n(l[3])} in the last seven days" if l[3] is not None else ", a rough number") for l in lines) + ".")
+        return svg(W, H, b, "Where the year went", "; ".join(f"{l[0]}, " + (f"{n(l[2])} merged, {n(l[3])} in the last seven days" if l[3] is not None else f"about {n(l[2])} merged" if l[2] else "too few merged to say") for l in lines) + ".")
     return draw
 
 
@@ -142,7 +142,7 @@ def colony_hero(theme, got=[]):
         lines = lambda a, z, q, col, extra="": f'<g stroke="{col}"{extra}>' + "".join(f'<path d="{full[i]}" stroke-width="{n1(q*wide(flow[i]))}"/>' for i in range(a, z)) + "</g>"
         b = f'<rect width="{W}" height="{H}" fill="url(#b)"/><g transform="scale(.1)" fill="none" stroke-linecap="round" stroke-linejoin="round">' + lines(k_, len(full), 10, c["ghost"]) + lines(0, k_, 34, c["glow"], ' opacity=".35" filter="url(#f)"') + lines(0, k_, 10, c["trail"]) + f'</g><rect width="{W}" height="{H}" fill="url(#v)"/>'; g = ""
         for i, d in enumerate(full):
-            week = spots[i][0]["week"] if i < k_ else UMONTH / 4 / max(1, len(full) - k_)
+            week = spots[i][0]["week"] if i < k_ else 0
             if week < 1: continue
             gap = max(90, min(1600, 5200 / math.sqrt(week))); gaps = [round(gap * r.uniform(.45, 1.6)) for _ in range(5)]
             g += f'<path{" class=" + chr(34) + "g" + chr(34) if moving else ""} d="{d}" fill="none" stroke-linecap="round" stroke="{c["grain"] if i < k_ else c["glow"]}" stroke-width="{32 if i < k_ else 22}" stroke-dasharray="{" ".join(f"0 {v}" for v in gaps)}" style="--l:{-sum(gaps)};--t:{n1(sum(gaps)/r.uniform(180,260))}s"/>'
@@ -157,7 +157,7 @@ def colony_hero(theme, got=[]):
         for ln in wrap("sofia-400", 20, f"{WHO['lead']}{n(T['week'])} changes were merged in the last seven days{ON_SHOW}.", W - 56): b += text("sofia-400", 20, ln, 24, y, fill=c["text"]); y += 26
         if U:
             y = H - 42
-            for ln in wrap("sofia-400", 18, f"{UN} work in the dark below" + (f": about {n(UMONTH)} changes in four weeks." if UMONTH else "."), W - 48): b += text("sofia-400", 18, ln, 24, y, fill=c["soft"], stroke=c["bg"], stroke_width=5, stroke_linejoin="round", paint_order="stroke"); y += 23
+            for ln in wrap("sofia-400", 18, f"{UN} work in the dark below" + (f": about {n(UMONTH)} changes in the four weeks to {U_DAY}." if UMONTH else "."), W - 48): b += text("sofia-400", 18, ln, 24, y, fill=c["soft"], stroke=c["bg"], stroke_width=5, stroke_linejoin="round", paint_order="stroke"); y += 23
         return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "Trails from one person to every active project", "Trail width is changes merged in the last four weeks. " + "; ".join(f"{q[0]['name']}, {n(q[0]['month'])}" for q in spots) + ".", C.CSS if moving else "", defs)
     return draw
 

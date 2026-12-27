@@ -56,7 +56,7 @@ receives finished files. It never holds a token that can read a private reposito
   counted or shown, or old data stops the run. A new project takes the default.
 - Private projects without a card reach the page through one rough number only: see the next section. Fewer than
   three of them are left out of every number.
-- The activity by hour is rounded to two significant digits. No language is published.
+- The activity by hour is rounded to two significant digits and covers whole calendar weeks. No language is published.
 - A repository forked from an excluded owner is excluded by rule. A re-uploaded copy has no such link, so it must be listed by hand.
 - Commits made by a timer are not work. The owner's config can set the date from which a project's commits count.
   The profile repository itself is left out, because the daily upload would count as work.
@@ -75,13 +75,16 @@ So every number on the page is a sum of two parts:
   out for them. It publishes how many worked in the year, and their commits and merged changes in 13 blocks of four weeks.
 
 A block's number is zero unless three projects took part, counts the largest project for no more than all the others
-together, and keeps one significant digit. Blocks lie on a fixed grid and appear only when they are over, so
-nothing changes from one day to the next until a new block appears. The rest is left out of the hours, the
+together, and keeps one significant digit; below ten it is zero. Blocks lie on a fixed grid and appear only when they are over.
+A block that was sent is kept in `sent.json` beside the levels and used again as it was, so nothing about the rest changes from one
+day to the next until a new block appears: not when old commits arrive late, not when a level changes. Without that
+file the upload stops, once a page was sent. The rest is left out of the hours, the
 percentage at night, the last seven and fourteen days, the releases and the projects active lately; the page says so.
 Totals that contain the rough part are rounded to three digits.
 
 What a reader can still work out about the rest is therefore exactly this: the number of projects that worked in the year
-and 26 one-digit numbers, for all of them together. The swap test below proves it on every run.
+and 26 one-digit numbers, for all of them together. The swap test below checks it on every run. A project larger than all the
+others together counts only in part, so the total for the year can be too low.
 
 ## The gate
 
@@ -90,7 +93,8 @@ Text search alone is not enough, because the drawings turn words into outlines. 
 1. **Swap test.** Replace every private name, description, id and release tag that the levels do not
    approve with nonsense, and give `hidden` and `excluded` projects different numbers everywhere. Give the projects behind the rough
    number another year: other projects do the work, in other amounts, on other days and hours, so that only the published
-   one-digit numbers still fit. Reduce again. The result must be byte for byte the same.
+   one-digit numbers still fit, and blocks sent before hold anything at all. One time the silent projects are not there, and a new
+   empty project is. Reduce again. The result must be byte for byte the same.
 2. **Shape test.** The reduced file may hold only known fields of known types, and free text only where
    the owner approved it or it is already public.
 3. **Text scan** of every finished file, including its file name, titles, descriptions and the README, for private
@@ -109,10 +113,12 @@ projects and include a reducer that leaks on purpose, so a gate that stops worki
 - **Subtraction, of the amount.** Totals minus public work and cards gives the rough amount of the other private work
   together. That is the point of the feature.
 - **Cards.** A private project with a card shows exact numbers for each day of the last fourteen. Totals and hours minus public
-  numbers give what the cards do together, and in a week when only one of them was active its hours of the day.
-- **Level changes.** Someone who keeps the pictures from before and after can compare them and read roughly how active a
-  large project that joined or left the rest is, without its name. Rounding hides small ones, not large ones. Commits that arrive
-  late with old dates can move a published block by one step.
+  numbers give what the cards do together, and in a whole week when only one of them was active its hours of the day.
+  Someone who keeps every page has the numbers for every day since the first one.
+- **Level changes.** A project that gets a name, a card or no place at all does so on a day everybody can see. Its work moves no
+  block that was sent. It does count, or stop counting, in the next block, together with everything else that happened in it,
+  and the number of projects can go up or down by one then. Giving a card to one project of a group of three leaves two:
+  whoever keeps the old pages can take its exact numbers from the old rough ones.
 - **Rhythm.** Activity by hour and by week shows roughly when the owner is awake or away.
 - **The time of the upload.** The commit carries only the day, but GitHub shows when it was pushed.
 - **History.** Git and caches keep old pictures. Moving a project from `named` to `hidden` stops new

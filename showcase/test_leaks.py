@@ -44,32 +44,42 @@ class Leaks(unittest.TestCase):
         self.assertEqual(C.swap_test(self.raw, self.levels, TODAY), [])
 
     def test_one_busy_project_does_not_show_in_the_rough_number(self):
-        self.assertEqual([snapshot.together(x) for x in ([900], [900, 5], [900, 5, 5], [9000, 5, 5], [300, 300, 300], [0, 0, 0])], [0, 0, 20, 20, 900, 0])
+        self.assertEqual([snapshot.together(x) for x in ([900], [900, 5], [900, 5, 5], [9000, 5, 5], [300, 300, 300], [0, 0, 0], [1, 1, 1])], [0, 0, 20, 20, 900, 0, 0])
+        self.save(commits=5)
+        with open(os.path.join(self.raw, "repos", "R_4.json"), "w") as f: json.dump({"commits": [["2026-02-10T09:00:00Z", 0]] * 9000, "merged": []}, f)
+        self.assertEqual(self.build()["unnamed"]["commits"][-1], 40)  # four times five, and as much again
 
     def test_no_language_is_published(self): self.assertNotIn("Python", json.dumps(self.build()))
 
     def test_the_gate_stops_a_reducer_that_says_more_about_the_rest(self):
         """Each of these once was, or could be, on the page. A reader could take the public numbers away from it."""
-        def told(raw, what):
+        def told(raw, levels, what, which=("counted", "named")):
             with open(os.path.join(raw, "repos.json")) as f: meta = json.load(f)
             out = []
             for x in meta["repos"]:
-                if x["isPrivate"] and x["createdAt"] != "x" and x["parent"] is None:
+                if x["isPrivate"] and snapshot.level_of(x, levels) in which:
                     with open(os.path.join(raw, "repos", x["id"] + ".json")) as f: out.append(json.load(f)[what])
             return out
         self.save(commits=1237)
-        def exact(p, raw): p["totals"]["commits"] += sum(map(len, told(raw, "commits")))
-        def hours(p, raw):
-            for x in told(raw, "commits"):
+        for i in (6, 7):  # two of the five worked long ago
+            with open(os.path.join(self.raw, "repos", f"R_{i}.json"), "w") as f: json.dump({"commits": [["2025-06-10T09:00:00Z", 0]] * 50, "merged": []}, f)
+        def exact(p, *a): p["totals"]["commits"] += sum(map(len, told(*a, "commits")))
+        def hours(p, *a):
+            for x in told(*a, "commits"):
                 for s, _ in x: p["hours"][0][int(s[11:13])] += 1
-        def lately(p, raw): p["totals"]["week"] += sum(s[1] >= "2026-02-23" for x in told(raw, "merged") for s in x)
-        def busy(p, raw): p["totals"]["active30"] += sum(any(s[0] >= "2026-01-30" for s in x) for x in told(raw, "commits"))
-        for leak in (exact, hours, lately, busy):
-            def bad(raw, levels, today): p = snapshot.build(raw, levels, today); leak(p, raw); return p
+        def lately(p, *a): p["totals"]["week"] += sum(s[1] >= "2026-02-23" for x in told(*a, "merged") for s in x)
+        def busy(p, *a): p["totals"]["active30"] += sum(any(s[0] >= "2026-01-30" for s in x) for x in told(*a, "commits"))
+        def empty(p, *a): p["totals"]["active"] += len(told(*a, "commits"))
+        def hidden(p, *a): p["totals"]["active"] += len(told(*a, "commits", ("hidden",)))
+        def hidden_lately(p, *a): p["totals"]["active30"] += sum(any(s[0] >= "2026-01-30" for s in x) for x in told(*a, "commits", ("hidden",)))
+        for leak in (exact, hours, lately, busy, empty, hidden, hidden_lately):
+            def bad(raw, levels, today): p = snapshot.build(raw, levels, today); leak(p, raw, levels); return p
             self.assertTrue(C.swap_test(self.raw, self.levels, TODAY, bad), leak.__name__)
+        with mock.patch.object(snapshot, "together", lambda parts: snapshot.rough(sum(parts), 1) if sum(map(bool, parts)) >= 3 else 0): self.assertTrue(C.swap_test(self.raw, self.levels, TODAY), "no limit for the largest")
         for name, v in (("BLOCK", 7), ("MIN_GROUP", 1), ("GRID", dt.date(2024, 1, 2))):
             with mock.patch.object(snapshot, name, v): self.assertTrue(C.swap_test(self.raw, self.levels, TODAY), name)
-        p = self.build(); p["unnamed"]["commits"][-1] = 6185; self.assertTrue(C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels))
+        p = self.build(); p["unnamed"]["commits"][-1] = 6185; shape = lambda: C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels); self.assertTrue(shape())
+        p = self.build(); self.assertEqual(shape(), []); p["unnamed"]["projects"] = 2; self.assertTrue(shape())
 
     def test_each_level(self):
         p = self.build(); self.assertEqual([c["name"] for c in p["named"]], ["Shown"]); self.assertEqual({c["name"] for c in p["cards"]}, {"proj-0", "Full"})
@@ -257,31 +267,38 @@ class Reader(unittest.TestCase):
         for kind, at in (("commits", 0), ("merged", 1)):
             true = sum(inside(e[at]) for x in self.rest for e in self.year(x)[kind]); left = pub["totals"][kind] - sum(c[kind] for c in pub["cards"]); rough = sum(pub["unnamed"][kind])
             self.assertGreater(true, 0); self.assertLessEqual(abs(left - rough), 5); self.assertNotEqual(left, true)
-        for k, own in (("week", "week"), ("releases", "released")): self.assertEqual(pub["totals"][k], sum(c[own] for c in pub["cards"]), k)
-        self.assertEqual(pub["totals"]["active30"], sum(c["quiet_days"] is not None and c["quiet_days"] < 30 for c in pub["cards"]))
-        weeks = [sum(c["weeks"][i] for c in pub["cards"]) for i in range(52)]; self.assertEqual([sum(h) for h in pub["hours"]], weeks)  # hours tell of the open projects only
+        for x in self.rest: self.year(x, {"commits": [], "merged": []})  # the rest did nothing: only the rough part is gone
+        idle = snapshot.build(os.path.join(self.data, "raw"), self.levels, example.DAY); self.assertIsNone(idle["unnamed"]); self.assertEqual({k: v for k, v in idle.items() if k not in ("unnamed", "totals")}, {k: v for k, v in pub.items() if k not in ("unnamed", "totals")})
+        self.assertEqual({k: idle["totals"][k] for k in ("week", "releases", "active30")}, {k: pub["totals"][k] for k in ("week", "releases", "active30")}); self.assertEqual(idle["totals"]["active"], pub["totals"]["active"] - pub["unnamed"]["projects"])
 
     def test_every_file_is_the_same_when_other_private_projects_did_other_work(self):
         """Pictures, percentages, file names, the words for screen readers, metadata and the README, all at once."""
         import random
         pub, real = self.pages("a"); before = {x: self.year(x) for x in self.rest}
-        for x, y in C.others(pub, self.rest, example.DAY, dt.timezone.utc, random.Random(7)).items(): self.year(x, y)
+        for x, y in C.others(pub, self.rest, example.DAY, dt.timezone.utc, random.Random(7), {}).items(): self.year(x, y)
         self.assertNotEqual({x: len(self.year(x)["commits"]) for x in self.rest}, {x: len(before[x]["commits"]) for x in self.rest})
         pub2, other = self.pages("b"); self.assertEqual(pub, pub2); self.assertEqual(set(real), set(other)); self.assertEqual([f for f in real if real[f] != other[f]], [])
         self.year(self.rest[0], {"commits": self.year(self.rest[0])["commits"] + [["2026-02-10T09:00:00Z", 0]] * 4000, "merged": []})  # and the comparison does notice a change that is published
         self.assertNotEqual(self.pages("c")[1], real)
 
     def test_the_difference_between_two_days_says_nothing_about_the_rest(self):
-        raw = os.path.join(self.data, "raw"); seen = []
+        raw = os.path.join(self.data, "raw"); seen = []; sent = {}
         for i in range(28 * 2):
             day = example.DAY + dt.timedelta(days=i); self.meta["collectedAt"] = f"{day}T08:00:00Z"
             with open(os.path.join(raw, "repos.json"), "w", encoding="utf-8") as f: json.dump(self.meta, f)
-            quiet = snapshot.build(raw, self.levels, day); id_ = self.rest[i % len(self.rest)]; y = self.year(id_)
-            y["commits"] += [[f"{day - dt.timedelta(days=1)}T0{i % 10}:00:00Z", 0]] * (i * 7 % 40); y["merged"] += [[f"{day - dt.timedelta(days=1)}T01:00:00Z"] * 2] * (i % 9); self.year(id_, y)
-            now = snapshot.build(raw, self.levels, day); seen.append(now["unnamed"])
-            if now["unnamed"]["to"] != (day - dt.timedelta(days=1)).isoformat(): self.assertEqual(now, quiet)  # yesterday's private work is not on the page
+            quiet = snapshot.build(raw, self.levels, day, sent); sent = snapshot.remember(quiet, sent); id_ = self.rest[i % len(self.rest)]; y = self.year(id_)
+            y["commits"] += [[f"{day - dt.timedelta(days=1)}T0{i % 10}:00:00Z", 0]] * (i * 7 % 40); y["merged"] += [[f"{day - dt.timedelta(days=1)}T01:00:00Z"] * 2] * (i % 9)
+            y["commits"] += [[f"{day - dt.timedelta(days=30 + i * 5)}T03:00:00Z", 0]] * 400; self.year(id_, y)  # and an old branch lands
+            now = snapshot.build(raw, self.levels, day, sent); seen.append(now["unnamed"]); self.assertEqual(now, quiet)
+            self.assertEqual(C.swap_test(raw, self.levels, day, sent=sent) if i % 9 == 0 else [], [])
         steps = [i for i in range(1, len(seen)) if seen[i] != seen[i - 1]]; self.assertEqual(len(steps), 2); self.assertEqual(steps[1] - steps[0], 28)
         for i in steps: self.assertEqual((seen[i]["commits"][:-1], seen[i]["merged"][:-1]), (seen[i - 1]["commits"][1:], seen[i - 1]["merged"][1:]))  # one new block; those already published stay as they were
+
+    def test_a_level_change_moves_no_published_number(self):
+        raw = os.path.join(self.data, "raw"); before = snapshot.build(raw, self.levels, example.DAY); sent = snapshot.remember(before, {}); quarry = next(k for k, v in self.levels["projects"].items() if v.get("name") == "Quarry")
+        for level in ("hidden", "excluded"):
+            levels = json.loads(json.dumps(self.levels)); levels["projects"][quarry]["level"] = level; now = snapshot.build(raw, levels, example.DAY, sent); self.assertEqual((now["totals"], now["unnamed"], now["named"]), (before["totals"], before["unnamed"], []))
+            self.assertEqual(C.swap_test(raw, levels, example.DAY, sent=sent), []); self.assertNotEqual(snapshot.build(raw, levels, example.DAY)["unnamed"], before["unnamed"])
 
 
 class WholeRun(unittest.TestCase):
@@ -350,6 +367,9 @@ class WholeRun(unittest.TestCase):
         self.levels["send"] = {"repository": far, "name": "Robin", "email": "robin@example.com"}; os.environ["GIT_AUTHOR_EMAIL"] = "robin@example.com"; self.addCleanup(os.environ.pop, "GIT_AUTHOR_EMAIL"); send = lambda: update.put(self.data, example.DAY, self.levels)
         with self.assertRaisesRegex(RuntimeError, "personal email"): send()
         self.levels["send"]["email"] = "1+robin@users.noreply.github.com"; self.assertEqual(send(), "sent"); self.assertEqual(send(), "nothing changed")
+        kept = os.path.join(self.data, "sent.json"); self.assertEqual(publish.already_sent(self.data), snapshot.remember(self.pub, {})); os.rename(kept, kept + ".x")
+        with self.assertRaisesRegex(RuntimeError, "sent.json is missing"): send()
+        os.rename(kept + ".x", kept)
         names = set(git(far, "ls-tree", "-r", "--name-only", "main").split()); self.assertTrue({"other.txt", "README.md", "assets/showcase/a-hero.light.svg"} <= names); self.assertNotIn("assets/showcase/old.svg", names); self.assertEqual({x for x in names if "showcase/" in x}, set(re.findall(r"assets/showcase/[\w.-]+\.svg", git(far, "show", "main:README.md"))))
         self.assertEqual(git(far, "log", "-1", "--format=%ae %ce", "main").strip(), "1+robin@users.noreply.github.com 1+robin@users.noreply.github.com")
         self.assertEqual({n.split("/")[-1][0] for n in names if "-tile-" in n}, {open(os.path.join(self.out, "README.md"), encoding="utf-8").read().split("assets/showcase/")[1][0]})

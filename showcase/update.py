@@ -6,7 +6,7 @@ Without --send nothing is uploaded. Any problem stops the run and leaves the liv
 """
 import datetime as dt, json, os, re, shutil, subprocess, sys, tempfile
 from zoneinfo import ZoneInfo
-import check_leaks, publish
+import check_leaks, publish, snapshot
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -23,11 +23,12 @@ def put(data, day, levels):
     to = levels["send"]; out = os.path.join(data, "out")
     if not to["email"].endswith("@users.noreply.github.com"): raise RuntimeError("the commit would publish a personal email address")
     with open(os.path.join(data, "raw", "repos.json"), encoding="utf-8") as f: meta = json.load(f)
-    with open(os.path.join(data, "published.json"), encoding="utf-8") as f: words = check_leaks.said_by_owner(json.load(f))
+    with open(os.path.join(data, "published.json"), encoding="utf-8") as f: pub = json.load(f); words = check_leaks.said_by_owner(pub)
     with open(os.path.join(out, "README.md"), encoding="utf-8") as f: used = sorted(set(re.findall(r"assets/showcase/([\w.-]+\.svg)", f.read())))  # a third of the cards: the rest wait for their day
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         git(t, "clone", "-q", "--depth", "1", "--branch", "main", to["repository"], "page"); clone = os.path.join(t, "page"); pics = os.path.join(clone, "assets", "showcase")
-        for k, v in (("user.name", to["name"]), ("user.email", to["email"]), ("author.email", to["email"]), ("committer.email", to["email"]), ("author.name", to["name"]), ("committer.name", to["name"]), ("core.autocrlf", "false")): git(clone, "config", k, v)
+        for k, v in (("user.name", to["name"]), ("user.email", to["email"]), ("author.email", to["email"]), ("committer.email", to["email"]), ("author.name", to["name"]), ("committer.name", to["name"]), ("core.autocrlf", "false"), ("commit.gpgsign", "false"), ("core.hooksPath", os.path.join(t, "none"))): git(clone, "config", k, v)
+        if os.path.exists(pics) and not publish.already_sent(data): raise RuntimeError("sent.json is missing: copy it from where the page was sent last, or published numbers would change")
         shutil.rmtree(pics, ignore_errors=True); os.makedirs(pics); shutil.copy(os.path.join(out, "README.md"), clone)
         for f in used: shutil.copy(os.path.join(out, f), pics)
         git(clone, "add", "-A", "--", "README.md", "assets/showcase")
@@ -35,6 +36,8 @@ def put(data, day, levels):
         if check_leaks.scan([os.path.join(pics, f) for f in used] + [os.path.join(clone, "README.md")], meta, levels, clone, words): raise RuntimeError("the check of the copied files failed")
         git(clone, "commit", "-q", "-m", f"chore(profile): showcase up to {day - dt.timedelta(days=1)}", at=day)
         if set(git(clone, "log", "-1", "--format=%ae %ce").split()) != {to["email"]}: raise RuntimeError("the commit carries another email address")
+        with open(os.path.join(data, "sent.json.new"), "w", encoding="utf-8") as f: json.dump(snapshot.remember(pub, publish.already_sent(data)), f, indent=1)
+        os.replace(os.path.join(data, "sent.json.new"), os.path.join(data, "sent.json"))  # before the push: better kept and not sent than sent and not kept
         git(clone, "push", "-q", "origin", "main")  # refused if someone else pushed meanwhile; tomorrow's run starts fresh
     return "sent"
 

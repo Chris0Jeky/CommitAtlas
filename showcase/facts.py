@@ -54,11 +54,12 @@ BUSIEST = max(range(24), key=lambda h: HOURS[h])
 PUBLIC = [c for c in P["cards"] if not c["private"]]
 OWN = sorted([c for c in P["cards"] if c["private"]], key=lambda c: -c["merged"])  # private projects the owner gave a full card
 UN = f"{U['projects']} {'more ' if OWN else ''}private projects" if U else ""  # those without a card, named or not
-UWEEKS = [v / 4 for v in U["commits"] for _ in range(4)] if U else []  # known only in four-week steps, up to U["to"]
+U_TO = dt.date.fromisoformat(U["to"]) if U else END; U_DAY = f"{U_TO.day} {U_TO.strftime('%B')}"; LATE = -(-(END - U_TO).days // 7)
+UWEEKS = ([v / 4 for v in U["commits"] for _ in range(4)] + [0] * LATE)[LATE:] if U else []  # four-week steps up to U_DAY; nothing is said about the days since
 UMERGED, UMONTH = (sum(U["merged"]), U["merged"][-1]) if U else (0, 0)
 ABOUT = "About " if U else ""  # a sum with a rough part in it is rough
 ON_SHOW = " in the projects on show" if U else ""  # hours, days and weeks leave the others out
-STEPS = " Private projects without a card are drawn together, in rough four-week steps." if U else ""
+STEPS = f" Private projects without a card are drawn together, in rough four-week steps up to {U_DAY}." if U else ""
 
 
 def rest(k):

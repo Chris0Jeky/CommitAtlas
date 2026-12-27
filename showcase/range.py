@@ -147,11 +147,11 @@ def day_strip(theme):
             b += text("cond-500", 13, f"{h:02d}:00", h / 24 * W + (14 if h == 0 else 0), H - 11, anchor="start" if h == 0 else "middle", fill="#e9e2ff", opacity=".85")
         day = "#fff"
         b += text("park-700", 25, f"{NIGHT}% of it happens at night.", 26, 42, fill=day)
-        b += text("sofia-400", 15.5, f"Commits by hour, {WHO['place']} time, all year.", 26, 65, fill=day)
+        b += text("sofia-400", 15.5, f"Commits by hour{ON_SHOW}, {WHO['place']} time, all year.", 26, 65, fill=day)
         x, y = BUSIEST / 24 * W, H - 34 - 82
         b += f'<circle cx="{n1(x)}" cy="{n1(y-5)}" r="3" fill="#ffd98a"' + (' class="l"' if moving else "") + "/>"
         b += text("cond-500", 14, f"busiest at {BUSIEST:02d}:00", min(x + 9, W - 110), y - 2, fill="#fff" if BUSIEST < 6 or BUSIEST > 19 else "#1d1b45")
-        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "When the work happens", f"Commits by hour of day in {WHO['place']} time. {NIGHT}% fall between 22:00 and 06:00; the busiest hour starts at {BUSIEST}:00.", CSS if moving else "", defs)
+        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "When the work happens", f"Commits by hour of day{ON_SHOW}, in {WHO['place']} time. {NIGHT}% fall between 22:00 and 06:00; the busiest hour starts at {BUSIEST}:00.", CSS if moving else "", defs)
     return draw
 
 

@@ -18,15 +18,22 @@ def draw(published, folder):
     if any([r.wait() for r in runs]): raise SystemExit("a drawing failed; nothing was published")
 
 
+def already_sent(data):
+    """The blocks of private work that are on the live page: they never change again. Empty before the first upload."""
+    path = os.path.join(data, "sent.json")
+    if not os.path.exists(path): return {}
+    with open(path, encoding="utf-8") as f: return json.load(f)
+
+
 def publish(data, today, levels_file="levels.json"):
     raw = os.path.join(data, "raw")
     with open(os.path.join(data, levels_file), encoding="utf-8") as f: levels = json.load(f)
-    pub = snapshot.build(raw, levels, today)
+    sent = already_sent(data); pub = snapshot.build(raw, levels, today, sent)
     with tempfile.TemporaryDirectory() as t:
         p = os.path.join(t, "published.json"); new = os.path.join(t, "out")
         with open(p, "w", encoding="utf-8") as f: json.dump(pub, f)
         os.mkdir(new); draw(p, new)
-        bad = check_leaks.gate(raw, levels, today, pub, new)
+        bad = check_leaks.gate(raw, levels, today, pub, new, sent)
         if bad: raise SystemExit("stopped, nothing was published: " + "; ".join(sorted(set(re.sub(r" in (the name of )?file \d+", r" in \1a file", b) for b in bad))))
         out = os.path.join(data, "out"); shutil.rmtree(out, ignore_errors=True); shutil.copytree(new, out)  # old drawings never survive a level change
         with open(os.path.join(data, "published.json"), "w", encoding="utf-8") as f: json.dump(pub, f, indent=1)

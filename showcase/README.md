@@ -36,6 +36,8 @@ Make a private folder outside every repository, with a `levels.json`. `example.p
 | Reduce, draw and check | `python showcase/publish.py FOLDER YYYY-MM-DD` |
 | All of it, then upload | `python showcase/update.py FOLDER --send` |
 
+The upload keeps the rough private numbers it sent in `FOLDER/sent.json`. Keep that file with the folder: they must never change later.
+
 Run the last one once a day. Without `--send` it stops before the upload. The page changes in the rough private number only every four weeks. Any problem stops the run, the live
 page stays as it was, and `FOLDER/status.json` says why. Each day uploads about 4 MB (measured), so a year of daily updates can reach 1.4 GB; refresh less often if that matters.
 

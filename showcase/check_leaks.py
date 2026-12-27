@@ -6,7 +6,7 @@
 2. Shape test: published.json may hold only known fields, and free text only in approved places.
 3. Text scan of the finished files: private names, descriptions, paths, hashes, addresses and key-like strings.
 """
-import copy, datetime as dt, html, json, os, random, re, shutil, tempfile
+import copy, datetime as dt, functools, html, json, os, random, re, shutil, tempfile
 from zoneinfo import ZoneInfo
 import snapshot
 dump = lambda o: json.dumps(o, sort_keys=True)
@@ -36,33 +36,35 @@ def swap(meta, levels, seed, recent):
 GRID, BLOCK, BLOCKS = dt.date(2024, 1, 1), 28, 13  # the agreed grid, written here again on purpose: a reducer with a finer one must fail
 
 
-def behind(rough, people, r, everyone):
-    """Made-up numbers for one block, one for each project, that would be published as `rough`. Zero stands for up to two projects with any amount of work."""
-    if not rough: return dict.fromkeys(r.sample(people, min(len(people), r.randint(0, 2))), r.randint(1, 400))
-    for _ in range(500):
-        total = r.randint(-(-rough * 96 // 100), rough * 104 // 100); most = min(len(people), total); who = r.sample(people, most if everyone else r.randint(3, most)); own = dict.fromkeys(who, 1)
-        for x in r.choices(who, k=total - len(who)): own[x] += 1
-        if snapshot.together(own.values()) == rough: return own
-    raise ValueError("no other numbers fit what is published")
+def behind(rough, people, r):
+    """Made-up numbers for one block, one for each project, that must be published as `rough`: the others make half of it, and the
+    largest makes the other half or any amount more. Zero stands for up to two projects with any amount of work."""
+    if not rough: return {x: r.randint(1, 400) for x in r.sample(people, min(len(people), r.randint(0, 2)))}
+    half = r.randint(-(-rough * 48 // 100), rough * 52 // 100); top, *who = r.sample(people, r.randint(3, min(len(people), half + 1))); own = dict.fromkeys(who, 1)
+    for x in r.choices(who, k=half - len(who)): own[x] += 1
+    return {**own, top: half + r.choice((0, r.randint(1, 9 * half)))}
 
 
-def others(pub, rest, today, tz, r):
+def others(pub, rest, today, tz, r, sent):
     """Another year for the private projects without a card: other projects did the work, on other days and at other hours, in other
-    amounts, and nobody knows what they did since the last published block. Only the numbers the page gives for them are the same."""
+    amounts, and nobody knows what they did since the last published block. Only the new numbers the page gives for them are the
+    same. In a block that was sent before, they did anything at all."""
     group = pub["unnamed"]; last = GRID + dt.timedelta(days=(today - GRID).days // BLOCK * BLOCK - 1); year = {x: {"commits": [], "merged": []} for x in rest}
+    first = lambda i: last - dt.timedelta(days=BLOCK * (BLOCKS - i) - 1); done = lambda i: (first(i) + dt.timedelta(days=BLOCK - 1)).isoformat() in sent
     stamp = lambda first, days: dt.datetime.combine(first + dt.timedelta(days=r.randrange(days)), dt.time(r.randrange(24), r.randrange(60)), tz).astimezone(dt.timezone.utc).isoformat()
     def work(x, kind, count, first, days):
         for _ in range(count): at = stamp(first, days); year[x][kind].append([at, 0] if kind == "commits" else [at, at])
-    people = r.sample(rest, group["projects"]) if group else r.sample(rest, min(len(rest), r.randint(0, 2)))
-    for everyone in (False, True):
-        plan = {(k, i): behind(group[k][i] if group else 0, people, r, everyone) for k in ("commits", "merged") for i in range(BLOCKS)} if people else {}
-        for x in people if group else []:  # everyone who counts as a project did something
+    free = done(BLOCKS - 1); people = r.sample(rest, r.randint(0, len(rest)) if free else group["projects"] if group else min(len(rest), r.randint(0, 2)))
+    for _ in range(50):
+        plan = {(k, i): {x: r.randint(1, 60) for x in r.sample(people, r.randint(0, len(people)))} if done(i) else behind(group[k][i] if group else 0, people, r) for k in ("commits", "merged") for i in range(BLOCKS)}
+        if free or not group: break
+        for x in people:  # everyone who counts as a project did something
             swap = [] if any(x in own for own in plan.values()) else [(own, y) for own in plan.values() for y in own if sum(y in o for o in plan.values()) > 1]
             if swap: own, y = r.choice(swap); own[x] = own.pop(y)
-        if not group or set().union(*plan.values()) == set(people): break
+        if set().union(*plan.values()) == set(people): break
     else: raise ValueError("no other projects fit what is published")
     for (kind, i), own in plan.items():
-        for x, count in own.items(): work(x, kind, count, last - dt.timedelta(days=BLOCK * (BLOCKS - i) - 1), BLOCK)
+        for x, count in own.items(): work(x, kind, count, first(i), BLOCK)
     for x in rest:
         for kind in ("commits", "merged"):
             if last < today: work(x, kind, r.choice((0, r.randint(1, 90))), last + dt.timedelta(days=1), (today - last).days)
@@ -70,22 +72,27 @@ def others(pub, rest, today, tz, r):
     return year
 
 
-def swap_test(raw, levels, today, build=snapshot.build):
-    pub = build(raw, levels, today); real = dump(pub); tz = ZoneInfo(levels.get("timezone", "UTC"))
+def swap_test(raw, levels, today, build=snapshot.build, sent=None):
+    build = functools.partial(build, sent=sent) if sent else build; pub = build(raw, levels, today); real = dump(pub); tz = ZoneInfo(levels.get("timezone", "UTC"))
     with open(os.path.join(raw, "repos.json"), encoding="utf-8") as f: meta = json.load(f)
     rest = [x["id"] for x in meta["repos"] if x["isPrivate"] and snapshot.level_of(x, levels) in ("counted", "named")]
     for seed in (1, 2, 3):
         fake, lv2, silent, ids = swap(meta, levels, seed, f"{today - dt.timedelta(days=3)}T10:00:00Z")
-        try: year = others(pub, rest, today, tz, random.Random(seed))
+        try: year = others(pub, rest, today, tz, random.Random(seed), sent or {})
         except ValueError as e: return [f"swap test: {e}"]
         for x in rest: lv2["projects"].get(ids[x], {}).pop("count_from", None)
+        if seed == 1:  # as if the silent projects did not exist
+            fake["repos"] = [x for x in fake["repos"] if x["id"] not in {ids[y] for y in silent}]
+            for y in silent: lv2["projects"].pop(ids[y], None)
+        quiet = {**copy.deepcopy(meta["repos"][0]), "id": f"zqquiet{seed}", "name": f"zqquiet{seed}", "isPrivate": True, "isFork": False, "parent": None}
+        if seed == 2: fake["repos"].append(quiet); lv2["projects"][quiet["id"]] = {"level": "counted"}; year[quiet["id"]] = {"commits": [], "merged": []}  # and one new project where nothing happened yet
         with tempfile.TemporaryDirectory() as t:
             os.mkdir(os.path.join(t, "repos"))
             with open(os.path.join(t, "repos.json"), "w", encoding="utf-8") as f: json.dump(fake, f)
-            for x in meta["repos"]:
+            for x in meta["repos"] + [quiet] * (seed == 2):
                 src = os.path.join(raw, "repos", x["id"] + ".json"); dst = os.path.join(t, "repos", ids.get(x["id"], x["id"]) + ".json")
                 if x["id"] in silent:
-                    with open(dst, "w", encoding="utf-8") as f: json.dump({"commits": [[f"{today - dt.timedelta(days=3)}T10:00:00Z", 0]] * (777 + seed), "merged": [[f"{today - dt.timedelta(days=4)}T10:00:00Z", f"{today - dt.timedelta(days=3)}T10:00:00Z"]] * (77 + seed)}, f)
+                    with open(dst, "w", encoding="utf-8") as f: json.dump({"commits": [[f"{today - dt.timedelta(days=3)}T10:00:00Z", 0]] * (777 * (seed == 3)), "merged": [[f"{today - dt.timedelta(days=4)}T10:00:00Z", f"{today - dt.timedelta(days=3)}T10:00:00Z"]] * (77 * (seed == 3))}, f)
                 elif x["id"] in year:
                     with open(dst, "w", encoding="utf-8") as f: json.dump(year[x["id"]], f)
                 elif os.path.exists(src): shutil.copy(src, dst)
@@ -177,9 +184,9 @@ def scan(files, meta, levels, root="", said_words=()):
     return bad
 
 
-def gate(raw, levels, today, pub, folder):
+def gate(raw, levels, today, pub, folder, sent=None):
     """folder must have been drawn from pub just now, into an empty folder: see publish.py."""
     with open(os.path.join(raw, "repos.json"), encoding="utf-8") as f: meta = json.load(f)
-    bad = [] if dump(snapshot.build(raw, levels, today)) == dump(pub) else ["the reduced file is not what the current levels produce"]
+    bad = [] if dump(snapshot.build(raw, levels, today, sent)) == dump(pub) else ["the reduced file is not what the current levels produce"]
     files = [os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs]
-    return bad + swap_test(raw, levels, today) + shape_test(json.loads(dump(pub)), meta, levels) + scan(files, meta, levels, folder, said_by_owner(pub))
+    return bad + swap_test(raw, levels, today, sent=sent) + shape_test(json.loads(dump(pub)), meta, levels) + scan(files, meta, levels, folder, said_by_owner(pub))

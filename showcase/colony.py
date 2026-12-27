@@ -104,7 +104,7 @@ def hero(theme, state={}):
         b += f'<rect width="{W}" height="{H}" fill="url(#v)"/>'
         g = ""
         for i, d in enumerate(full):
-            named = i < np_; week = spots[i][0]["week"] if named else (UMONTH / 4 / max(1, len(S["quiet"])))
+            named = i < np_; week = spots[i][0]["week"] if named else 0  # nothing is known about the last seven days of the others
             if week < 1: continue
             gap = max(90, min(1600, 5200 / math.sqrt(week))); gaps = [round(gap * r.uniform(.45, 1.6)) for _ in range(5)]
             g += f'<path{" class=" + chr(34) + "g" + chr(34) if moving else ""} d="{d}" fill="none" stroke-linecap="round" stroke="{c["grain"] if named else c["glow"]}" stroke-width="{27 if named else 18}" stroke-dasharray="{" ".join(f"0 {v}" for v in gaps)}" style="--l:{-sum(gaps)};--t:{n1(sum(gaps)/r.uniform(210,300))}s"/>'
@@ -122,9 +122,9 @@ def hero(theme, state={}):
         for ln in wrap("bric-700", 41, f"How does one person keep {T['active30']} projects moving?", 440): b += text("bric-700", 41, ln, 34, yy, fill=c["text"]); yy += 44
         yy -= 8
         for ln in wrap("sofia-400", 16.5, f"{WHO['lead']}{n(T['week'])} changes were merged in the last seven days{ON_SHOW}.", 330): b += text("sofia-400", 16.5, ln, 34, yy, fill=c["text"], **{**halo}); yy += 21
-        if U: b += text("sofia-400", 14, f"{UN} work in the dark below" + (f": about {n(UMONTH)} changes in four weeks." if UMONTH else "."), 34, H - 20, fill=c["soft"], **halo)
+        if U: b += text("sofia-400", 14, f"{UN} work in the dark below" + (f": about {n(UMONTH)} changes in the four weeks to {U_DAY}." if UMONTH else "."), 34, H - 20, fill=c["soft"], **halo)
         return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "Trails from one person to every active project",
-                   "Trail width is changes merged in the last four weeks; running dots show the last seven days. " + "; ".join(f"{q[0]['name']}, {n(q[0]['month'])}" for q in spots) + (f"; {UN} together" + (f", about {n(UMONTH)}." if UMONTH else ".") if U else "."), CSS if moving else "", defs)
+                   "Trail width is changes merged in the last four weeks; running dots show the last seven days. " + "; ".join(f"{q[0]['name']}, {n(q[0]['month'])}" for q in spots) + (f"; {UN} together" + (f", about {n(UMONTH)} in the four weeks to {U_DAY}." if UMONTH else ".") if U else "."), CSS if moving else "", defs)
     return draw
 
 
