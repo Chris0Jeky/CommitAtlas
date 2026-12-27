@@ -37,7 +37,9 @@ async function readStudioSvgPreview<T>(response: Response, id: string, signal: A
     await response.body?.cancel(); throw new Error("Scene preview did not return an SVG image");
   }
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
+  // Own the bytes as each read resolves. A producer can reuse a backing buffer,
+  // and retaining every tiny view defeats the bound on retained preview data.
+  let storage = new Uint8Array(0);
   let length = 0;
   const abort = () => { void reader.cancel().catch(() => {}); };
   signal?.addEventListener("abort", abort, { once: true });
@@ -47,13 +49,16 @@ async function readStudioSvgPreview<T>(response: Response, id: string, signal: A
       const { done, value } = await reader.read();
       signal?.throwIfAborted();
       if (done) break;
-      length += value.byteLength;
-      if (length > MAX_SCENE_PREVIEW_BYTES) { await reader.cancel(); throw new Error("Scene preview exceeds the byte limit"); }
-      chunks.push(value);
+      const needed = length + value.byteLength;
+      if (needed > MAX_SCENE_PREVIEW_BYTES) { await reader.cancel(); throw new Error("Scene preview exceeds the byte limit"); }
+      if (needed > storage.length) {
+        const next = new Uint8Array(Math.min(MAX_SCENE_PREVIEW_BYTES, Math.max(needed, storage.length * 2, 256)));
+        next.set(storage.subarray(0, length)); storage = next;
+      }
+      storage.set(value, length); length = needed;
     }
   } finally { signal?.removeEventListener("abort", abort); reader.releaseLock(); }
-  const bytes = new Uint8Array(length);
-  let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  const bytes = storage.subarray(0, length);
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { throw new Error("Scene SVG is not valid UTF-8"); }
   // The server validates scene XML; this boundary also rejects wrong documents before image loading.
