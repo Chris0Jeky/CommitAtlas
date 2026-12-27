@@ -127,3 +127,45 @@ test("a date under the timeline stands where the playhead is on that day", () =>
     assert.equal(storyDateAt({ stepDays: 91, span: { from: "2024-02-10", to: "2026-05-20" } }, at * 10 + 1e-6), `${text}-01-01`);
   }
 });
+
+test("frame counter prepares an immutable recording once and keeps same-head recordings separate", () => {
+  let dateReads = 0, commitReads = 0;
+  const marked = recording([{ ...moment("count-100", "2026-02-28"), mark: "count" }]);
+  const measured: StoryRecording = { ...marked,
+    rings: marked.rings.map(ring => ({ ...ring, get commits() { commitReads++; return ring.commits; } })),
+    moments: marked.moments.map(item => ({ ...item, get date() { dateReads++; return item.date; } })),
+  };
+  storyCommitsBy(measured, 0);
+  for (let i = 0; i < 2_000; i++) storyCommitsBy(measured, ((i * 31) % 1_001) / 100);
+  assert.equal(dateReads, 1, "a held count marker is not reparsed on every animation frame");
+  assert.equal(commitReads, measured.rings.length, "historical rings are not reread as the camera moves or scrubs");
+  const other = { ...marked, commits: marked.commits - 3, moments: [],
+    rings: [{ ...marked.rings[0]!, commits: 2 }, ...marked.rings.slice(1)] };
+  assert.deepEqual(storyCommitsBy(other, 1), { least: 2, exact: true });
+  assert.equal(storyCommitsBy(measured, 1).least, 5);
+});
+
+test("indexed and direct journal counts agree across nonmonotone seeks, epsilon boundaries and tied milestones", () => {
+  const marked = recording([
+    { ...moment("count-7", "2026-02-28"), mark: "count" },
+    { ...moment("count-100", "2026-02-28"), mark: "count" },
+    { ...moment("first", "2026-01-01"), mark: "first" },
+    { ...moment("count-not-a-number", "2026-01-05"), mark: "count" },
+    { ...moment("count-20", "2026-01-19"), mark: "count" },
+    { ...moment("count-500", "2026-02-07"), mark: "latest" },
+  ]);
+  const direct = (at: number) => {
+    const complete = marked.rings.slice(0, Math.floor(at)).reduce((sum, ring) => sum + ring.commits, 0);
+    const known = marked.moments.reduce((n, item) => {
+      if (storyRingAt(marked, item.date) > at + 1e-6) return n;
+      return Math.max(n, item.mark === "first" ? 1 : item.mark === "count" ? Number(/^count-(\d+)$/u.exec(item.id)?.[1] ?? 0) : 0);
+    }, complete);
+    return { least: known, exact: known === complete && !(at % 1 && marked.rings[Math.floor(at)]!.commits) };
+  };
+  const limit = marked.rings.length;
+  const positions = Array.from({ length: 4097 }, (_, i) => (((i * 619) % 4097) / 4096) * limit);
+  for (const m of marked.moments) for (const delta of [-2e-6, -1e-6, -0.5e-6, 0, 1e-6]) {
+    positions.push(Math.max(0, Math.min(limit, storyRingAt(marked, m.date) + delta)));
+  }
+  for (const ring of positions) assert.deepEqual(storyCommitsBy(marked, ring), direct(ring), String(ring));
+});
