@@ -3,6 +3,7 @@
 Draws a GitHub profile page that also counts private work, without showing any of it by accident.
 It runs on your own machine. Only finished, checked pictures and one README leave it.
 The rules are in [docs/PRIVATE_SHOWCASE.md](../docs/PRIVATE_SHOWCASE.md).
+The steps for the first upload, and the way back, are in [docs/SHOWCASE_GO_LIVE.md](../docs/SHOWCASE_GO_LIVE.md).
 
 The page has three looks that take turns, one a day: a mountain range, engraved rings and living trails.
 The other two fold out below. Every picture has light, dark, phone and still versions.
