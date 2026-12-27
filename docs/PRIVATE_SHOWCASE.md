@@ -119,6 +119,9 @@ projects and include a reducer that leaks on purpose, so a gate that stops worki
   block that was sent. It does count, or stop counting, in the next block, together with everything else that happened in it,
   and the number of projects can go up or down by one then. Giving a card to one project of a group of three leaves two:
   whoever keeps the old pages can take its exact numbers from the old rough ones.
+- **GitHub's own count.** With "Include private contributions on my profile" switched on, GitHub shows visitors an exact number of
+  private contributions for each month, and counts them in each day of the calendar, hidden and excluded projects included.
+  Take the cards away from that and the rest is much less rough than on this page. Only the owner can switch it off, in GitHub's settings.
 - **Rhythm.** Activity by hour and by week shows roughly when the owner is awake or away.
 - **The time of the upload.** The commit carries only the day, but GitHub shows when it was pushed.
 - **History.** Git and caches keep old pictures. Moving a project from `named` to `hidden` stops new
