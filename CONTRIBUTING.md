@@ -56,6 +56,9 @@ uses a local synthetic recording and counts WebGL draw calls in Chromium. It che
 held slide does not redraw and that the next cue and regular-motion playback still render.
 As with Studio QA, pass `--browser-executable` to use an existing browser. WebGL2 is required.
 
+Both harnesses run on GitHub for pull requests that touch the Studio or the story
+(`interaction-browser-evidence.yml`).
+
 ## Pull requests
 
 - Use a present-tense Conventional Commit title, such as `feat(cards): add project release signals`.
