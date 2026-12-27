@@ -8,6 +8,10 @@ on:
       - app/studio/**
       - app/story/**
       - lib/story/**
+      - packages/core/src/story.ts
+      - packages/svg/src/story/**
+      - packages/svg/src/theme.ts
+      - package-lock.json
       - tests/studio-preview.browser.mjs
       - tests/story-player-motion.browser.mjs
       - .github/workflows/interaction-browser-evidence.yml

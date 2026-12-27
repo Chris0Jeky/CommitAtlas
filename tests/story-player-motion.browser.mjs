@@ -56,9 +56,28 @@ try {
   });
   assert.equal(manual.afterSeek.state.cue, result.first.state.cue);
   assert.equal(manual.afterSeek.draws, manual.afterRest.draws, "a paused still cue stays asleep");
+  const resized = await page.evaluate(async () => {
+    const p = window.probe, scene = document.querySelector("main");
+    p.engine.play(); const before = p.step(2).draws;
+    scene.style.width = "500px";
+    await new Promise(done => { new ResizeObserver((_, watch) => { watch.disconnect(); setTimeout(done); }).observe(scene); });
+    const after = p.step(1).draws; return { before, after, settled: p.step(30).draws };
+  });
+  assert.ok(resized.after > resized.before, "a held picture is drawn again when its size changes");
+  assert.equal(resized.settled, resized.after, "and then rests");
+  const ended = await page.evaluate(() => window.probe.step(700));
+  assert.equal(ended.state.mode, "ended", "the still story reaches its end");
+  assert.equal(ended.count, "4");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(() => !matchMedia("(prefers-reduced-motion: reduce)").matches, null, { polling: 20 });
   const regular = await page.evaluate(() => { const p = window.probe; p.engine.play(); const before = p.draws(); p.step(30); return p.draws() - before; });
   assert.ok(regular >= 25, "normal playback still animates");
+  // Asking for less motion during the opening rewind goes straight to the first moment, and the story still moves on.
+  await page.evaluate(() => { const p = window.probe; p.engine.seek(1e9); p.step(1); p.engine.play(); p.step(400); p.engine.play(); p.step(5); });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => matchMedia("(prefers-reduced-motion: reduce)").matches, null, { polling: 20 });
+  const switched = await page.evaluate(() => { const p = window.probe; const now = p.step(2), held = p.step(120), later = p.step(150); return { now, held, later }; });
+  assert.equal(switched.now.state.cue, 0); assert.equal(switched.held.draws, switched.now.draws);
+  assert.notEqual(switched.later.state.cue, 0, "the next moment still arrives");
   await page.evaluate(() => window.probe.engine.dispose());
 } finally { await browser.close(); }
