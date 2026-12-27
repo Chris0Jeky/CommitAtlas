@@ -9,20 +9,23 @@ interface Props extends Omit<PreviewIdentity, "id"> {
   card: StudioGalleryCard; login: string; source: string; retained: boolean;
 }
 export function StudioCardPreview(props: Props) {
-  const { card, url, source, retained } = props;
+  const { card, url, source, retained, login } = props;
   const [view, setView] = useState(props.view);
   const [attempt, setAttempt] = useState(0);
   function choose(next: typeof view) {
     props.onRendered(props.card.kind, props.token, null);
     setView(next); setAttempt(current => current + 1);
   }
-  return <article className={`studio-card-preview span-${card.span} card-${card.kind}${card.compact ? " compact-card" : ""}`} data-card-preview={card.kind}>
-    <header><div><h4>{card.title}</h4><p>{card.purpose}</p></div><span className="card-source-badge">{source}</span></header>
+  return <article className={`studio-card-preview span-${card.span} card-${card.kind}${card.compact ? " compact-card" : ""}${retained ? " is-previous" : ""}`} data-card-preview={card.kind} data-previous={retained ? "true" : undefined}>
+    <header><div><h4>{card.title}</h4><p>{card.purpose}</p></div>
+      <span className="card-badges">{retained && <span className="card-previous-badge">Previous preview</span>}<span className="card-source-badge">{source}</span></span></header>
     <StudioImageTools title={card.title} view={view} choose={choose} />
     {/* Only the response lifecycle remounts. Keyboard focus stays on the original tool button. */}
     <CardImage {...props} view={view} key={JSON.stringify([props.token, view, attempt])} />
     <footer><span>{card.dimensions}{retained ? " · retained preview" : ""}</span>
-      <a href={url} target="_blank" rel="noreferrer" aria-label={`Open card for ${card.title} in a new tab`}>Open card <span aria-hidden="true">↗</span></a>
+      <a href={url} target="_blank" rel="noreferrer" aria-label={retained
+        ? `Open previous card: ${card.title} for @${login}, not your current draft, in a new tab`
+        : `Open card for ${card.title} in a new tab`}>{retained ? "Open previous card" : "Open card"} <span aria-hidden="true">↗</span></a>
     </footer>
   </article>;
 }

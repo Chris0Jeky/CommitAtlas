@@ -27,11 +27,11 @@ export const STUDIO_SCENE_PACKS = ["survey", "orbital", "spectral", "terminal"] 
 
 /** The public allowlist is shared without importing renderers into the browser. */
 export { HOSTED_SCENE_IDS as STUDIO_SCENE_IDS, HOSTED_SCENE_LABELS as STUDIO_SCENE_LABELS,
-  HOSTED_SCENE_PACKS as STUDIO_SCENE_SUPPORTED_PACKS } from "@/lib/hosted-scene-catalog";
+  HOSTED_SCENE_PACKS as STUDIO_SCENE_SUPPORTED_PACKS, isDrawnScenePack } from "@/lib/hosted-scene-catalog";
 import { HOSTED_SCENE_IDS as STUDIO_SCENE_IDS } from "@/lib/hosted-scene-catalog";
 
 /** GitHub handle rule shared with the Studio preview gate. */
-export const STUDIO_HANDLE_PATTERN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
+export const STUDIO_HANDLE_PATTERN = /^(?!.*--)[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 
 export function isValidStudioOwner(owner: string): boolean {
   return STUDIO_HANDLE_PATTERN.test(owner.trim());

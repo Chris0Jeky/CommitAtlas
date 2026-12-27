@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "kind": "commitatlas-story",
+  "generator": "CommitAtlas",
+  "user": "octocat",
+  "repo": "octocat/atlas",
+  "generatedAt": "2026-08-20T12:00:00.000Z",
+  "asOf": "2026-08-20",
+  "title": "How Atlas came together",
+  "summary": "A synthetic fixture history: from a one-file prototype to a tested static generator.",
+  "project": {
+    "repo": "octocat/atlas",
+    "name": "atlas",
+    "label": "Atlas",
+    "description": "Maps public GitHub signals.",
+    "lifecycle": "active",
+    "primaryLanguage": "TypeScript",
+    "stars": 4,
+    "forks": 1,
+    "openIssuesAndPullRequests": 2,
+    "pushedAt": "2026-08-20T12:00:00.000Z",
+    "ci": {
+      "state": "passing",
+      "label": "Passing",
+      "workflow": "ci.yml"
+    },
+    "release": {
+      "tag": "v1.1.0",
+      "name": "Atlas 1.1.0",
+      "url": "https://github.com/octocat/atlas/releases/tag/v1.1.0"
+    },
+    "actions": [
+      {
+        "kind": "source",
+        "label": "Source",
+        "url": "https://github.com/octocat/atlas",
+        "origin": "snapshot",
+        "host": "github.com",
+        "external": false
+      },
+      {
+        "kind": "release",
+        "label": "Release",
+        "url": "https://github.com/octocat/atlas/releases/tag/v1.1.0",
+        "origin": "snapshot",
+        "host": "github.com",
+        "external": false
+      }
+    ]
+  },
+  "span": {
+    "from": "2025-09-02",
+    "to": "2026-08-20"
+  },
+  "counts": {
+    "milestone": 2,
+    "release": 2,
+    "change": 2,
+    "note": 1,
+    "declared": 5,
+    "observed": 2
+  },
+  "events": [
+    {
+      "date": "2025-09-02",
+      "kind": "milestone",
+      "title": "First prototype renders one card",
+      "detail": "A single script drew a contribution grid from a hard-coded calendar.",
+      "url": "https://github.com/octocat/atlas/commit/0000000000000000000000000000000000000001",
+      "origin": "declared"
+    },
+    {
+      "date": "2025-11-14",
+      "kind": "change",
+      "title": "Data and rendering split into packages",
+      "detail": "Fetching, metrics and SVG rendering became separate modules with their own tests.",
+      "origin": "declared"
+    },
+    {
+      "date": "2026-02-03",
+      "kind": "release",
+      "title": "First tagged release",
+      "url": "https://github.com/octocat/atlas/releases/tag/v1.0.0",
+      "origin": "declared"
+    },
+    {
+      "date": "2026-02-03",
+      "kind": "note",
+      "title": "Unknown CI now renders as unknown, never as passing",
+      "origin": "declared"
+    },
+    {
+      "date": "2026-05-20",
+      "kind": "milestone",
+      "title": "Static generator publishes a hashed manifest",
+      "detail": "Every generated file carries its byte size and SHA-256 in manifest.json.",
+      "origin": "declared"
+    },
+    {
+      "date": "2026-06-01",
+      "kind": "release",
+      "title": "Latest release Atlas 1.1.0",
+      "detail": "Tag v1.1.0",
+      "url": "https://github.com/octocat/atlas/releases/tag/v1.1.0",
+      "origin": "observed"
+    },
+    {
+      "date": "2026-08-20",
+      "kind": "change",
+      "title": "Latest public push",
+      "origin": "observed"
+    }
+  ],
+  "limitations": [
+    "Declared events are written by the repository owner and are not verified against Git history.",
+    "Observed events are limited to the latest published release and latest public push in the snapshot.",
+    "This story is not a complete changelog and does not measure quality, effort or impact."
+  ]
+}

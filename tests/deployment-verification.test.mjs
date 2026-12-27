@@ -445,5 +445,5 @@ test("the sitemap check decodes XML entities in <loc>", async () => {
   const body = `<urlset>${SITEMAP_PATHS.map((path) => `<url><loc>https://commitatlas.example${path}</loc></url>`).join("")}` +
     "<url><loc>https://commitatlas.example/a&amp;b</loc></url></urlset>";
   const response = new Response(body, { status: 200, headers: { "content-type": "application/xml" } });
-  await assert.rejects(sitemapCheck().run(async () => response), /got \/, \/studio, \/gallery, \/a&b$/);
+  await assert.rejects(sitemapCheck().run(async () => response), /got \/, \/studio, .*, \/a&b$/);
 });

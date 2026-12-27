@@ -51,7 +51,7 @@ try {
   await page.route("**/*", route => route.abort());
   await page.setContent('<div id="root"></div>');
   await page.evaluate(() => {
-    window.__studioFixture = { contributions: [], failContributions: false, failProfile: false };
+    window.__studioFixture = { contributions: [], liveCards: 0, held: null, failContributions: false, failProfile: false };
     const freshness = { generatedAt: "2026-09-25T12:00:00.000Z", source: "synthetic-demo", mode: "demo" };
     window.fetch = async input => {
       const url = new URL(String(input), "https://studio.example");
@@ -70,6 +70,7 @@ try {
       }
       if (url.pathname === "/api/v1/projects") return json({ projects: [], freshness });
       if (url.pathname.endsWith(".svg")) {
+        if (url.searchParams.get("demo") === "false") { fixture.liveCards += 1; if (fixture.held) await fixture.held; }
         const card = url.pathname.split("/").at(-1).replace(".svg", "");
         const body = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 200"><text x="10" y="20">Synthetic image</text></svg>';
         return new Response(body, { headers: { "content-type": "image/svg+xml", "x-commitatlas-card-metadata": JSON.stringify({
@@ -95,7 +96,7 @@ try {
 
   await page.evaluate(() => { window.__studioFixture.failContributions = true; });
   await page.getByLabel("GitHub handle", { exact: true }).fill("octo-alt");
-  await page.getByLabel("Card theme", { exact: true }).selectOption("paper");
+  await page.getByRole("radio", { name: "Paper" }).check();
   await submit.click();
   await page.waitForFunction(() => document.querySelector('[role="status"]').textContent.includes("unavailable for this preview"));
   await page.locator(".card-atlas img").waitFor();
@@ -117,6 +118,33 @@ try {
   await submit.click();
   await page.waitForFunction(() => document.querySelector('[role="status"]').textContent.includes("Live public preview loaded"));
   await page.locator(".card-atlas img").waitFor();
+  const chip = page.locator(".bench-stage .mode-chip");
+  await page.waitForFunction(() => document.querySelector(".bench-stage .mode-chip").textContent === "Live public");
+  // The same live settings again, with the new pictures still on their way.
+  await page.evaluate(() => {
+    const fixture = window.__studioFixture;
+    fixture.liveCards = 0;
+    fixture.held = new Promise(resolve => { fixture.release = resolve; });
+  });
+  await submit.click();
+  await page.waitForFunction(() => window.__studioFixture.liveCards > 0 && document.querySelector('[role="status"]').textContent.includes("Live public preview loaded"));
+  const waitingChip = await chip.innerText();
+  const asked = await page.evaluate(() => window.__studioFixture.liveCards);
+  await page.getByRole("radio", { name: "Synthetic" }).check();
+  await page.waitForFunction(() => document.querySelector(".bench-stage .mode-chip").textContent === "Synthetic");
+  await page.getByRole("radio", { name: /Live public/ }).check();
+  await page.waitForTimeout(400);
+  const askedAfter = await page.evaluate(() => window.__studioFixture.liveCards);
+  const returnedChip = await chip.innerText();
+  await page.evaluate(() => { window.__studioFixture.release(); window.__studioFixture.held = null; });
+  await page.waitForFunction(() => document.querySelector(".bench-stage .mode-chip").textContent === "Live public");
+  check("a live card is asked for once per Preview and is not called current before it arrives", () => {
+    assert.match(waitingChip, /previous live/i);
+    assert.match(returnedChip, /previous live/i);
+    assert.equal(askedAfter, asked);
+  });
+
+  await page.locator(".card-atlas img").waitFor();
   const liveImage = await page.locator(".card-atlas img").getAttribute("src");
   await page.evaluate(() => { window.__studioFixture.failProfile = true; });
   await submit.click();
@@ -125,7 +153,11 @@ try {
   const copyDisabled = await page.getByRole("button", { name: "Copy Markdown" }).isDisabled();
   const footer = await page.locator(".card-atlas footer").innerText();
   const evidenceMessage = await page.getByRole("textbox", { name: "Generated README Markdown" }).inputValue();
+  const stageChip = await page.locator(".bench-stage .mode-chip").innerText();
+  const stageHeld = await page.locator(".bench-stage .stage-held").innerText();
   check("failed same-key live refresh retains the preview and withholds current evidence", () => {
+    assert.match(stageChip, /previous live/i, "the large card must not stay labelled as current");
+    assert.match(stageHeld, /did not finish/);
     assert.equal(retainedImage, liveImage);
     assert.equal(copyDisabled, true);
     assert.match(footer, /retained preview/);

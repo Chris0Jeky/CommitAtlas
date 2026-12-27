@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import StudioClient from "./studio-client";
-import { PAGE_ROBOTS, SITE_NAME } from "@/lib/site";
+import { PAGE_ROBOTS, SITE_NAME, sharePicture } from "@/lib/site";
 
 const description =
   "Configure truthful GitHub cards and a project-health dashboard, then copy the exact README Markdown you need.";
 const socialTitle = `Studio — ${SITE_NAME}`;
+
+const picture = sharePicture("studio", "Build a card. See it first: a contribution card in the CommitAtlas Studio, drawn from synthetic data.");
 
 export const metadata: Metadata = {
   // The root layout's title template appends the site name, so this is just the page's own name.
@@ -21,9 +23,9 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_GB",
     url: "/studio",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "CommitAtlas Studio" }],
+    images: [picture],
   },
-  twitter: { card: "summary_large_image", title: socialTitle, description, images: ["/og.png"] },
+  twitter: { card: "summary_large_image", title: socialTitle, description, images: [picture] },
 };
 
 export default function StudioPage() {

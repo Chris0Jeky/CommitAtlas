@@ -44,7 +44,7 @@ function htmlSecurityPolicy(response) {
 }
 
 test("the built Worker hardens every HTML document, including its not-found page", async () => {
-  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/missing-security-fixture", 404]]) {
+  for (const [path, status] of [["/", 200], ["/studio", 200], ["/gallery", 200], ["/story", 200], ["/story/git/git", 200], ["/story/octocat/nothing", 200], ["/story/octo_cat/nothing", 404], ["/missing-security-fixture", 404]]) {
     const response = await render(path);
     assert.equal(response.status, status, path);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
@@ -58,7 +58,8 @@ test("the built Worker hardens every HTML document, including its not-found page
     assert.deepEqual(policy.get("style-src"), ["'self'", "'unsafe-inline'"]);
     assert.deepEqual(policy.get("font-src"), ["'self'"]);
     assert.deepEqual(policy.get("img-src"), ["'self'", "data:", "blob:"]);
-    assert.deepEqual(policy.get("connect-src"), ["'self'", "https://pulseboard-observatory.commit-atlas.workers.dev"]);
+    assert.deepEqual(policy.get("media-src"), ["'self'", "blob:"], "a film made in the browser plays from a blob");
+    assert.deepEqual(policy.get("connect-src"), ["'self'", "https://api.github.com", "https://pulseboard-observatory.commit-atlas.workers.dev"]);
     await response.text();
   }
 });
@@ -407,6 +408,11 @@ test("server-renders an honest interactive Studio shell", async () => {
   assert.match(html, /<button type="button"[^>]*>Profile view<\/button>/);
   for (const scene of ["Activity terrain", "Evidence coverage", "Lifecycle map"]) assert.ok(html.includes(scene));
   for (const pack of ["Survey", "Orbital", "Spectral", "Terminal"]) assert.match(html, new RegExp(`<strong>${pack}</strong>`));
+  const packs = [...html.matchAll(/<input\b[^>]*name="pack"[^>]*>/g)].map(([input]) => /\bdisabled\b/.test(input));
+  assert.deepEqual(packs, [false, true, true, true], "a pack that no hosted scene draws is shown but cannot be chosen");
+  const map = /<section\b[^>]*aria-labelledby="studio-workflow-title"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  assert.match(map, /10 card types/);
+  assert.doesNotMatch(map, /design lab below|href="\/studio"/, "the map at the foot of the Studio describes the Studio, not the landing page");
   assert.match(html, /Scenes to show &amp; copy/);
   assert.match(html, /<span>Evidence coverage<\/span>/);
   assert.match(html, /<legend>Preview tools<\/legend>/);
@@ -1066,6 +1072,64 @@ async function registeredGalleryCount() {
   return cardCount + sceneCount + findingCount;
 }
 
+test("the stories are served without calling GitHub, and every moment opens a source inside its repository", async () => {
+  const load = (path) => withMockedFetch(() => { throw new Error("stories must not call GitHub"); }, () => request(path));
+  const shelf = await load("/story");
+  assert.equal(shelf.status, 200);
+  const shelfPage = await shelf.text();
+  assert.match(/<nav\b[^>]*aria-label="Primary navigation"[\s\S]*?<\/nav>/.exec(shelfPage)?.[0] ?? "", /href="\/gallery"/);
+  const shelved = /<ul class="story-shelf">[\s\S]*?<\/ul>/.exec(shelfPage)?.[0] ?? "";
+  const stories = [...new Set([...shelved.matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
+  assert.equal(stories.length, 10);
+  for (const path of stories) {
+    const response = await load(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    const repo = path.slice("/story/".length);
+    const moments = /<section\b[^>]*id="moments"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const sources = [...moments.matchAll(/href="(https:[^"]+)"/g)].map((match) => match[1]);
+    assert.ok(sources.length >= 5, path);
+    for (const source of sources) assert.ok(source.startsWith(`https://github.com/${repo}/`), source);
+    assert.match(html, /What this recording does not know/, path);
+  }
+});
+
+test("any other repository gets a page and a picture without this server asking GitHub", async () => {
+  const load = (path) => withMockedFetch(() => { throw new Error("the server must not call GitHub"); }, () => request(path));
+  const code = `1${"A7z_".repeat(38)}`;
+  const page = await load(`/story/octocat/nothing?i=${code}`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<meta name="robots" content="noindex, follow"/);
+  assert.match(html, new RegExp(`property="og:image" content="[^"]*/story/octocat/nothing/picture\\.png\\?i=${code}"`));
+  const forged = await (await load("/story/octocat/nothing?i=%22%3E%3Cscript%3Ealert(1)")).text();
+  assert.doesNotMatch(forged, /<script>alert/);
+  assert.match(forged, /property="og:image" content="[^"?]*\/picture\.png"/);
+  for (const path of [`/story/octocat/nothing/picture.png?i=${code}`, "/story/octocat/nothing/picture.png"]) {
+    const picture = await load(path);
+    assert.equal(picture.status, 200, path);
+    assert.equal(picture.headers.get("content-type"), "image/png");
+    assert.deepEqual([...new Uint8Array(await picture.arrayBuffer()).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  }
+  const moment = await (await load(`/story/octocat/nothing?at=first&i=${code}`)).text();
+  assert.match(moment, new RegExp(`property="og:url" content="[^"]*/story/octocat/nothing\\?at=first&amp;i=${code}"`));
+  assert.match(moment, /<link rel="canonical" href="[^"]*\/story\/octocat\/nothing"/);
+});
+
+test("the form that opens a repository cannot be sent before the script has read what was pasted", async () => {
+  for (const path of ["/", "/story", "/story/git/git"]) {
+    const form = /<form class="story-ask"[\s\S]*?<\/form>/.exec(await (await render(path)).text())?.[0] ?? "";
+    assert.match(form, /<button type="submit" disabled=""/, path);
+    assert.doesNotMatch(form, /<input[^>]* name=/, path);
+  }
+});
+
+test("the repositories to try are plain links that work without a script", async () => {
+  const line = /<p class="story-try">[\s\S]*?<\/p>/.exec(await (await render("/story")).text())?.[0] ?? "";
+  assert.deepEqual([...line.matchAll(/<a href="\/story\/([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([, path, name]) => [path, name]),
+    ["vitejs/vite", "rust-lang/rust", "torvalds/linux"].map((repo) => [repo, repo]));
+});
+
 test("the gallery lists every registered output without calling GitHub", async () => {
   const load = () => withMockedFetch(() => {
     throw new Error("gallery must not call GitHub");
@@ -1096,7 +1160,7 @@ test("the gallery lists every registered output without calling GitHub", async (
     assert.match(section, new RegExp(`id="gallery-${id}"`));
     const indexLink = new RegExp(`<a\\b[^>]*href="#gallery-${id}"[^>]*>[\\s\\S]*?<\\/a>`).exec(familyIndex)?.[0];
     assert.ok(indexLink, `family index links to ${id}`);
-    assert.match(indexLink.replaceAll("<!-- -->", ""), new RegExp(`>${familyCount}<`));
+    assert.match(indexLink.replaceAll("<!-- -->", ""), new RegExp(`>${familyCount}<span class="sr-only"> ${familyCount === 1 ? "output" : "outputs"}<`));
     if (familyCount === 0) assert.match(section, /None registered\./);
   }
   const signature = articles.find((article) => article.includes('data-gallery-id="signature"'));
@@ -1154,4 +1218,10 @@ test("the gallery lists every registered output without calling GitHub", async (
   assert.equal(cached.headers.get("etag"), etag);
   assert.deepEqual(htmlSecurityPolicy(cached), htmlSecurityPolicy(first));
   assert.equal(await cached.text(), "");
+});
+
+test("the home page shows the island before it explains itself", async () => {
+  const html = await (await render("/")).text();
+  const order = ['id="hero-title"', 'class="hero-story"', 'class="lede"'].map((mark) => html.indexOf(mark));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order));
 });

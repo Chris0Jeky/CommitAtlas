@@ -25,7 +25,7 @@ import { absoluteUrl } from "@/lib/site";
  *    in the render path, not a crawler, and does not consult robots.txt.
  * 2. A raw card URL pasted into Slack, Discord, or X will not unfurl, because those unfurlers do
  *    fetch robots.txt for the URL they are previewing. Landing-page unfurls are unaffected — the
- *    `og:image` is `/og.png`, a static asset outside `/api/`.
+ *    `og:image` is under `/share/` or `/islands/`, static assets outside `/api/`.
  *
  * One thing that was worth checking and turned out not to be true: while this route did not exist,
  * Cloudflare's edge answered `/robots.txt` itself with a 1248-byte managed Content Signals Policy

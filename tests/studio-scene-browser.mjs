@@ -70,6 +70,8 @@ try {
   });
   await page.goto(`${origin}/studio`, { waitUntil: "domcontentloaded", timeout: 45_000 });
   await page.waitForFunction(() => [...document.querySelectorAll("input")].some(element => Object.keys(element).some(key => key.startsWith("__reactProps"))));
+  // Scene, card and project settings sit in disclosure groups below the workbench.
+  await page.evaluate(() => document.querySelectorAll("details.studio-group").forEach(group => { group.open = true; }));
   const runPreview = async () => {
     await page.locator('button[type="submit"]').click();
     // Old images remain visible while JSON refresh is pending and must not approve copying.
@@ -200,13 +202,9 @@ try {
   }
   scenarios.push("malformed SVG image decode and HTML-200 responses cannot authorize copying");
   fault = "none";
-  await page.getByLabel("Orbital", { exact: false }).check();
-  const beforeUnsupported = requests.length;
-  await runPreview();
-  await scene.getByText("This scene does not support the orbital pack.", { exact: false }).waitFor();
-  assert.equal(requests.length, beforeUnsupported); assert.equal(await copiedScene(), false);
-  scenarios.push("unsupported packs do not fetch or silently substitute survey");
-  await page.getByLabel("Survey", { exact: false }).check();
+  for (const pack of ["Orbital", "Spectral", "Terminal"]) assert.equal(await page.getByRole("radio", { name: pack }).isDisabled(), true, pack);
+  assert.equal(await page.getByRole("radio", { name: "Survey" }).isChecked(), true);
+  scenarios.push("packs that no hosted scene draws cannot be chosen");
   await page.getByLabel("Activity terrain", { exact: true }).check();
   await page.getByLabel("Lifecycle map", { exact: true }).check();
   await runPreview();
@@ -270,13 +268,13 @@ try {
   await page.getByRole("checkbox", { name: "Profile", exact: true }).check();
   await cardLoaded("profile"); assert.equal(await copyProfile(), true);
   scenarios.push("deselection and reselection cannot revive a disposed request's image approval");
-  await page.getByRole("radio", { name: /Compact.*Mobile friendly/ }).check();
+  await page.getByRole("radio", { name: "Compact" }).check();
   await runPreview();
   for (const id of cards) await cardLoaded(id);
   assert.equal(await cardPanel("atlas").locator("img").evaluate(image => image.naturalWidth), 480);
   assert.match(await cardPanel("atlas").locator("footer a").getAttribute("href"), /layout=compact/);
   assert.match(await markdown.inputValue(), /layout=compact/);
-  await page.getByRole("radio", { name: /Wide.*README hero/ }).check();
+  await page.getByRole("radio", { name: "Wide" }).check();
   await runPreview();
   for (const id of cards) await cardLoaded(id);
   for (const id of ["evidence-coverage", "activity-terrain", "lifecycle-map"])

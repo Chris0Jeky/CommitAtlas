@@ -30,7 +30,8 @@ and ETags are unchanged. JSON/SVG APIs retain their separate, stricter sandbox p
 
 HTML resources are same-origin, with `data:` gallery images, `blob:` Studio SVG previews,
 and the existing `https://pulseboard-observatory.commit-atlas.workers.dev` collector as
-explicit exceptions. Production fonts are self-hosted by the build. Framing, objects,
+explicit exceptions. `connect-src` also names `https://api.github.com`, which a visitor's own browser asks, without
+credentials, for the story of a public repository they name. Production fonts are self-hosted by the build. Framing, objects,
 workers, base elements, inline event-handler attributes, and JavaScript eval are disallowed.
 
 This is baseline hardening, not a strict CSP or a complete XSS defense: inline script

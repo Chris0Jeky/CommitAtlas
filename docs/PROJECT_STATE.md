@@ -17,6 +17,48 @@ sent. The contract is `docs/PRIVATE_SHOWCASE.md`. Only made-up data is in this r
   repository, send once, check the page on GitHub, and schedule the daily run from a pinned clone.
 - Known: one daily update uploads about 4 MB. Make the pictures smaller, or refresh less often.
 - Later: a private "while I was away" summary, a public page per approved project, and impact on the map.
+## Project stories — 2026-12-22
+
+`/story` and `/story/<owner>/<name>` play a repository's Git history as an island: summit = first commit,
+shore = last day recorded, contour = a step of time, direction = a place in the file tree, silence = a
+cliff. Any public repository opens by name: the visitor's own browser reads it from GitHub's public API in at most
+48 questions, keeps it on the device, and says when a history was only partly read (`docs/STORY_RECORDING.md`, "Any public
+repository"). A very large one (torvalds/linux) is counted to the present and its files are compared as far as GitHub hands over its file list whole. The islands a
+reader raised lie together in one sea on `/story`, drawn on the device. An island's link carries an outline from which the Worker draws the preview picture. Ten recordings of public repositories (git, cpython, react, curl, redis, d3, jquery, excalidraw, kilo and this
+one, all as of 2026-12-22) are tracked in `lib/story/recordings/`, made from full clones by `commitatlas
+record`; the pages that play them call no API. A recording holds no author, committer or email. Moments are `observed`, `derived` or
+`declared`, and each one from Git opens its source.
+
+Charts and pictures are static files in `public/islands/`, so the Worker renders none of them. The `-grow` charts raise the
+island from the first commit to the shore, twice in 44 seconds, and rest as the still chart; a reader who prefers less
+motion sees only that.
+The top of `/story` lays every story in one sea (`renderStoryArchipelago`, at most 12 projects): a colour is one date on
+every island, breadth is the logarithm of the commits, and a place in the sea means nothing. "Raise your own" does the
+same for the histories opened on one visit.
+`npm run story:charts` redraws the charts (`test:story` fails when a tracked chart is not what its
+recording draws); `scripts/story-pictures.mjs` retakes the pictures and needs a browser with WebGL.
+`/story/<owner>/<name>?at=<moment id>` opens a story at one moment, and "Share this moment" hands on that link. A preview
+of it shows the island as it stood that day (`public/islands/<owner>--<name>/<id>.jpg`). The other pages' previews are
+`public/share/*.jpg`, from the same script (`--only pages`).
+"Make a film" records the story in the reader's browser with `MediaRecorder`, about 33 seconds, 1080 x 1350 or 1920 x
+1080, 7 to 9 MB; nothing is uploaded. `lib/story/film.ts` holds its pace and its choice of at most seven moments.
+Without WebGL the page shows the chart in place of the scene. "Raise your own" reads one `git log` file in
+the browser and sends nothing; a `commitatlas-story` export can then add the owner's words. The recorder is
+in the source CLI only: no Action output and no npm release. Rules: `docs/STORY_RECORDING.md`.
+
+The Studio's first screen now shows a card beside its controls at once, on a phone too (#493).
+
+## Repository story export — 2026-12-20
+
+The static generator's optional `story` config emits `story.json` (`commitatlas-story` v1) and a
+script-free `story.html` viewer for one configured project, through the same render → validate →
+manifest → owned-cleanup path as every other artifact. Input is a tracked, bounded
+`commitatlas-story-history` v1 file; each event is labelled `declared` (owner text) or `observed`
+(latest published release and latest push from the snapshot). The project block is the exact
+catalog v2 entry. The viewer's CSP is `default-src 'none'; style-src 'unsafe-inline'`, and the
+writer rejects HTML with scripts, frames, subresource attributes or style URLs. A golden fixture test
+pins both files. No Action output, hosted route or Studio surface exists yet. See
+`docs/STORY_EXPORT.md`.
 
 ## Delivery loop scene — 2026-12-17
 
@@ -94,12 +136,14 @@ reduced motion, and every owned SVG URL includes its manifest-derived fingerprin
 47-file preview was committed before merge, so a failed first refresh could not leave missing
 image sources.
 
-The current published profile main is `0e62a1b786b91096b75b00c5e8a553344a6a02a8`. Its automatic
-[Refresh 49931669628](https://github.com/Chris0Jeky/Chris0Jeky/actions/runs/49931669628) passed from
-`2026-12-16T23:27:26Z` to `2026-12-16T23:27:53Z`, containing the paired
-`2026-12-16T23:27:31.951Z` snapshot for the `2025-03-13` to `2026-12-16` window (644 observed days).
+The pinned profile commit is `8514e608468d7062c4769cd7b961da62a400c904` (it was `0e62a1b` until
+2026-12-23). Its automatic [Refresh 51061232473](https://github.com/Chris0Jeky/Chris0Jeky/actions/runs/51061232473)
+passed on 2026-12-22 and holds the paired `2026-12-22T12:47:32.471Z` snapshot for the `2025-03-13` to
+`2026-12-22` window. Between the two commits lie generated refreshes and one merged edit of the
+flagship notes (profile #24). The profile refreshes by itself, so the pin has to move again whenever
+the browser evidence is next needed.
 The Atlas grid remains the latest 365 cells while observed history stays longer; the current streak
-is open at 644+ days, and Activity Terrain prints its open-window boundary footer. The manifest
+was open at 644+ days on 2026-12-16, and Activity Terrain prints its open-window boundary footer. The manifest
 lists all 22 artifacts per theme. The existing fail-before-commit refresh ordering and
 last-good-snapshot preservation remain in place and have consumer regression coverage.
 
@@ -110,14 +154,14 @@ timestamp, age/skew and count guards remain.
 
 The read-only `profile-adoption-browser-evidence.yml` workflow qualifies the actual logged-out
 profile in pinned Chromium 143.0.7499.4 and Firefox 144.0.2. Its checked-in target binds the exact
-published profile commit `0e62a1b786b91096b75b00c5e8a553344a6a02a8` and successful refresh
-`49931669628`, and checks selected URL/body hashes, semantic readings, responsive geometry, stable
-DOM identity, measured ambient movement and exact still frames. On reviewed source
+published profile commit and successful refresh named above, and checks selected URL/body hashes,
+semantic readings, responsive geometry, stable DOM identity, measured ambient movement and exact still frames. The receipt
+below is from the pin before this one (`0e62a1b`, refresh `49931669628`). On reviewed source
 `db627c9393f8854d79002de9da3814e761d99972`, [Profile evidence 49961367124](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124)
 passed both browsers with 16 accepted rows, 48 timed frames and 32 adjacent-frame comparisons; every
 ambient row moves, every reduced-motion row is pixel-identical, and maximum screenshot lateness was
 106.9 ms (Chromium) and 157 ms (Firefox), under the unchanged 1,000 ms bound. Every selected final
-SVG body matches the pinned manifest, through GitHub raw redirect to `raw.githubusercontent.com`.
+SVG body matched the manifest pinned then, through GitHub raw redirect to `raw.githubusercontent.com`.
 Artifacts: [Chromium 17074756658](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074756658),
 [Firefox 17074780428](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367124/artifacts/17074780428).
 The same source passed [Quality gate 49961367146](https://github.com/Chris0Jeky/CommitAtlas/actions/runs/49961367146)

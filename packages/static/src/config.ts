@@ -59,6 +59,7 @@ const RawStaticConfigSchema = z.object({
   scenePack: z.enum(STATIC_SCENE_PACKS).default("survey"),
   identity: z.unknown().optional(),
   lens: z.object({ path: RelativePathSchema, maxAgeDays: z.number().int().min(1).max(3650).default(45) }).strict().optional(),
+  story: z.object({ repo: z.string().trim().min(3).max(140), path: RelativePathSchema }).strict().optional(),
 }).strict();
 
 export interface StaticConfig {
@@ -78,6 +79,8 @@ export interface StaticConfig {
   readonly scenes?: readonly string[];
   readonly scenePack?: ScenePack;
   readonly lens?: { readonly path: string; readonly maxAgeDays: number };
+  /** Emit `story.json` and `story.html` for one configured project from a tracked history file. */
+  readonly story?: { readonly repo: string; readonly path: string };
   readonly identity?: Pick<IdentityConfig, "name" | "tagline"> & { readonly focus?: readonly string[] };
 }
 
@@ -121,6 +124,12 @@ export function parseStaticConfig(input: unknown): StaticConfig {
   if (manifest.projects.some((project) => project.repo.split("/")[0]?.toLowerCase() !== user)) {
     throw new Error("Every v1 static project must be owned by the configured user");
   }
+  let story: StaticConfig["story"];
+  if (raw.story) {
+    const configured = manifest.projects.find((project) => project.repo.toLowerCase() === raw.story!.repo.toLowerCase());
+    if (!configured) throw new Error("story.repo must name a configured project");
+    story = { repo: configured.repo, path: raw.story.path.replaceAll("\\", "/") };
+  }
   if (sceneOptions.identity && sceneOptions.definitions.some(({ id }) => id === "identity-beacon")) {
     configuredBeaconLabels(manifest.projects, sceneOptions.identity.focus);
   }
@@ -140,6 +149,7 @@ export function parseStaticConfig(input: unknown): StaticConfig {
     scenes: sceneOptions.definitions.map(({ id }) => id),
     scenePack: sceneOptions.pack,
     ...(raw.lens ? { lens: { path: raw.lens.path.replaceAll("\\", "/"), maxAgeDays: raw.lens.maxAgeDays } } : {}),
+    ...(story ? { story } : {}),
     ...(sceneOptions.identity ? { identity: sceneOptions.identity } : {}),
   };
 }

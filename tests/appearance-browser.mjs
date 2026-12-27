@@ -172,4 +172,9 @@ try {
   await page.screenshot({ path: path.join(out, "failure.png"), fullPage: true }).catch(() => {});
   await writeFile(path.join(out, "failure.json"), `${JSON.stringify(report, null, 2)}\n`);
   throw error;
-} finally { await browser.close(); }
+} finally {
+  // Everything is measured by now. The last page may still be fetching a script, and Playwright can refuse the
+  // answer to it ("Route is already handled") while the page is taken down, which must not fail a finished run.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await browser.close();
+}

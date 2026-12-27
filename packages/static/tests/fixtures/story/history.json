@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "kind": "commitatlas-story-history",
+  "repo": "octocat/atlas",
+  "title": "How Atlas came together",
+  "summary": "A synthetic fixture history: from a one-file prototype to a tested static generator.",
+  "events": [
+    {
+      "date": "2025-09-02",
+      "kind": "milestone",
+      "title": "First prototype renders one card",
+      "detail": "A single script drew a contribution grid from a hard-coded calendar.",
+      "url": "https://github.com/octocat/atlas/commit/0000000000000000000000000000000000000001"
+    },
+    {
+      "date": "2025-11-14",
+      "kind": "change",
+      "title": "Data and rendering split into packages",
+      "detail": "Fetching, metrics and SVG rendering became separate modules with their own tests."
+    },
+    {
+      "date": "2026-02-03",
+      "kind": "release",
+      "title": "First tagged release",
+      "url": "https://github.com/octocat/atlas/releases/tag/v1.0.0"
+    },
+    {
+      "date": "2026-02-03",
+      "kind": "note",
+      "title": "Unknown CI now renders as unknown, never as passing"
+    },
+    {
+      "date": "2026-05-20",
+      "kind": "milestone",
+      "title": "Static generator publishes a hashed manifest",
+      "detail": "Every generated file carries its byte size and SHA-256 in manifest.json."
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import {
   STUDIO_SCENE_IDS,
   STUDIO_SCENE_PACKS,
   STUDIO_SCENE_SUPPORTED_PACKS,
+  isDrawnScenePack,
   type StudioCardKind,
 } from "./studio-urls";
 
@@ -275,6 +276,12 @@ test("lists exactly the hosted instrument and map scenes", () => {
     assert.ok(scene);
     assert.deepEqual([...STUDIO_SCENE_SUPPORTED_PACKS[id]], [...scene.supportedPacks]);
   }
+});
+
+test("a pack is offered only when a hosted scene draws it", () => {
+  const drawn = new Set(listScenes().filter((scene) => (STUDIO_SCENE_IDS as readonly string[]).includes(scene.id)).flatMap((scene) => [...scene.supportedPacks]));
+  assert.ok(isDrawnScenePack("survey"), "the default pack always works");
+  for (const pack of STUDIO_SCENE_PACKS) assert.equal(isDrawnScenePack(pack), drawn.has(pack), pack);
 });
 
 test("scene preview URLs are the route canonical query", () => {

@@ -11,7 +11,7 @@ export function readCheckoutSha(directory = fileURLToPath(new URL("../", import.
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)));
     const options = { cwd: directory, encoding: "utf8", env };
     const root = spawnSync("git", ["rev-parse", "--show-toplevel"], options);
-    if (root.status !== 0 || realpathSync(root.stdout.trim()) !== realpathSync(directory)) return null;
+    if (root.status !== 0 || realpathSync.native(root.stdout.trim()) !== realpathSync.native(directory)) return null;
     const revision = spawnSync("git", ["rev-parse", "--verify", "HEAD"], options);
     const sha = revision.stdout?.trim();
     return revision.status === 0 && /^[a-f\d]{40}$/i.test(sha ?? "") ? sha.toLowerCase() : null;

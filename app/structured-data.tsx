@@ -41,7 +41,7 @@ export const JSON_LD_GRAPH = {
         "GitHub Action and CLI for statically generated portfolio cards",
         "Reduced-motion and light-theme variants for README embeds",
       ],
-      screenshot: absoluteUrl("/og.png"),
+      screenshot: absoluteUrl("/share/home.jpg"),
     },
     {
       "@type": "WebSite",

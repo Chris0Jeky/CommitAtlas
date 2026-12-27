@@ -27,7 +27,7 @@ jobs:
     env:
       SIGNATURE_EXPECTED_BROWSER_VERSION: 143.0.7499.4
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false

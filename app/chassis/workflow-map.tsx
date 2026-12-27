@@ -24,7 +24,9 @@ export function WorkflowMap({ compact = false }: { compact?: boolean }) {
           <div>
             <h3>Preview the evidence</h3>
             <p>Use synthetic data to explore safely, or enter a GitHub handle for a public-only preview.</p>
-            <Link href="/studio">Open Studio <span aria-hidden="true">→</span></Link>
+            {/* The compact map sits at the foot of the Studio itself: send the reader up to its controls. */}
+            {compact ? <a href="#configure">Back to the controls <span aria-hidden="true">↑</span></a>
+              : <Link href="/studio">Open Studio <span aria-hidden="true">→</span></Link>}
           </div>
         </li>
         <li>
@@ -57,7 +59,7 @@ export function WorkflowMap({ compact = false }: { compact?: boolean }) {
       </ol>
       <div className="workflow-boundary">
         <p><strong>Hosted:</strong> 8 SVG routes and Studio previews. <strong>Static:</strong> 10 card types, including <em>Cadence</em> and <em>Releases</em>, which are static-only.</p>
-        <p className="workflow-boundary-note">The design lab below is optional: it explains evidence, freshness, and state vocabulary on this page; it is not an export, monitoring service, or extra card.</p>
+        {!compact && <p className="workflow-boundary-note">The design lab below is optional: it explains evidence, freshness, and state vocabulary on this page; it is not an export, monitoring service, or extra card.</p>}
       </div>
     </section>
   );

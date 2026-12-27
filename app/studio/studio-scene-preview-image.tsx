@@ -7,7 +7,7 @@ import { readStudioScenePreview, type SceneImageReceipt, type ScenePreviewView }
 
 import { useStudioSvgPreview, StudioImageTools } from "./studio-svg-preview";
 interface Props {
-  id: string; title: string; pack: ScenePack; url: string; stillUrl: string; view: ScenePreviewView; token: string;
+  id: string; title: string; pack: ScenePack; url: string; stillUrl: string; view: ScenePreviewView; token: string; retained?: boolean;
   onRendered: (id: string, token: string, receipt: SceneImageReceipt | null) => void;
 }
 /** Parent keys this component by configuration/global attempt; local controls affect only this image. */
@@ -18,8 +18,9 @@ export function StudioScenePreview(props: Props) {
     props.onRendered(props.id, props.token, null);
     setView(next); setAttempt(current => current + 1);
   }
-  return <article className="studio-card-preview span-full card-scene" data-scene-preview={props.id}>
-    <header><div><h4>{props.title}</h4><p>{view === "profile" ? "Profile view" : view === "reduced" ? "Reduced-motion still twin" : "Frame-zero still twin"}</p></div></header>
+  return <article className={`studio-card-preview span-full card-scene${props.retained ? " is-previous" : ""}`} data-scene-preview={props.id} data-previous={props.retained ? "true" : undefined}>
+    <header><div><h4>{props.title}</h4><p>{view === "profile" ? "Profile view" : view === "reduced" ? "Reduced-motion still twin" : "Frame-zero still twin"}</p></div>
+      {props.retained && <span className="card-badges"><span className="card-previous-badge">Previous preview</span></span>}</header>
     <StudioImageTools title={props.title} view={view} choose={choose} />
     {/* Keep the controls mounted while a new keyed response invalidates and reloads its receipt. */}
     <SceneImage {...props} view={view} key={JSON.stringify([props.token, view, attempt])} />
