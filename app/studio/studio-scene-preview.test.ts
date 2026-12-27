@@ -69,3 +69,39 @@ test("scene previews use the gallery's full-width class, not an undefined span",
   }));
   assert.match(html, /class="studio-card-preview span-full card-scene"/);
 });
+
+test("copies each fragment before the reader's source reuses its buffer", async () => {
+  const bytes = new TextEncoder().encode(svg);
+  const scratch = new Uint8Array(3);
+  let offset = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset === bytes.length) { controller.close(); return; }
+      const take = Math.min(scratch.length, bytes.length - offset);
+      scratch.set(bytes.subarray(offset, offset + take)); offset += take;
+      controller.enqueue(scratch.subarray(0, take));
+    },
+  }, { highWaterMark: 0 });
+  const result = await readStudioScenePreview(new Response(body, { headers: response().headers }), id);
+  assert.equal(result.state, "ready");
+  assert.equal(await result.blob.text(), svg);
+  assert.equal(result.metadata?.bytes, bytes.length);
+});
+
+test("fragmented previews retain exact UTF-8 bytes at the inclusive size limit", async () => {
+  const prefix = '<svg xmlns="http://www.w3.org/2000/svg">';
+  const suffix = "é</svg>";
+  const cap = 128 * 1024;
+  const encoded = new TextEncoder().encode(prefix + " ".repeat(cap - new TextEncoder().encode(prefix + suffix).length) + suffix);
+  let offset = 0;
+  const body = new ReadableStream<Uint8Array>({ pull(controller) {
+    if (offset === encoded.length) { controller.close(); return; }
+    const take = Math.min(503, encoded.length - offset);
+    controller.enqueue(encoded.subarray(offset, offset + take)); offset += take;
+  } });
+  const resource = await readStudioScenePreview(new Response(body, { headers: {
+    "content-type": "image/svg+xml", "x-commitatlas-scene-metadata": JSON.stringify({ ...metadata, bytes: cap }),
+  } }), id);
+  assert.equal(resource.metadata?.bytes, cap);
+  assert.deepEqual(new Uint8Array(await resource.blob.arrayBuffer()), encoded);
+});
