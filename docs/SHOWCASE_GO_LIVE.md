@@ -134,4 +134,4 @@ If step 8 was never done, the first line reports an error you can ignore. Within
 command brings its numbers up to date.
 
 What was public stays in the history of the profile repository, and other people may have copies. Going back does not undo that.
-Keep `sent.json`: if you go live again without it, the rough numbers can change, and nothing stops the upload.
+Keep `sent.json`: without it, going live again stops with an error, so that the rough numbers cannot change.
