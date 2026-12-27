@@ -426,8 +426,9 @@ class WholeRun(unittest.TestCase):
         with open(conf, "w") as f: f.write(f"[core]\n\thooksPath = {hooks.replace(os.sep, '/')}\n[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = none\n")
         os.environ["GIT_CONFIG_GLOBAL"] = conf; self.addCleanup(os.environ.pop, "GIT_CONFIG_GLOBAL"); real = update.git
         asked = os.path.join(self.data, "sending.json"); settle = lambda: update.settle(self.data, self.levels)
+        for k, v in (("commit.gpgsign", "false"), ("core.hooksPath", os.path.join(self.t.name, "none"))): git(seed, "config", k, v)  # the owner's own changes by hand, below
         def no_push(where, *a, **k):
-            if a[0] == "push": self.assertEqual(json.load(open(asked))["sent"], snapshot.remember(self.pub, {})); raise RuntimeError("push refused")
+            if a[0] == "push": self.assertEqual(json.load(asked_file := open(asked))["sent"], snapshot.remember(self.pub, {})); asked_file.close(); raise RuntimeError("push refused")
             return real(where, *a, **k)
         with mock.patch.object(update, "git", no_push), self.assertRaisesRegex(RuntimeError, "push refused"): send()
         self.assertEqual(publish.already_sent(self.data), {})  # nobody saw it
