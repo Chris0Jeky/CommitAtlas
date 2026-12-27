@@ -313,10 +313,10 @@ export class GitHubClient {
         }),
       };
       let response = await this.fetchWithDeadline(url, init);
-      // GitHub's public calendar can return a transient backend 502 or 503
+      // GitHub's public calendar gives up after about ten seconds with a 502, 503 or 504,
       // even while the profile and other years are available. Retry that GET
       // once within the original shared budget; never retry refusals or bad markup.
-      if (response.status === 502 || response.status === 503) {
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
         // Transport scheduling follows wall time, independently of an as-of
         // snapshot clock, which static generation deliberately freezes.
         const retryAfter = retryAfterValue(response.headers, new Date(Date.now()));
