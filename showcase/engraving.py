@@ -90,8 +90,8 @@ def ledger(theme):
             b += text("besley-450" if not private else "besley-600", 16, name, 34, y + 24.5, fill=c["hot"] if private else c["ink"])
             b += text("besley-450", 17, n(merged) if merged else "–", 712, y + 25, anchor="end", fill=c["ink"]) + text("besley-450", 17, n(week) if week else "–", 812, y + 25, anchor="end", fill=c["ink"])
             y += 38
-        b += text("sofia-400", 13.5, "Width of each band is commits per week, on one shared scale." + (" Private projects without a card are one rough number." if U else ""), 34, y + 18, fill=c["soft"])
-        return svg(W, H, b, "Where the year went", "Commits per week and merged changes: " + "; ".join(f"{l[0]}, " + (f"{n(l[2])} merged, {n(l[3])} in the last seven days" if l[3] is not None else f"about {n(l[2])} merged" if l[2] else "too few merged to say") for l in lines) + ".")
+        b += text("sofia-400", 13.5, "Width of each band is commits per week, on one shared scale." + (f" Private projects without a card are one rough number, up to {U_DAY}." if U else ""), 34, y + 18, fill=c["soft"])
+        return svg(W, H, b, "Where the year went", "Commits per week and merged changes: " + "; ".join(f"{l[0]}, " + (f"{n(l[2])} merged, {n(l[3])} in the last seven days" if l[3] is not None else f"about {n(l[2])} merged" if l[2] else "no number given") for l in lines) + ".")
     return draw
 
 

@@ -147,7 +147,7 @@ def fortnight(theme):
                 if not v: continue
                 R = 2 + 11 * math.sqrt(v) / top
                 b += f'<circle cx="{X(j)}" cy="{y}" r="{n1(R*1.35)}" fill="{c["lit"]}" opacity=".3"' + (f' class="p" style="animation-delay:{n1(j*.17-3.4)}s"' if moving else "") + f'/><circle cx="{X(j)}" cy="{y}" r="{n1(R*.72)}" fill="{c["lit"]}"/>'
-        return svg(W, h, b, "The last fourteen days", "Commits per day. " + "; ".join(f"{a}: {', '.join(map(str, v))}" for a, v in rows) + ".", CSS if moving else "")
+        return svg(W, h, b, "The last fourteen days", f"Commits per day{ON_SHOW}. " + "; ".join(f"{a}: {', '.join(map(str, v))}" for a, v in rows) + ".", CSS if moving else "")
     return draw
 
 

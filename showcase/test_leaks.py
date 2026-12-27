@@ -75,6 +75,9 @@ class Leaks(unittest.TestCase):
         for leak in (exact, hours, lately, busy, empty, hidden, hidden_lately):
             def bad(raw, levels, today): p = snapshot.build(raw, levels, today); leak(p, raw, levels); return p
             self.assertTrue(C.swap_test(self.raw, self.levels, TODAY, bad), leak.__name__)
+        with open(os.path.join(self.raw, "repos.json")) as f: meta = json.load(f)
+        p = snapshot.build(self.raw, self.levels, TODAY); self.assertEqual(C.enough_test(self.raw, meta, self.levels, p, {}), [])
+        p["unnamed"]["commits"][3] = 100; self.assertTrue(C.enough_test(self.raw, meta, self.levels, p, {}))  # the two old projects alone
         with mock.patch.object(snapshot, "together", lambda parts: snapshot.rough(sum(parts), 1) if sum(map(bool, parts)) >= 3 else 0): self.assertTrue(C.swap_test(self.raw, self.levels, TODAY), "no limit for the largest")
         for name, v in (("BLOCK", 7), ("MIN_GROUP", 1), ("GRID", dt.date(2024, 1, 2))):
             with mock.patch.object(snapshot, name, v): self.assertTrue(C.swap_test(self.raw, self.levels, TODAY), name)
@@ -294,6 +297,14 @@ class Reader(unittest.TestCase):
         steps = [i for i in range(1, len(seen)) if seen[i] != seen[i - 1]]; self.assertEqual(len(steps), 2); self.assertEqual(steps[1] - steps[0], 28)
         for i in steps: self.assertEqual((seen[i]["commits"][:-1], seen[i]["merged"][:-1]), (seen[i - 1]["commits"][1:], seen[i - 1]["merged"][1:]))  # one new block; those already published stay as they were
 
+    def test_two_days_in_one_week_do_not_give_the_hours_of_one_day(self):
+        raw = os.path.join(self.data, "raw"); id_ = self.meta["repos"][0]["id"]; seen = []
+        for day in [dt.date(2026, 3, 2) + dt.timedelta(days=i) for i in range(8)]:  # Monday to Monday
+            self.meta["collectedAt"] = f"{day}T08:00:00Z"
+            with open(os.path.join(raw, "repos.json"), "w", encoding="utf-8") as f: json.dump(self.meta, f)
+            y = self.year(id_); y["commits"] += [[f"{day - dt.timedelta(days=1)}T07:00:00Z", 0]] * 30 if day.day > 2 else []; self.year(id_, y); seen.append(snapshot.build(raw, self.levels, day)["hours"])
+        self.assertTrue(all(h == seen[0] for h in seen[:7])); self.assertNotEqual(seen[7], seen[0])
+
     def test_a_level_change_moves_no_published_number(self):
         raw = os.path.join(self.data, "raw"); before = snapshot.build(raw, self.levels, example.DAY); sent = snapshot.remember(before, {}); quarry = next(k for k, v in self.levels["projects"].items() if v.get("name") == "Quarry")
         for level in ("hidden", "excluded"):
@@ -366,14 +377,25 @@ class WholeRun(unittest.TestCase):
         git(seed, "add", "."); git(seed, "-c", "user.name=Robin", "-c", "user.email=r@users.noreply.github.com", "commit", "-q", "-m", "x"); git(seed, "push", "-q", far, "main")
         self.levels["send"] = {"repository": far, "name": "Robin", "email": "robin@example.com"}; os.environ["GIT_AUTHOR_EMAIL"] = "robin@example.com"; self.addCleanup(os.environ.pop, "GIT_AUTHOR_EMAIL"); send = lambda: update.put(self.data, example.DAY, self.levels)
         with self.assertRaisesRegex(RuntimeError, "personal email"): send()
-        self.levels["send"]["email"] = "1+robin@users.noreply.github.com"; self.assertEqual(send(), "sent"); self.assertEqual(send(), "nothing changed")
+        self.levels["send"]["email"] = "1+robin@users.noreply.github.com"; hooks = os.path.join(self.t.name, "hooks"); os.mkdir(hooks)
+        with open(os.path.join(hooks, "commit-msg"), "w", newline="\n") as f: f.write('#!/bin/sh\necho from-a-hook >> "$1"\n')
+        os.chmod(os.path.join(hooks, "commit-msg"), 0o755); conf = os.path.join(self.t.name, "gitconfig")
+        with open(conf, "w") as f: f.write(f"[core]\n\thooksPath = {hooks.replace(os.sep, '/')}\n[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = none\n")
+        os.environ["GIT_CONFIG_GLOBAL"] = conf; self.addCleanup(os.environ.pop, "GIT_CONFIG_GLOBAL"); real = update.git
+        def no_push(where, *a, **k):
+            if a[0] == "push": self.assertEqual(publish.already_sent(self.data), snapshot.remember(self.pub, {})); raise RuntimeError("push refused")
+            return real(where, *a, **k)
+        with mock.patch.object(update, "git", no_push), self.assertRaisesRegex(RuntimeError, "push refused"): send()
+        self.assertEqual(send(), "sent"); self.assertEqual(send(), "nothing changed"); self.assertNotIn("from-a-hook", git(far, "log", "-1", "--format=%B", "main"))
         kept = os.path.join(self.data, "sent.json"); self.assertEqual(publish.already_sent(self.data), snapshot.remember(self.pub, {})); os.rename(kept, kept + ".x")
-        with self.assertRaisesRegex(RuntimeError, "sent.json is missing"): send()
-        os.rename(kept + ".x", kept)
+        with self.assertRaisesRegex(RuntimeError, "sent.json is missing or older"): send()
+        with open(kept, "w") as f: f.write('{"2025-11-30": {"commits": 0, "merged": 0, "projects": 3}}')
+        with self.assertRaisesRegex(RuntimeError, "older than the live page"): send()
+        os.replace(kept + ".x", kept)
         names = set(git(far, "ls-tree", "-r", "--name-only", "main").split()); self.assertTrue({"other.txt", "README.md", "assets/showcase/a-hero.light.svg"} <= names); self.assertNotIn("assets/showcase/old.svg", names); self.assertEqual({x for x in names if "showcase/" in x}, set(re.findall(r"assets/showcase/[\w.-]+\.svg", git(far, "show", "main:README.md"))))
         self.assertEqual(git(far, "log", "-1", "--format=%ae %ce", "main").strip(), "1+robin@users.noreply.github.com 1+robin@users.noreply.github.com")
         self.assertEqual({n.split("/")[-1][0] for n in names if "-tile-" in n}, {open(os.path.join(self.out, "README.md"), encoding="utf-8").read().split("assets/showcase/")[1][0]})
-        self.assertEqual(git(far, "log", "-1", "--format=%aI %cI %s", "main").split()[:2], ["2026-03-01T00:00:00+00:00"] * 2)  # the day, never the minute or this machine's clock
+        self.assertEqual(git(far, "log", "-1", "--date=raw", "--format=%ad|%cd", "main").strip(), "1772323200 +0000|1772323200 +0000")  # the day, never the minute or this machine's clock
         head = git(far, "rev-parse", "main"); hero = os.path.join(self.out, "a-hero.light.svg")
         with open(hero, encoding="utf-8") as f: good = f.read()
         with open(hero, "w", encoding="utf-8") as f: f.write("<svg>gravel</svg>")

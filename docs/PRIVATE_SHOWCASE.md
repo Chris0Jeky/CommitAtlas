@@ -23,7 +23,7 @@ visitors to see how much is being done, without showing code or anything interna
 1. **Collect**, on the owner's machine, with the owner's own sign-in. The collector asks for names,
    descriptions, dates, counts, sizes, languages and release tags. It never requests code, paths, branches,
    messages or issue and pull request text. What is never fetched cannot leak.
-2. **Reduce** to one small file, `commitatlas.showcase/0`, using the owner's levels. The levels file holds
+2. **Reduce** to one small file, `commitatlas.showcase/1`, using the owner's levels. The levels file holds
    private names, so it stays outside every public repository. Projects are keyed by GitHub's id, so a
    rename cannot reset a level.
 3. **Draw.** The renderer reads the reduced file and its fonts. It is blocked from opening the
@@ -47,8 +47,8 @@ receives finished files. It never holds a token that can read a private reposito
 
 - The product default for a private project is `hidden`. An owner may set their own default to `counted`.
   No default may show a name.
-- A level applies to one project. Changing it never changes another project's name, line or card. The totals
-  and the rough number do change, because the project joins or leaves them.
+- A level applies to one project. Changing it never changes another project's name, line or card. In the rough number it
+  counts from the next block on.
 - A private project has a link only if the owner lists one. The page's own words and links also come from the levels file.
 - The public line is the text in the levels file. The description on GitHub is never copied.
 - Merged changes are pull requests the owner opened. Those of other people and of bots are left out.
@@ -78,13 +78,13 @@ A block's number is zero unless three projects took part, counts the largest pro
 together, and keeps one significant digit; below ten it is zero. Blocks lie on a fixed grid and appear only when they are over.
 A block that was sent is kept in `sent.json` beside the levels and used again as it was, so nothing about the rest changes from one
 day to the next until a new block appears: not when old commits arrive late, not when a level changes. Without that
-file the upload stops, once a page was sent. The rest is left out of the hours, the
+file, or with one older than the live page, the upload stops. The rest is left out of the hours, the
 percentage at night, the last seven and fourteen days, the releases and the projects active lately; the page says so.
 Totals that contain the rough part are rounded to three digits.
 
 What a reader can still work out about the rest is therefore exactly this: the number of projects that worked in the year
 and 26 one-digit numbers, for all of them together. The swap test below checks it on every run. A project larger than all the
-others together counts only in part, so the total for the year can be too low.
+others together counts only in part, so the total for the year can be too low. With only three projects in the rest, a number above zero says that all three worked in that block.
 
 ## The gate
 
@@ -118,7 +118,9 @@ projects and include a reducer that leaks on purpose, so a gate that stops worki
 - **Level changes.** A project that gets a name, a card or no place at all does so on a day everybody can see. Its work moves no
   block that was sent. It does count, or stop counting, in the next block, together with everything else that happened in it,
   and the number of projects can go up or down by one then. Giving a card to one project of a group of three leaves two:
-  whoever keeps the old pages can take its exact numbers from the old rough ones.
+  whoever keeps the old pages can take its exact numbers from the old rough ones. Work that was sent stays in the total for the
+  year, so a project that is hidden later still counts in it, and one that gets a card or becomes public is counted twice until
+  those blocks are a year old.
 - **GitHub's own count.** With "Include private contributions on my profile" switched on, GitHub shows visitors an exact number of
   private contributions for each month, and counts them in each day of the calendar, hidden and excluded projects included.
   Take the cards away from that and the rest is much less rough than on this page. Only the owner can switch it off, in GitHub's settings.

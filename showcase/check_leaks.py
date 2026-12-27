@@ -133,6 +133,26 @@ def shape_test(pub, meta, levels):
     return bad
 
 
+def enough_test(raw, meta, levels, pub, sent):
+    """Counts again, from the collected data, who is behind each new rough number: at least three projects, and at least ten commits or merges."""
+    u = pub["unnamed"]; tz = ZoneInfo(levels.get("timezone", "UTC")); who = {}; day = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(tz).date()
+    if not u: return []
+    for x in meta["repos"]:
+        if not x["isPrivate"] or snapshot.level_of(x, levels) not in ("counted", "named"): continue
+        with open(os.path.join(raw, "repos", x["id"] + ".json"), encoding="utf-8") as f: own = json.load(f)
+        since = levels["projects"].get(x["id"], {}).get("count_from", "")
+        for kind, at in (("commits", 0), ("merged", 1)):
+            for e in own[kind]:
+                d = day(e[at])
+                if kind == "merged" or d.isoformat() >= since: who.setdefault((kind, (d - GRID).days // BLOCK), []).append(x["id"])
+    last = (dt.date.fromisoformat(u["to"]) - GRID).days // BLOCK
+    for kind in ("commits", "merged"):
+        for i, v in enumerate(u[kind]):
+            n = last - BLOCKS + 1 + i; behind = who.get((kind, n), [])
+            if v and (GRID + dt.timedelta(days=BLOCK * (n + 1) - 1)).isoformat() not in sent and (len(set(behind)) < 3 or v < 10): return ["too few private projects behind one rough number"]
+    return []
+
+
 PATTERNS = {"drive path": r"(?<![A-Za-z])[A-Za-z]:[\\/]{1,2}[A-Za-z]", "home path": r"/(?:Users|home)/", "commit hash": r"\b[0-9a-f]{40}\b", "key-like string": r"gh[pousr]_\w{20}|github_pat_|sk-[\w-]{20}|AKIA[0-9A-Z]{16}|-----BEGIN",
             "file name": r"\b[\w-]+\.(?:py|[jt]sx?|mjs|cs|rs|go|java|cpp|hpp|sql|env|ya?ml|toml|ps1|md|json|html|css|txt|csv|xlsx|docx|pdf|ipynb)\b", "branch name": r"\b(?:feat|fix|chore|codex|claude|docs)/[\w-]+"}
 
@@ -189,4 +209,4 @@ def gate(raw, levels, today, pub, folder, sent=None):
     with open(os.path.join(raw, "repos.json"), encoding="utf-8") as f: meta = json.load(f)
     bad = [] if dump(snapshot.build(raw, levels, today, sent)) == dump(pub) else ["the reduced file is not what the current levels produce"]
     files = [os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs]
-    return bad + swap_test(raw, levels, today, sent=sent) + shape_test(json.loads(dump(pub)), meta, levels) + scan(files, meta, levels, folder, said_by_owner(pub))
+    return bad + swap_test(raw, levels, today, sent=sent) + shape_test(json.loads(dump(pub)), meta, levels) + enough_test(raw, meta, levels, pub, sent or {}) + scan(files, meta, levels, folder, said_by_owner(pub))

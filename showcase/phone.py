@@ -106,8 +106,8 @@ def rings_ledger(theme):
             b += f'<path d="M24 {y}H456" stroke="{c["rule"]}"/><path d="{"".join(up)}" stroke="{c["hot"] if hot else c["ink"]}" stroke-width="1.1"/>'
             b += text("besley-600" if hot else "besley-450", 19, name, 24, y + 25, fill=c["hot"] if hot else c["ink"]) + text("besley-450", 20, n(merged) if merged else "–", 366, y + 25, anchor="end", fill=c["ink"]) + text("besley-450", 20, n(week) if week else "–", 456, y + 25, anchor="end", fill=c["ink"]); y += 66
         y += 22
-        for ln in wrap("sofia-400", 17.5, "Each band is the last 52 weeks, wider where there were more commits." + (" Private projects without a card are one rough number." if U else ""), W - 48): b += text("sofia-400", 17.5, ln, 24, y, fill=c["soft"]); y += 22
-        return svg(W, H, b, "Where the year went", "; ".join(f"{l[0]}, " + (f"{n(l[2])} merged, {n(l[3])} in the last seven days" if l[3] is not None else f"about {n(l[2])} merged" if l[2] else "too few merged to say") for l in lines) + ".")
+        for ln in wrap("sofia-400", 17.5, "Each band is the last 52 weeks, wider where there were more commits." + (f" Private projects without a card are one rough number, up to {U_DAY}." if U else ""), W - 48): b += text("sofia-400", 17.5, ln, 24, y, fill=c["soft"]); y += 22
+        return svg(W, H, b, "Where the year went", "; ".join(f"{l[0]}, " + (f"{n(l[2])} merged, {n(l[3])} in the last seven days" if l[3] is not None else f"about {n(l[2])} merged" if l[2] else "no number given") for l in lines) + ".")
     return draw
 
 
@@ -176,7 +176,7 @@ def colony_fortnight(theme):
                 if not v: continue
                 R = 2.4 + 9 * math.sqrt(v) / top
                 b += f'<circle cx="{X(j)}" cy="{y+42}" r="{n1(R*1.35)}" fill="{c["lit"]}" opacity=".3"' + (f' class="p" style="animation-delay:{n1(j*.17-3.4)}s"' if moving else "") + f'/><circle cx="{X(j)}" cy="{y+42}" r="{n1(R*.75)}" fill="{c["lit"]}"/>'
-        return svg(W, H, b, "The last fourteen days", "Commits per day. " + "; ".join(f"{a}: {', '.join(map(str, v))}" for a, v in rows) + ".", C.CSS if moving else "")
+        return svg(W, H, b, "The last fourteen days", f"Commits per day{ON_SHOW}. " + "; ".join(f"{a}: {', '.join(map(str, v))}" for a, v in rows) + ".", C.CSS if moving else "")
     return draw
 
 

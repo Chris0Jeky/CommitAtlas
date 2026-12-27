@@ -4,7 +4,7 @@ levels.json names the profile repository and the public identity to commit with:
 "send": {"repository": "https://github.com/NAME/NAME", "name": "...", "email": "...@users.noreply.github.com"}.
 Without --send nothing is uploaded. Any problem stops the run and leaves the live page as it was. DATA/status.json says how the last run ended.
 """
-import datetime as dt, json, os, re, shutil, subprocess, sys, tempfile
+import datetime as dt, io, json, os, re, shutil, subprocess, sys, tempfile
 from zoneinfo import ZoneInfo
 import check_leaks, publish, snapshot
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +28,8 @@ def put(data, day, levels):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         git(t, "clone", "-q", "--depth", "1", "--branch", "main", to["repository"], "page"); clone = os.path.join(t, "page"); pics = os.path.join(clone, "assets", "showcase")
         for k, v in (("user.name", to["name"]), ("user.email", to["email"]), ("author.email", to["email"]), ("committer.email", to["email"]), ("author.name", to["name"]), ("committer.name", to["name"]), ("core.autocrlf", "false"), ("commit.gpgsign", "false"), ("core.hooksPath", os.path.join(t, "none"))): git(clone, "config", k, v)
-        if os.path.exists(pics) and not publish.already_sent(data): raise RuntimeError("sent.json is missing: copy it from where the page was sent last, or published numbers would change")
+        with open(os.path.join(clone, "README.md"), encoding="utf-8") if os.path.exists(os.path.join(clone, "README.md")) else io.StringIO() as f: live = re.search(r"assets/showcase/[\w.-]+\.svg\?v=(\d{4}-\d\d-\d\d)", f.read())
+        if live and snapshot.block_ends(dt.date.fromisoformat(live[1]))[-1].isoformat() not in publish.already_sent(data): raise RuntimeError("sent.json is missing or older than the live page: copy it from where the page was sent last, or published numbers would change")
         shutil.rmtree(pics, ignore_errors=True); os.makedirs(pics); shutil.copy(os.path.join(out, "README.md"), clone)
         for f in used: shutil.copy(os.path.join(out, f), pics)
         git(clone, "add", "-A", "--", "README.md", "assets/showcase")
