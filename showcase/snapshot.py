@@ -2,19 +2,48 @@
 
 Levels: excluded (not the owner's work, dropped before anything is summed), hidden (no trace),
 counted (adds to totals, no name and no row of its own), named (name + the owner's own line),
-card (named, plus its own activity, languages, releases).
+card (named, plus its own activity and releases).
 Public repositories are public already and count as card. An unknown private repository takes the default.
+
+Every number is a sum of two parts. The open part comes from public projects and private cards, whose own numbers are on
+the page anyway. The rest, private projects that are counted or named, comes in through pool() and nowhere else. Whatever
+a reader subtracts from whatever, all that is left of the rest is what pool() published.
 """
-import collections, datetime as dt, json, os, re, statistics
+import collections, datetime as dt, json, os, re
 from zoneinfo import ZoneInfo
 
 LEVELS = ("excluded", "hidden", "counted", "named", "card")
-MIN_GROUP = 3  # fewer unnamed projects than this are folded into the total and never described as a group
+MIN_GROUP = 3   # fewer projects than this never make a number together
+BLOCK, BLOCKS = 28, 13  # the rest is published in four-week blocks, 52 weeks of them
+GRID = dt.date(2024, 1, 1)  # every block starts a whole number of blocks from here, so its number does not move from day to day
 
 
-def rough(v):
-    """Two significant digits: enough for a picture, too coarse to read one quiet project out of a group."""
-    return v if v < 100 else round(v, 2 - len(str(v)))
+def rough(v, digits):
+    """Only so many significant digits, the others zero. A half goes up."""
+    unit = 10 ** max(0, len(str(v)) - digits); return (v + unit // 2) // unit * unit
+
+
+def together(parts):
+    """One number for several projects: nothing unless three took part, the largest counts for no more than all the others, and one digit is left."""
+    parts = sorted(x for x in parts if x)
+    return rough(sum(parts[:-1]) + min(parts[-1], sum(parts[:-1])), 1) if len(parts) >= MIN_GROUP else 0
+
+
+def pool(rest, end):
+    """The only way out for private projects without a card. `rest`: the commit days and the merge days of each one.
+    A block is published once it is over. Until the next one is over, nothing here changes, whatever happens in these projects."""
+    last = GRID + dt.timedelta(days=((end - GRID).days + 1) // BLOCK * BLOCK - 1)  # the last day of the last whole block
+    def blocks(kind):
+        per = [[0] * BLOCKS for _ in rest]
+        for own, x in zip(per, rest):
+            for d in x[kind]:
+                i = BLOCKS - 1 - (last - d).days // BLOCK
+                if d <= last and i >= 0: own[i] += 1
+        for i, own in enumerate(per):
+            if any(own): active.add(i)
+        return [together(x) for x in zip(*per)]
+    active = set(); out = {"to": last.isoformat(), "commits": blocks("commits"), "merged": blocks("merged")}
+    return {**out, "projects": len(active)} if len(active) >= MIN_GROUP else None
 
 
 def check_levels(meta, levels):
@@ -65,11 +94,8 @@ def build(raw, levels, today):
     if when(meta["collectedAt"]).date() <= end: raise ValueError("the collected data is older than the window")
     start = end - dt.timedelta(days=363)          # 52 whole weeks
     day = lambda d: (d - start).days
-    days = [0] * 364; hours = [[0] * 24 for _ in range(52)]
-    touched = collections.defaultdict(set)
-    langs = collections.Counter(); users = collections.Counter(); unnamed_in = collections.Counter(); cards, named = [], []
-    group = {"projects": 0, "active": 0, "weeks": [0] * 52, "recent": [0] * 14, "merged": 0, "commits": 0, "month": 0, "week": 0}
-    tot = collections.Counter(); spans = []; lanes = []
+    hours = [[0] * 24 for _ in range(52)]; cards, named, rest = [], [], []
+    tot = collections.Counter({k: 0 for k in ("commits", "merged", "week", "releases", "active", "active30")})
     for r in meta["repos"]:
         lv = level_of(r, levels)
         if lv in ("excluded", "hidden"):
@@ -79,59 +105,34 @@ def build(raw, levels, today):
         entry = levels["projects"].get(r["id"], {})
         # Commits made by a timer are not work: leave them out from before the date the owner's config gives.
         since = entry.get("count_from", ""); data["commits"] = [c for c in data["commits"] if not since or when(c[0]).date().isoformat() >= since]
+        item = {"name": entry.get("name") or r["name"], "private": r["isPrivate"],
+                # A private project shows only a line the owner wrote or approved here, never the one on GitHub.
+                "line": entry.get("line") or ("" if r["isPrivate"] else r["description"] or ""), "link": link_of(r, meta["login"], levels)}
+        if lv == "named": named.append(item)
+        if r["isPrivate"] and lv != "card":
+            rest.append({"commits": [when(c[0]).date() for c in data["commits"]], "merged": [when(b).date() for _, b in data["merged"]]}); continue
         weeks = [0] * 52; recent = [0] * 14; n = 0; last = -1
         for stamp, _ in data["commits"]:
             t = when(stamp); i = day(t.date())
             if 0 <= i < 364:
-                n += 1; last = max(last, i); days[i] += 1; weeks[i // 7] += 1; hours[i // 7][t.hour] += 1; touched[i].add(r["id"])
+                n += 1; last = max(last, i); weeks[i // 7] += 1; hours[i // 7][t.hour] += 1
                 if i >= 350: recent[i - 350] += 1
-        merged = [(when(a), when(b)) for a, b in data["merged"]]
-        year = [(a, b) for a, b in merged if 0 <= day(b.date()) < 364]
-        week = sum(day(b.date()) >= 357 for _, b in year); month = sum(day(b.date()) >= 336 for _, b in year)
+        year = [i for i in (day(when(b).date()) for _, b in data["merged"]) if 0 <= i < 364]
+        week = sum(i >= 357 for i in year); month = sum(i >= 336 for i in year)
         rel = [when(x["publishedAt"]) for x in r["releases"]["nodes"] if x["publishedAt"] and not x["isDraft"]]
         if len(r["releases"]["nodes"]) < r["releases"]["totalCount"]: raise ValueError("more releases than were collected")
         rel_year = [x for x in rel if 0 <= day(x.date()) < 364]
-        spans += [(b - a).total_seconds() / 3600 for a, b in year]; lanes += year
-        tot.update(commits=n, merged=len(year), week=week, month=month, releases=len(rel_year), projects=1, active=bool(n),
-                   active30=last >= 334, private=r["isPrivate"])
-        edges = r["languages"]["edges"]
-        if edges and n:
-            langs[edges[0]["node"]["name"]] += n; users[edges[0]["node"]["name"]] += 1; unnamed_in[edges[0]["node"]["name"]] += r["isPrivate"] and lv in ("counted", "named")
-        if lv == "counted" and not r["isPrivate"]: continue  # a public project without a card: in the totals, not in the private group
-        if lv == "counted":
-            group["projects"] += 1; group["active"] += bool(n); group["merged"] += len(year); group["commits"] += n
-            group["month"] += month; group["week"] += week
-            for key, own in (("weeks", weeks), ("recent", recent)): group[key] = [a + b for a, b in zip(group[key], own)]
-            continue
-        item = {"name": entry.get("name") or r["name"], "private": r["isPrivate"],
-                # A private project shows only a line the owner wrote or approved here, never the one on GitHub.
-                "line": entry.get("line") or ("" if r["isPrivate"] else r["description"] or ""), "link": link_of(r, meta["login"], levels)}
-        if lv == "named":
-            named.append(item); continue
+        tot.update(commits=n, merged=len(year), week=week, releases=len(rel_year), active=bool(n), active30=last >= 334)
+        if lv != "card": continue  # a public project the owner gave no card: only in the totals
         item.update(commits=n, merged=len(year), week=week, month=month, weeks=weeks, recent=recent,
-                    language=edges[0]["node"]["name"] if edges else None, born=when(r["createdAt"]).date().isoformat(),
+                    born=when(r["createdAt"]).date().isoformat(),
                     released=len(rel_year), release_weeks=sorted({day(x.date()) // 7 for x in rel_year}),
                     quiet_days=max(0, 363 - last) if n else None)
-        if not r["isPrivate"]:
-            tags = [x["tagName"] for x in r["releases"]["nodes"] if x["publishedAt"] and not x["isDraft"]]
-            item["latest"] = tags[0] if tags else None
         cards.append(item)
-    # A language that only one or two projects use would describe one that is unnamed, or named without a card.
-    for name in [x for x in langs if unnamed_in[x] and users[x] < MIN_GROUP]: langs["Other"] += langs.pop(name)
-    if group["projects"] < MIN_GROUP:
-        group = None
-    else:
-        group = {k: [rough(x) for x in v] if isinstance(v, list) else v if k in ("projects", "active") else rough(v) for k, v in group.items()}
-    ev = sorted([(a, 1) for a, _ in lanes] + [(b, -1) for _, b in lanes]); cur = top = 0
-    for _, s in ev:
-        cur += s; top = max(top, cur)
-    per = sorted(len(touched[i]) for i in range(274, 364)); streak = 0
-    for v in reversed(days):
-        if not v: break
-        streak += 1
-    return {"schema": "commitatlas.showcase/0", "profile": profile_of(levels), "from": start.isoformat(), "to": end.isoformat(),
-            "totals": {k: int(v) for k, v in tot.items()}, "hours": [[rough(x) for x in w] for w in hours],
-            "streak": streak, "projects_per_day": per[len(per) // 2], "most_open_at_once": top,
-            "median_hours_to_merge": round(statistics.median(spans), 1) if spans else None,
-            "languages": langs.most_common(8), "cards": sorted(cards, key=lambda c: -c["commits"]), "named": named, "unnamed": group}
-
+    group = pool(rest, end)
+    if group:
+        for k in ("commits", "merged"): tot[k] = rough(tot[k] + sum(group[k]), 3)
+        tot["active"] += group["projects"]
+    return {"schema": "commitatlas.showcase/1", "profile": profile_of(levels), "from": start.isoformat(), "to": end.isoformat(),
+            "totals": dict(tot), "hours": [[rough(x, 2) for x in w] for w in hours],
+            "cards": sorted(cards, key=lambda c: -c["commits"]), "named": sorted(named, key=lambda c: c["name"].lower()), "unnamed": group}

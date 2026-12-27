@@ -1,11 +1,13 @@
 """Fails if anything private could have reached a published file. Prints counts and kinds, never the private text.
 
-1. Swap test: every private string is replaced with nonsense, and hidden or excluded projects also get other numbers.
-   published.json must come out byte for byte the same. This also covers words drawn as outlines, which no text search sees.
+1. Swap test: every private string is replaced with nonsense, hidden or excluded projects get other numbers, and private
+   projects without a card get another year of work that agrees only with the rough numbers on the page.
+   published.json must come out byte for byte the same, so nobody can read more from it than those rough numbers. This also covers words drawn as outlines, which no text search sees.
 2. Shape test: published.json may hold only known fields, and free text only in approved places.
 3. Text scan of the finished files: private names, descriptions, paths, hashes, addresses and key-like strings.
 """
-import collections, copy, datetime as dt, html, json, os, random, re, shutil, tempfile
+import copy, datetime as dt, html, json, os, random, re, shutil, tempfile
+from zoneinfo import ZoneInfo
 import snapshot
 dump = lambda o: json.dumps(o, sort_keys=True)
 
@@ -22,19 +24,61 @@ def swap(meta, levels, seed, recent):
         x["name"], x["description"] = junk(), junk()
         if not x["isPrivate"]: lv2["projects"].setdefault(x["id"], {})["level"] = lv  # it may be silent because of its name
         for rel in x["releases"]["nodes"]: rel["tagName"] = junk()
-        if lv in ("hidden", "excluded"):
-            silent.add(old); x["languages"]["edges"] = [{"size": 9, "node": {"name": junk()}}]; x["createdAt"] = x["pushedAt"] = "2001-01-01T00:00:00Z"
+        if lv != "card":
+            if lv in ("hidden", "excluded"): silent.add(old)
+            x["languages"]["edges"] = [{"size": 9, "node": {"name": junk()}}]; x["createdAt"] = x["pushedAt"] = "2001-01-01T00:00:00Z"
             x["releases"] = {"totalCount": x["releases"]["totalCount"] + 3, "nodes": [{"publishedAt": recent, "isDraft": False, "tagName": junk()}] * (len(x["releases"]["nodes"]) + 3)}
             for k in ("closed", "issues"): x[k]["totalCount"] += r.randint(1, 999)
             x["stargazerCount"] += r.randint(1, 999); x["isArchived"] = not x["isArchived"]
     return out, lv2, silent, ids
 
 
+GRID, BLOCK, BLOCKS = dt.date(2024, 1, 1), 28, 13  # the agreed grid, written here again on purpose: a reducer with a finer one must fail
+
+
+def behind(rough, people, r, everyone):
+    """Made-up numbers for one block, one for each project, that would be published as `rough`. Zero stands for up to two projects with any amount of work."""
+    if not rough: return dict.fromkeys(r.sample(people, min(len(people), r.randint(0, 2))), r.randint(1, 400))
+    for _ in range(500):
+        total = r.randint(-(-rough * 96 // 100), rough * 104 // 100); most = min(len(people), total); who = r.sample(people, most if everyone else r.randint(3, most)); own = dict.fromkeys(who, 1)
+        for x in r.choices(who, k=total - len(who)): own[x] += 1
+        if snapshot.together(own.values()) == rough: return own
+    raise ValueError("no other numbers fit what is published")
+
+
+def others(pub, rest, today, tz, r):
+    """Another year for the private projects without a card: other projects did the work, on other days and at other hours, in other
+    amounts, and nobody knows what they did since the last published block. Only the numbers the page gives for them are the same."""
+    group = pub["unnamed"]; last = GRID + dt.timedelta(days=(today - GRID).days // BLOCK * BLOCK - 1); year = {x: {"commits": [], "merged": []} for x in rest}
+    stamp = lambda first, days: dt.datetime.combine(first + dt.timedelta(days=r.randrange(days)), dt.time(r.randrange(24), r.randrange(60)), tz).astimezone(dt.timezone.utc).isoformat()
+    def work(x, kind, count, first, days):
+        for _ in range(count): at = stamp(first, days); year[x][kind].append([at, 0] if kind == "commits" else [at, at])
+    people = r.sample(rest, group["projects"]) if group else r.sample(rest, min(len(rest), r.randint(0, 2)))
+    for everyone in (False, True):
+        plan = {(k, i): behind(group[k][i] if group else 0, people, r, everyone) for k in ("commits", "merged") for i in range(BLOCKS)} if people else {}
+        for x in people if group else []:  # everyone who counts as a project did something
+            swap = [] if any(x in own for own in plan.values()) else [(own, y) for own in plan.values() for y in own if sum(y in o for o in plan.values()) > 1]
+            if swap: own, y = r.choice(swap); own[x] = own.pop(y)
+        if not group or set().union(*plan.values()) == set(people): break
+    else: raise ValueError("no other projects fit what is published")
+    for (kind, i), own in plan.items():
+        for x, count in own.items(): work(x, kind, count, last - dt.timedelta(days=BLOCK * (BLOCKS - i) - 1), BLOCK)
+    for x in rest:
+        for kind in ("commits", "merged"):
+            if last < today: work(x, kind, r.choice((0, r.randint(1, 90))), last + dt.timedelta(days=1), (today - last).days)
+            work(x, kind, r.randint(0, 90), last - dt.timedelta(days=BLOCK * BLOCKS + 400), 400)
+    return year
+
+
 def swap_test(raw, levels, today, build=snapshot.build):
-    real = dump(build(raw, levels, today))
+    pub = build(raw, levels, today); real = dump(pub); tz = ZoneInfo(levels.get("timezone", "UTC"))
     with open(os.path.join(raw, "repos.json"), encoding="utf-8") as f: meta = json.load(f)
-    for seed in (1, 2):
+    rest = [x["id"] for x in meta["repos"] if x["isPrivate"] and snapshot.level_of(x, levels) in ("counted", "named")]
+    for seed in (1, 2, 3):
         fake, lv2, silent, ids = swap(meta, levels, seed, f"{today - dt.timedelta(days=3)}T10:00:00Z")
+        try: year = others(pub, rest, today, tz, random.Random(seed))
+        except ValueError as e: return [f"swap test: {e}"]
+        for x in rest: lv2["projects"].get(ids[x], {}).pop("count_from", None)
         with tempfile.TemporaryDirectory() as t:
             os.mkdir(os.path.join(t, "repos"))
             with open(os.path.join(t, "repos.json"), "w", encoding="utf-8") as f: json.dump(fake, f)
@@ -42,47 +86,43 @@ def swap_test(raw, levels, today, build=snapshot.build):
                 src = os.path.join(raw, "repos", x["id"] + ".json"); dst = os.path.join(t, "repos", ids.get(x["id"], x["id"]) + ".json")
                 if x["id"] in silent:
                     with open(dst, "w", encoding="utf-8") as f: json.dump({"commits": [[f"{today - dt.timedelta(days=3)}T10:00:00Z", 0]] * (777 + seed), "merged": [[f"{today - dt.timedelta(days=4)}T10:00:00Z", f"{today - dt.timedelta(days=3)}T10:00:00Z"]] * (77 + seed)}, f)
+                elif x["id"] in year:
+                    with open(dst, "w", encoding="utf-8") as f: json.dump(year[x["id"]], f)
                 elif os.path.exists(src): shutil.copy(src, dst)
-            if dump(build(t, lv2, today)) != real: return ["swap test: published data changes when private text or a hidden project changes"]
+            if dump(build(t, lv2, today)) != real: return ["swap test: published data changes when private text, a hidden project or the work inside the rough private numbers changes"]
     return []
 
 
-INT, TEXT, DATE = "int", "text", "date"
-CARD = {"name": TEXT, "line": TEXT, "link": "link", "private": "bool", "commits": INT, "merged": INT, "week": INT, "month": INT, "weeks": [INT, 52], "recent": [INT, 14], "language": "language",
-        "born": DATE, "released": INT, "release_weeks": [INT, None], "quiet_days": "int?", "latest": "tag"}
-SHAPE = {"schema": "const", "profile": {"intro": TEXT, "how": TEXT, "lead": TEXT, "place": TEXT, "links": [[TEXT, 2], None], "tiles": [TEXT, None]}, "from": DATE, "to": DATE, "streak": INT, "projects_per_day": INT, "most_open_at_once": INT, "median_hours_to_merge": "number",
-         "totals": {k: INT for k in ("commits", "merged", "week", "month", "releases", "projects", "active", "active30", "private")}, "hours": [[INT, 24], 52],
-         "languages": "languages", "cards": [CARD, None], "named": [{"name": TEXT, "line": TEXT, "link": "link", "private": "bool"}, None],
-         "unnamed": {"projects": INT, "active": INT, "weeks": [INT, 52], "recent": [INT, 14], "merged": INT, "commits": INT, "month": INT, "week": INT}}
+INT, TEXT, DATE, ONE = "int", "text", "date", "one digit"
+CARD = {"name": TEXT, "line": TEXT, "link": "link", "private": "bool", "commits": INT, "merged": INT, "week": INT, "month": INT, "weeks": [INT, 52], "recent": [INT, 14],
+        "born": DATE, "released": INT, "release_weeks": [INT, None], "quiet_days": "int?"}
+SHAPE = {"schema": "const", "profile": {"intro": TEXT, "how": TEXT, "lead": TEXT, "place": TEXT, "links": [[TEXT, 2], None], "tiles": [TEXT, None]}, "from": DATE, "to": DATE,
+         "totals": {k: INT for k in ("commits", "merged", "week", "releases", "active", "active30")}, "hours": [[INT, 24], 52],
+         "cards": [CARD, None], "named": [{"name": TEXT, "line": TEXT, "link": "link", "private": "bool"}, None],
+         "unnamed": {"projects": INT, "to": DATE, "commits": [ONE, BLOCKS], "merged": [ONE, BLOCKS]}}
 
 
-def fits(v, want, known):
+def fits(v, want):
     isint = type(v) is int and v >= 0
-    if isinstance(want, dict): return isinstance(v, dict) and set(v) <= set(want) and all(fits(v[k], want[k], known) for k in v)
-    if isinstance(want, list): return isinstance(v, list) and want[1] in (None, len(v)) and all(fits(x, want[0], known) for x in v)
-    kinds = {"int": lambda: isint, "int?": lambda: v is None or isint, "number": lambda: v is None or type(v) in (int, float), "bool": lambda: type(v) is bool, "text": lambda: isinstance(v, str),
-             "const": lambda: v == "commitatlas.showcase/0", "date": lambda: isinstance(v, str) and bool(re.fullmatch(r"\d{4}-\d\d-\d\d", v)), "link": lambda: isinstance(v, str) and (not v or bool(re.fullmatch(r"https://[^\s\"<>()\[\]\\]+", v))), "tag": lambda: v is None or isinstance(v, str),
-             "language": lambda: v is None or (isinstance(v, str) and v in known),
-             "languages": lambda: isinstance(v, (list, tuple)) and all(len(x) == 2 and (x[0] in known or x[0] == "Other") and type(x[1]) is int for x in v)}
+    if isinstance(want, dict): return isinstance(v, dict) and set(v) <= set(want) and all(fits(v[k], want[k]) for k in v)
+    if isinstance(want, list): return isinstance(v, list) and want[1] in (None, len(v)) and all(fits(x, want[0]) for x in v)
+    kinds = {"int": lambda: isint, "int?": lambda: v is None or isint, "one digit": lambda: isint and not str(v)[1:].strip("0"), "bool": lambda: type(v) is bool, "text": lambda: isinstance(v, str),
+             "const": lambda: v == "commitatlas.showcase/1", "date": lambda: isinstance(v, str) and bool(re.fullmatch(r"\d{4}-\d\d-\d\d", v)), "link": lambda: isinstance(v, str) and (not v or bool(re.fullmatch(r"https://[^\s\"<>()\[\]\\]+", v)))}
     return kinds[want]()
 
 
 def shape_test(pub, meta, levels):
-    bad, ok, used = [], {}, []; tags = {y["tagName"] for x in meta["repos"] if not x["isPrivate"] for y in x["releases"]["nodes"]}
+    bad, ok = [], {}
     for x in meta["repos"]:
         e = levels["projects"].get(x["id"], {}); lv = snapshot.level_of(x, levels)
         if lv in ("named", "card"): ok[(e["name"] if x["isPrivate"] else e.get("name") or x["name"], x["isPrivate"])] = (e.get("line") or ("" if x["isPrivate"] else x["description"] or ""), lv, snapshot.link_of(x, meta["login"], levels))
-        if lv not in ("hidden", "excluded"): used += [(y["node"]["name"], lv == "card") for y in x["languages"]["edges"][:1]]
-    count = collections.Counter(a for a, _ in used); known = {a for a, card in used if card or count[a] >= snapshot.MIN_GROUP}  # a rarer one would describe a project without a card
-    if set(pub) != set(SHAPE) or not all(fits(v, SHAPE[k], known) for k, v in pub.items() if not (k == "unnamed" and v is None)): bad.append("shape: a field that is unknown or of the wrong kind")
+    if set(pub) != set(SHAPE) or not all(fits(v, SHAPE[k]) for k, v in pub.items() if not (k == "unnamed" and v is None)): bad.append("shape: a field that is unknown or of the wrong kind")
     if pub["profile"] != snapshot.profile_of(levels) or any(not re.fullmatch(r"(?:https://|mailto:)[^\s\"<>()\[\]\\]+", b) for _, b in snapshot.profile_of(levels)["links"]): bad.append("shape: words or links on the page that the owner did not write")
     for where in ("cards", "named"):
         for c in pub[where]:
             want = ok.get((c["name"], c["private"]))
             if not want or c["line"] != want[0] or c.get("link") != want[2] or (want[1] == "card") != (where == "cards"): bad.append("shape: a name, line or level nobody approved")
-            if c.get("latest") and not c["private"] and c["latest"] not in tags: bad.append("shape: a release name that is not public")
-            if c["private"] and c.get("latest"): bad.append("shape: private release name")
-    if pub["unnamed"] and pub["unnamed"]["projects"] < snapshot.MIN_GROUP: bad.append("shape: unnamed group too small")
+    if pub["unnamed"] and pub["unnamed"].get("projects", 0) < 3: bad.append("shape: too few private projects behind one number")
     return bad
 
 

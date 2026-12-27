@@ -75,7 +75,7 @@ def layout():
         if best: spots.append((c, best[1], best[2], best[3], best[4]))
     quiet = []
     if U:
-        for i in range(U["active"]):
+        for i in range(U["projects"]):
             a = r.uniform(.12 * math.pi, 1.02 * math.pi); d = r.uniform(80, 340)
             quiet.append((min(W - 8, max(8, NEST[0] + 1.35 * d * math.cos(a))), min(H - 6, NEST[1] + 20 + d * .55 * math.sin(a))))
     return spots, quiet
@@ -85,7 +85,7 @@ def hero(theme, state={}):
     c = THEME[theme]
     if not state:
         spots, quiet = layout(); cells = paths([(x, y) for _, x, y, *_ in spots] + quiet)
-        flow = [max(1, s_[0]["month"]) for s_ in spots] + [max(1, (U or {}).get("month", 0) / max(1, len(quiet)))] * len(quiet)
+        flow = [max(1, s_[0]["month"]) for s_ in spots] + [max(1, UMONTH / max(1, len(quiet)))] * len(quiet)
         edges = {}
         for p, f in zip(cells, flow):
             for a, b in zip(p, p[1:]): edges[(a, b)] = edges.get((a, b), 0) + f
@@ -104,7 +104,7 @@ def hero(theme, state={}):
         b += f'<rect width="{W}" height="{H}" fill="url(#v)"/>'
         g = ""
         for i, d in enumerate(full):
-            named = i < np_; week = spots[i][0]["week"] if named else (U["week"] / max(1, len(S["quiet"])))
+            named = i < np_; week = spots[i][0]["week"] if named else (UMONTH / 4 / max(1, len(S["quiet"])))
             if week < 1: continue
             gap = max(90, min(1600, 5200 / math.sqrt(week))); gaps = [round(gap * r.uniform(.45, 1.6)) for _ in range(5)]
             g += f'<path{" class=" + chr(34) + "g" + chr(34) if moving else ""} d="{d}" fill="none" stroke-linecap="round" stroke="{c["grain"] if named else c["glow"]}" stroke-width="{27 if named else 18}" stroke-dasharray="{" ".join(f"0 {v}" for v in gaps)}" style="--l:{-sum(gaps)};--t:{n1(sum(gaps)/r.uniform(210,300))}s"/>'
@@ -121,17 +121,16 @@ def hero(theme, state={}):
         yy = 64
         for ln in wrap("bric-700", 41, f"How does one person keep {T['active30']} projects moving?", 440): b += text("bric-700", 41, ln, 34, yy, fill=c["text"]); yy += 44
         yy -= 8
-        for ln in wrap("sofia-400", 16.5, f"{WHO['lead']}{n(T['week'])} changes were merged in the last seven days.", 330): b += text("sofia-400", 16.5, ln, 34, yy, fill=c["text"], **{**halo}); yy += 21
-        if U: b += text("sofia-400", 14, f"{U['active']} {'more ' if OWN else ''}private projects work in the dark below: {n(U['month'])} changes in four weeks.", 34, H - 20, fill=c["soft"], **halo)
+        for ln in wrap("sofia-400", 16.5, f"{WHO['lead']}{n(T['week'])} changes were merged in the last seven days{ON_SHOW}.", 330): b += text("sofia-400", 16.5, ln, 34, yy, fill=c["text"], **{**halo}); yy += 21
+        if U: b += text("sofia-400", 14, f"{UN} work in the dark below" + (f": about {n(UMONTH)} changes in four weeks." if UMONTH else "."), 34, H - 20, fill=c["soft"], **halo)
         return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "Trails from one person to every active project",
-                   "Trail width is changes merged in the last four weeks; running dots show the last seven days. " + "; ".join(f"{q[0]['name']}, {n(q[0]['month'])}" for q in spots) + (f"; {U['active']} private projects together, {n(U['month'])}." if U else "."), CSS if moving else "", defs)
+                   "Trail width is changes merged in the last four weeks; running dots show the last seven days. " + "; ".join(f"{q[0]['name']}, {n(q[0]['month'])}" for q in spots) + (f"; {UN} together" + (f", about {n(UMONTH)}." if UMONTH else ".") if U else "."), CSS if moving else "", defs)
     return draw
 
 
 def fortnight(theme):
     c = THEME[theme]; rows = sorted([x for x in P["cards"] if sum(x["recent"])], key=lambda x: -sum(x["recent"]))[:10]
     rows = [(x["name"], x["recent"]) for x in rows]
-    if U: rows.append((UN, U["recent"]))
     h = 96 + 30 * len(rows) + 14; top = math.sqrt(max([1] + [max(r_[1]) for r_ in rows]))
 
     def draw(moving):
@@ -141,13 +140,13 @@ def fortnight(theme):
             d = END - dt.timedelta(days=13 - j)
             b += text("sofia-400", 13, f"{d.strftime('%a')[:2]} {d.day}", X(j), 74, anchor="middle", fill=c["soft"])
         for i, (name, rec) in enumerate(rows):
-            y = 102 + i * 30; private = U and i == len(rows) - 1
-            b += text("sofia-700", 14.5, name, 34, y + 5, fill=c["soft"] if private else c["text"])
+            y = 102 + i * 30
+            b += text("sofia-700", 14.5, name, 34, y + 5, fill=c["text"])
             b += f'<path d="M{X(0)} {y}H{X(13)}" stroke="{c["ghost"]}" stroke-width="1"/>'
             for j, v in enumerate(rec):
                 if not v: continue
                 R = 2 + 11 * math.sqrt(v) / top
-                b += f'<circle cx="{X(j)}" cy="{y}" r="{n1(R*1.35)}" fill="{c["glow"] if private else c["lit"]}" opacity=".3"' + (f' class="p" style="animation-delay:{n1(j*.17-3.4)}s"' if moving else "") + f'/><circle cx="{X(j)}" cy="{y}" r="{n1(R*.72)}" fill="{c["trail"] if private else c["lit"]}"/>'
+                b += f'<circle cx="{X(j)}" cy="{y}" r="{n1(R*1.35)}" fill="{c["lit"]}" opacity=".3"' + (f' class="p" style="animation-delay:{n1(j*.17-3.4)}s"' if moving else "") + f'/><circle cx="{X(j)}" cy="{y}" r="{n1(R*.72)}" fill="{c["lit"]}"/>'
         return svg(W, h, b, "The last fourteen days", "Commits per day. " + "; ".join(f"{a}: {', '.join(map(str, v))}" for a, v in rows) + ".", CSS if moving else "")
     return draw
 

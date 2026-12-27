@@ -36,9 +36,44 @@ class Leaks(unittest.TestCase):
     def test_clean_build_passes(self):
         self.assertEqual(C.swap_test(self.raw, self.levels, TODAY), []); self.assertEqual(C.shape_test(self.build(), {"version": 2, "repos": self.repos, "login": "someone"}, self.levels), [])
 
+    def test_the_rest_is_one_rough_number(self):
+        self.save(commits=1237); p = self.build(); self.assertEqual(p["unnamed"]["commits"], [0] * 12 + [6000]); self.assertEqual(p["totals"]["commits"], 8470)  # 2 x 1237 + 6000
+
+    def test_fewer_than_three_projects_are_left_out_everywhere(self):
+        self.levels["projects"].update({f"R_{i}": {"level": "hidden"} for i in (4, 5, 6)}); p = self.build(); self.assertIsNone(p["unnamed"]); self.assertEqual((p["totals"]["active"], p["totals"]["commits"]), (2, 8))
+        self.assertEqual(C.swap_test(self.raw, self.levels, TODAY), [])
+
+    def test_one_busy_project_does_not_show_in_the_rough_number(self):
+        self.assertEqual([snapshot.together(x) for x in ([900], [900, 5], [900, 5, 5], [9000, 5, 5], [300, 300, 300], [0, 0, 0])], [0, 0, 20, 20, 900, 0])
+
+    def test_no_language_is_published(self): self.assertNotIn("Python", json.dumps(self.build()))
+
+    def test_the_gate_stops_a_reducer_that_says_more_about_the_rest(self):
+        """Each of these once was, or could be, on the page. A reader could take the public numbers away from it."""
+        def told(raw, what):
+            with open(os.path.join(raw, "repos.json")) as f: meta = json.load(f)
+            out = []
+            for x in meta["repos"]:
+                if x["isPrivate"] and x["createdAt"] != "x" and x["parent"] is None:
+                    with open(os.path.join(raw, "repos", x["id"] + ".json")) as f: out.append(json.load(f)[what])
+            return out
+        self.save(commits=1237)
+        def exact(p, raw): p["totals"]["commits"] += sum(map(len, told(raw, "commits")))
+        def hours(p, raw):
+            for x in told(raw, "commits"):
+                for s, _ in x: p["hours"][0][int(s[11:13])] += 1
+        def lately(p, raw): p["totals"]["week"] += sum(s[1] >= "2026-02-23" for x in told(raw, "merged") for s in x)
+        def busy(p, raw): p["totals"]["active30"] += sum(any(s[0] >= "2026-01-30" for s in x) for x in told(raw, "commits"))
+        for leak in (exact, hours, lately, busy):
+            def bad(raw, levels, today): p = snapshot.build(raw, levels, today); leak(p, raw); return p
+            self.assertTrue(C.swap_test(self.raw, self.levels, TODAY, bad), leak.__name__)
+        for name, v in (("BLOCK", 7), ("MIN_GROUP", 1), ("GRID", dt.date(2024, 1, 2))):
+            with mock.patch.object(snapshot, name, v): self.assertTrue(C.swap_test(self.raw, self.levels, TODAY), name)
+        p = self.build(); p["unnamed"]["commits"][-1] = 6185; self.assertTrue(C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels))
+
     def test_each_level(self):
         p = self.build(); self.assertEqual([c["name"] for c in p["named"]], ["Shown"]); self.assertEqual({c["name"] for c in p["cards"]}, {"proj-0", "Full"})
-        self.assertEqual(p["unnamed"]["projects"], 4); self.assertEqual(p["totals"]["projects"], 7); self.assertEqual(p["totals"]["commits"], 28)  # hidden and the other owner's add nothing
+        self.assertEqual(p["unnamed"]["projects"], 5); self.assertEqual(p["totals"]["active"], 7); self.assertEqual(p["totals"]["commits"], 28)  # hidden and the other owner's add nothing
 
     def test_one_setting_never_moves_another_project(self):
         a = self.build(); self.levels["projects"]["R_4"] = {"level": "named", "name": "N4", "line": "L4"}; b = self.build()
@@ -58,16 +93,6 @@ class Leaks(unittest.TestCase):
     def test_missing_or_old_data_stops_everything(self):
         os.remove(os.path.join(self.raw, "repos", "R_4.json")); self.assertRaises(FileNotFoundError, self.build)
         self.save(at="2026-02-27T06:00:00Z"); self.assertRaises(ValueError, self.build)
-
-    def test_rare_language_of_an_unnamed_project_is_other(self):
-        self.repos[4]["languages"] = {"edges": [{"size": 1, "node": {"name": "Zig"}}]}; self.save(); self.assertNotIn("Zig", json.dumps(self.build())); self.assertIn("Other", json.dumps(self.build()))
-        self.repos[1]["languages"] = {"edges": [{"size": 1, "node": {"name": "Nim"}}]}; self.save(); self.assertNotIn("Nim", json.dumps(self.build()))
-
-    def test_group_numbers_are_rounded(self):
-        self.save(commits=1237); g = self.build()["unnamed"]; self.assertEqual((g["commits"], g["weeks"][49]), (4900, 4900))
-
-    def test_small_group_is_not_described(self):
-        self.levels["projects"].update({f"R_{i}": {"level": "hidden"} for i in (4, 5)}); self.assertIsNone(self.build()["unnamed"])
 
     def test_unknown_level_stops_everything(self):
         self.levels["projects"]["R_4"] = {"level": "public"}; self.assertRaises(ValueError, self.build)
@@ -129,14 +154,6 @@ class Leaks(unittest.TestCase):
         for k in ("GH_TOKEN", "SSH_PRIVATE_KEY", "AWS_ACCESS_KEY_ID", "GOOGLE_APPLICATION_CREDENTIALS"):
             with mock.patch.dict(os.environ, {k: "made-up"}): self.assertNotIn(k, publish.drawing_env("a", "b"))
 
-    def test_a_rare_language_of_a_project_without_a_card_is_caught(self):
-        self.repos[4]["languages"]["edges"][0]["node"]["name"] = "Zig"; self.save(); p = self.build(); self.assertNotIn("Zig", json.dumps(p)); check = lambda: C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels)
-        self.assertEqual(check(), []); p["languages"][0] = ("Zig", 4); self.assertTrue(check())
-
-    def test_the_median_of_an_even_number(self):
-        with open(os.path.join(self.raw, "repos", "R_0.json"), "w") as f: json.dump({"commits": [], "merged": [["2026-02-10T08:00:00Z", "2026-02-10T09:00:00Z"]] * 7 + [["2026-02-10T06:00:00Z", "2026-02-10T09:00:00Z"]] * 13}, f)
-        self.assertEqual(self.build()["median_hours_to_merge"], 2.0)
-
     def test_unapproved_line_is_caught(self):
         p = self.build(); p["named"][0]["line"] = "Something else"; self.assertTrue(C.shape_test(p, {"version": 2, "repos": self.repos, "login": "someone"}, self.levels))
 
@@ -189,7 +206,7 @@ class Leaks(unittest.TestCase):
 
     def test_a_project_that_became_public_is_not_called_private(self):
         before = self.build()["unnamed"]["projects"]; self.repos[4]["isPrivate"] = False; self.levels["projects"]["R_4"] = {"level": "counted"}; self.save(); p = self.build()
-        self.assertEqual((p["unnamed"]["projects"], p["totals"]["projects"]), (before - 1, 7))
+        self.assertEqual((p["unnamed"]["projects"], p["totals"]["active"]), (before - 1, 7))
 
     def test_days_are_counted_in_the_owners_time(self):
         def put(*stamps):
@@ -213,6 +230,58 @@ class Leaks(unittest.TestCase):
         meta = json.load(open(os.path.join(to, "repos.json"))); self.assertEqual(len(meta["repos"][0]["releases"]["nodes"]), 2); self.assertNotIn("ASKED", run())
         meta["readAllAt"] = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat(); json.dump(meta, open(os.path.join(to, "repos.json"), "w")); self.assertIn("ASKED", run()); meta = json.load(open(os.path.join(to, "repos.json")))
         meta["version"] = 1; json.dump(meta, open(os.path.join(to, "repos.json"), "w")); self.assertIn("ASKED", run())
+
+
+class Reader(unittest.TestCase):
+    """What a visitor can work out who keeps every page, knows every public number and does the sums. Made-up data."""
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(self.t.cleanup); self.data = os.path.join(self.t.name, "a"); self.levels = example.make(self.data)
+        with open(os.path.join(self.data, "raw", "repos.json"), encoding="utf-8") as f: self.meta = json.load(f)
+        self.rest = [x["id"] for x in self.meta["repos"] if x["isPrivate"] and snapshot.level_of(x, self.levels) in ("counted", "named")]
+
+    def year(self, id_, data=None):
+        path = os.path.join(self.data, "raw", "repos", id_ + ".json")
+        if data is None:
+            with open(path, encoding="utf-8") as f: return json.load(f)
+        with open(path, "w", encoding="utf-8") as f: json.dump(data, f)
+
+    def pages(self, name, day=example.DAY):
+        """Every file a visitor could get, by name."""
+        pub = publish.publish(self.data, day); out = os.path.join(self.data, "out"); files = {}
+        for f in os.listdir(out):
+            with open(os.path.join(out, f), "rb") as h: files[f] = h.read()
+        return pub, files
+
+    def test_totals_minus_public_numbers_leave_only_the_rough_part(self):
+        pub = snapshot.build(os.path.join(self.data, "raw"), self.levels, example.DAY); start = example.DAY - dt.timedelta(days=364); inside = lambda s: start <= dt.date.fromisoformat(s[:10]) < example.DAY
+        for kind, at in (("commits", 0), ("merged", 1)):
+            true = sum(inside(e[at]) for x in self.rest for e in self.year(x)[kind]); left = pub["totals"][kind] - sum(c[kind] for c in pub["cards"]); rough = sum(pub["unnamed"][kind])
+            self.assertGreater(true, 0); self.assertLessEqual(abs(left - rough), 5); self.assertNotEqual(left, true)
+        for k, own in (("week", "week"), ("releases", "released")): self.assertEqual(pub["totals"][k], sum(c[own] for c in pub["cards"]), k)
+        self.assertEqual(pub["totals"]["active30"], sum(c["quiet_days"] is not None and c["quiet_days"] < 30 for c in pub["cards"]))
+        weeks = [sum(c["weeks"][i] for c in pub["cards"]) for i in range(52)]; self.assertEqual([sum(h) for h in pub["hours"]], weeks)  # hours tell of the open projects only
+
+    def test_every_file_is_the_same_when_other_private_projects_did_other_work(self):
+        """Pictures, percentages, file names, the words for screen readers, metadata and the README, all at once."""
+        import random
+        pub, real = self.pages("a"); before = {x: self.year(x) for x in self.rest}
+        for x, y in C.others(pub, self.rest, example.DAY, dt.timezone.utc, random.Random(7)).items(): self.year(x, y)
+        self.assertNotEqual({x: len(self.year(x)["commits"]) for x in self.rest}, {x: len(before[x]["commits"]) for x in self.rest})
+        pub2, other = self.pages("b"); self.assertEqual(pub, pub2); self.assertEqual(set(real), set(other)); self.assertEqual([f for f in real if real[f] != other[f]], [])
+        self.year(self.rest[0], {"commits": self.year(self.rest[0])["commits"] + [["2026-02-10T09:00:00Z", 0]] * 4000, "merged": []})  # and the comparison does notice a change that is published
+        self.assertNotEqual(self.pages("c")[1], real)
+
+    def test_the_difference_between_two_days_says_nothing_about_the_rest(self):
+        raw = os.path.join(self.data, "raw"); seen = []
+        for i in range(28 * 2):
+            day = example.DAY + dt.timedelta(days=i); self.meta["collectedAt"] = f"{day}T08:00:00Z"
+            with open(os.path.join(raw, "repos.json"), "w", encoding="utf-8") as f: json.dump(self.meta, f)
+            quiet = snapshot.build(raw, self.levels, day); id_ = self.rest[i % len(self.rest)]; y = self.year(id_)
+            y["commits"] += [[f"{day - dt.timedelta(days=1)}T0{i % 10}:00:00Z", 0]] * (i * 7 % 40); y["merged"] += [[f"{day - dt.timedelta(days=1)}T01:00:00Z"] * 2] * (i % 9); self.year(id_, y)
+            now = snapshot.build(raw, self.levels, day); seen.append(now["unnamed"])
+            if now["unnamed"]["to"] != (day - dt.timedelta(days=1)).isoformat(): self.assertEqual(now, quiet)  # yesterday's private work is not on the page
+        steps = [i for i in range(1, len(seen)) if seen[i] != seen[i - 1]]; self.assertEqual(len(steps), 2); self.assertEqual(steps[1] - steps[0], 28)
+        for i in steps: self.assertEqual((seen[i]["commits"][:-1], seen[i]["merged"][:-1]), (seen[i - 1]["commits"][1:], seen[i - 1]["merged"][1:]))  # one new block; those already published stay as they were
 
 
 class WholeRun(unittest.TestCase):
@@ -267,7 +336,7 @@ class WholeRun(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             levels = example.make(t); levels["default"] = "hidden"; levels["projects"] = {f"EX_{i}": {"level": "hidden"} for i in range(1, 5)}; levels["profile"]["tiles"] = []
             with open(os.path.join(t, "levels.json"), "w", encoding="utf-8") as h: json.dump(levels, h)
-            self.assertEqual(publish.publish(t, example.DAY)["totals"]["projects"], 1)
+            self.assertEqual(publish.publish(t, example.DAY)["totals"]["active"], 1)
 
     def test_sending(self):
         git = lambda where, *a: subprocess.run(["git", "-C", where, *a], check=True, capture_output=True, text=True).stdout
@@ -284,6 +353,7 @@ class WholeRun(unittest.TestCase):
         names = set(git(far, "ls-tree", "-r", "--name-only", "main").split()); self.assertTrue({"other.txt", "README.md", "assets/showcase/a-hero.light.svg"} <= names); self.assertNotIn("assets/showcase/old.svg", names); self.assertEqual({x for x in names if "showcase/" in x}, set(re.findall(r"assets/showcase/[\w.-]+\.svg", git(far, "show", "main:README.md"))))
         self.assertEqual(git(far, "log", "-1", "--format=%ae %ce", "main").strip(), "1+robin@users.noreply.github.com 1+robin@users.noreply.github.com")
         self.assertEqual({n.split("/")[-1][0] for n in names if "-tile-" in n}, {open(os.path.join(self.out, "README.md"), encoding="utf-8").read().split("assets/showcase/")[1][0]})
+        self.assertEqual(git(far, "log", "-1", "--format=%aI %cI %s", "main").split()[:2], ["2026-03-01T00:00:00+00:00"] * 2)  # the day, never the minute or this machine's clock
         head = git(far, "rev-parse", "main"); hero = os.path.join(self.out, "a-hero.light.svg")
         with open(hero, encoding="utf-8") as f: good = f.read()
         with open(hero, "w", encoding="utf-8") as f: f.write("<svg>gravel</svg>")

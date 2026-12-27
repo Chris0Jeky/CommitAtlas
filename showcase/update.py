@@ -10,8 +10,9 @@ import check_leaks, publish
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def git(where, *a):
+def git(where, *a, at=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR", "GIT_COMMITTER"))}  # these would win over the identity set below
+    if at: env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = f"{at}T00:00:00+0000"  # not the minute of the run or the clock of this machine
     r = subprocess.run(["git", "-C", where, *a], env={**env, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}, stdin=subprocess.DEVNULL, timeout=600, capture_output=True, text=True, encoding="utf-8")
     if r.returncode: raise RuntimeError(f"git {a[0]} failed")
     return r.stdout.strip()
@@ -32,7 +33,7 @@ def put(data, day, levels):
         git(clone, "add", "-A", "--", "README.md", "assets/showcase")
         if not git(clone, "diff", "--cached", "--name-only"): return "nothing changed"
         if check_leaks.scan([os.path.join(pics, f) for f in used] + [os.path.join(clone, "README.md")], meta, levels, clone, words): raise RuntimeError("the check of the copied files failed")
-        git(clone, "commit", "-q", "-m", f"chore(profile): showcase up to {day - dt.timedelta(days=1)}")
+        git(clone, "commit", "-q", "-m", f"chore(profile): showcase up to {day - dt.timedelta(days=1)}", at=day)
         if set(git(clone, "log", "-1", "--format=%ae %ce").split()) != {to["email"]}: raise RuntimeError("the commit carries another email address")
         git(clone, "push", "-q", "origin", "main")  # refused if someone else pushed meanwhile; tomorrow's run starts fresh
     return "sent"

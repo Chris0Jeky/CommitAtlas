@@ -35,4 +35,4 @@ def publish(data, today, levels_file="levels.json"):
 
 if __name__ == "__main__":
     pub = publish(os.path.abspath(sys.argv[1]), dt.date.fromisoformat(sys.argv[2]), *sys.argv[3:4])
-    print(f"clean: {len(os.listdir(os.path.join(sys.argv[1], 'out')))} files from {pub['totals']['projects']} projects")
+    print(f"clean: {len(os.listdir(os.path.join(sys.argv[1], 'out')))} files from {pub['totals']['active']} active projects")

@@ -60,7 +60,7 @@ def hero(theme):
             b += text("besley-450", 33, v, 34, y, fill=c["ink"]) + text("sofia-400", 15, lab, 34, y + 19, fill=c["soft"]); y += 66
         y = 506
         for ln in wrap("sofia-400", 14.5, "Each ring is one week, the newest in orange at the edge. Heavier line, more commits at that hour.", 250): b += text("sofia-400", 14.5, ln, 34, y, fill=c["soft"]); y += 19
-        return svg(W, H, b, "A year of work, engraved as rings", f"Fifty-two rings round a 24-hour clock, one for each week up to {AS_OF}. Line weight is commits at that hour. {n(T['commits'])} commits, {n(T['merged'])} merged changes, {T['active']} projects, {T['releases']} releases.", CSS if moving else "")
+        return svg(W, H, b, "A year of work, engraved as rings", f"Fifty-two rings round a 24-hour clock, one for each week up to {AS_OF}. Line weight is commits at that hour{ON_SHOW}. {ABOUT}{n(T['commits'])} commits, {n(T['merged'])} merged changes, {T['active']} projects, {T['releases']} releases.", CSS if moving else "")
     return draw
 
 
@@ -68,7 +68,7 @@ def ledger(theme):
     c = THEME[theme]
     rows = sorted([x for x in P["cards"] if x["merged"]], key=lambda x: -x["merged"])[:11]
     lines = [(x["name"], x["weeks"], x["merged"], x["week"], x["released"]) for x in rows]
-    if U: lines = sorted(lines + [(UN, U["weeks"], U["merged"], U["week"], None)], key=lambda l: -l[2])
+    if U: lines = sorted(lines + [(UN, UWEEKS, UMERGED, None, None)], key=lambda l: -l[2])
     H = 92 + 38 * len(lines) + 30; top = math.sqrt(max([1] + [max(l[1]) for l in lines])); x0, x1 = 262, 628
 
     def draw(moving):
@@ -90,8 +90,8 @@ def ledger(theme):
             b += text("besley-450" if not private else "besley-600", 16, name, 34, y + 24.5, fill=c["hot"] if private else c["ink"])
             b += text("besley-450", 17, n(merged), 712, y + 25, anchor="end", fill=c["ink"]) + text("besley-450", 17, n(week) if week else "–", 812, y + 25, anchor="end", fill=c["ink"])
             y += 38
-        b += text("sofia-400", 13.5, "Width of each band is commits per week, on one shared scale." + (" Private projects without a name are counted together." if U else ""), 34, y + 18, fill=c["soft"])
-        return svg(W, H, b, "Where the year went", "Commits per week and merged changes: " + "; ".join(f"{l[0]}, {n(l[2])} merged, {n(l[3])} in the last seven days" for l in lines) + ".")
+        b += text("sofia-400", 13.5, "Width of each band is commits per week, on one shared scale." + (" Private projects without a card are one rough number." if U else ""), 34, y + 18, fill=c["soft"])
+        return svg(W, H, b, "Where the year went", "Commits per week and merged changes: " + "; ".join(f"{l[0]}, {n(l[2])} merged" + (f", {n(l[3])} in the last seven days" if l[3] is not None else ", a rough number") for l in lines) + ".")
     return draw
 
 

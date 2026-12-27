@@ -118,11 +118,11 @@ def hero(theme):
             if 14 < x < W - 30: b += text("cond-500", 12.5, m, x, H - 10, fill=c["on"], opacity=".8")
         b += text("park-700", 43, "How much can one person", 34, 66, fill=c["text"]) + text("park-700", 43, "build in a year?", 34, 112, fill=c["text"])
         y = 146
-        for ln in wrap("sofia-400", 17.5, f"{n(T['merged'])} merged changes in {s(T['active'], 'project')}{WHO['how']}.", 350):
+        for ln in wrap("sofia-400", 17.5, f"{ABOUT}{n(T['merged'])} merged changes in {s(T['active'], 'project')}{WHO['how']}.", 350):
             b += text("sofia-400", 17.5, ln, 34, y, fill=c["text"]); y += 23
         return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "A year of work as a mountain range",
-                   f"Each ridge is one project, its height the commits in each week up to {AS_OF}. {n(T['commits'])} commits and {n(T['merged'])} merged changes in {T['active']} projects. "
-                   f"Lamps mark releases. " + (f"Each bird stands for about {s(round(T['week'] / BIRDS), 'change')} of the {n(T['week'])} merged in the last seven days." if BIRDS else "") + f"", CSS if moving else "", defs)
+                   f"Each ridge is one project, its height the commits in each week up to {AS_OF}.{STEPS} {ABOUT}{n(T['commits'])} commits and {n(T['merged'])} merged changes in {T['active']} projects. "
+                   f"Lamps mark releases. " + (f"Each bird stands for about {s(round(T['week'] / BIRDS), 'change')} of the {n(T['week'])} merged in the last seven days{ON_SHOW}." if BIRDS else ""), CSS if moving else "", defs)
     return draw
 
 

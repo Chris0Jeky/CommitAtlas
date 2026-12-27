@@ -53,13 +53,18 @@ NIGHT = round(100 * sum(HOURS[h] for h in (22, 23, 0, 1, 2, 3, 4, 5)) / max(1, s
 BUSIEST = max(range(24), key=lambda h: HOURS[h])
 PUBLIC = [c for c in P["cards"] if not c["private"]]
 OWN = sorted([c for c in P["cards"] if c["private"]], key=lambda c: -c["merged"])  # private projects the owner gave a full card
-UN = f"{U['projects']} {'more ' if OWN or P['named'] else ''}private projects" if U else ""
+UN = f"{U['projects']} {'more ' if OWN else ''}private projects" if U else ""  # those without a card, named or not
+UWEEKS = [v / 4 for v in U["commits"] for _ in range(4)] if U else []  # known only in four-week steps, up to U["to"]
+UMERGED, UMONTH = (sum(U["merged"]), U["merged"][-1]) if U else (0, 0)
+ABOUT = "About " if U else ""  # a sum with a rough part in it is rough
+ON_SHOW = " in the projects on show" if U else ""  # hours, days and weeks leave the others out
+STEPS = " Private projects without a card are drawn together, in rough four-week steps." if U else ""
 
 
 def rest(k):
-    """The private projects a picture does not name: the unnamed group and the full cards after the first k."""
+    """The private projects a picture does not name: those without a card and the full cards after the first k."""
     more = OWN[k:]; count = (U["projects"] if U else 0) + len(more)
-    return (f"{count} {'more ' if OWN else ''}private project{'' if count == 1 else 's'}", [sum(v) for v in zip(*([U["weeks"]] if U else []), *[c["weeks"] for c in more])], []) if count else None
+    return (f"{count} {'more ' if OWN else ''}private project{'' if count == 1 else 's'}", [sum(v) for v in zip(*([UWEEKS] if U else []), *[c["weeks"] for c in more])], []) if count else None
 
 
 AS_OF = f"{END.day} {END.strftime('%B %Y')}"

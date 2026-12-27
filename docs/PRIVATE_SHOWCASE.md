@@ -41,34 +41,56 @@ receives finished files. It never holds a token that can read a private reposito
 | --- | --- | --- |
 | `excluded` | Nothing. For work that is not the owner's. | No |
 | `hidden` | Nothing | No |
-| `counted` | "One of N private projects" | Yes |
-| `named` | Approved name and approved line | Yes |
-| `card` | Also its own activity, main language and release count | Yes |
+| `counted` | "One of N private projects" | Roughly, together with the others |
+| `named` | Approved name and approved line | Roughly, together with the others |
+| `card` | Also its own activity and release count | Exactly |
 
 - The product default for a private project is `hidden`. An owner may set their own default to `counted`.
   No default may show a name.
 - A level applies to one project. Changing it never changes another project's name, line or card. The totals
-  and the unnamed group do change, because the project joins or leaves them.
+  and the rough number do change, because the project joins or leaves them.
 - A private project has a link only if the owner lists one. The page's own words and links also come from the levels file.
 - The public line is the text in the levels file. The description on GitHub is never copied.
 - Merged changes are pull requests the owner opened. Those of other people and of bots are left out.
 - An unknown level or setting, a listed project id that GitHub did not return, a named private project without an approved name, a missing file for a project that is
   counted or shown, or old data stops the run. A new project takes the default.
-- A group of fewer than three `counted` projects is folded into the totals and not described as a group.
-- The group's numbers and the activity by hour are rounded to two significant digits.
-- A main language that fewer than three projects use is shown as "Other" if one of them is
-  unnamed, or named without a card.
+- Private projects without a card reach the page through one rough number only: see the next section. Fewer than
+  three of them are left out of every number.
+- The activity by hour is rounded to two significant digits. No language is published.
 - A repository forked from an excluded owner is excluded by rule. A re-uploaded copy has no such link, so it must be listed by hand.
 - Commits made by a timer are not work. The owner's config can set the date from which a project's commits count.
   The profile repository itself is left out, because the daily upload would count as work.
+
+## The one rough number
+
+Exact totals undo the levels. With invented numbers: the page says 5,214 merged changes. The public projects say 3,100 on
+GitHub and the private cards say 1,950, so 164 are left for the private projects without a card. If only one of them is
+listed by name, those 164 are its own. If the next day's total is 5,221 and the open projects account for 4 of the 7
+new ones, somebody merged 3 private changes that day. The same subtraction works on hours, weeks and percentages.
+
+So every number on the page is a sum of two parts:
+
+- **The open part**: public projects and private cards. Their numbers are on GitHub or on the page anyway.
+- **The rest**: private projects that are `counted` or `named`, taken together. `pool()` in `snapshot.py` is the only way
+  out for them. It publishes how many worked in the year, and their commits and merged changes in 13 blocks of four weeks.
+
+A block's number is zero unless three projects took part, counts the largest project for no more than all the others
+together, and keeps one significant digit. Blocks lie on a fixed grid and appear only when they are over, so
+nothing changes from one day to the next until a new block appears. The rest is left out of the hours, the
+percentage at night, the last seven and fourteen days, the releases and the projects active lately; the page says so.
+Totals that contain the rough part are rounded to three digits.
+
+What a reader can still work out about the rest is therefore exactly this: the number of projects that worked in the year
+and 26 one-digit numbers, for all of them together. The swap test below proves it on every run.
 
 ## The gate
 
 Text search alone is not enough, because the drawings turn words into outlines. Three checks, all required:
 
 1. **Swap test.** Replace every private name, description, id and release tag that the levels do not
-   approve with nonsense, and give `hidden` and `excluded` projects different numbers everywhere. Reduce again. The
-   result must be byte for byte the same.
+   approve with nonsense, and give `hidden` and `excluded` projects different numbers everywhere. Give the projects behind the rough
+   number another year: other projects do the work, in other amounts, on other days and hours, so that only the published
+   one-digit numbers still fit. Reduce again. The result must be byte for byte the same.
 2. **Shape test.** The reduced file may hold only known fields of known types, and free text only where
    the owner approved it or it is already public.
 3. **Text scan** of every finished file, including its file name, titles, descriptions and the README, for private
@@ -84,11 +106,15 @@ projects and include a reducer that leaks on purpose, so a gate that stops worki
 
 ## What this does not prevent
 
-- **Subtraction.** Totals minus public work gives the amount of private work. That is the point of the feature.
-  Comparing two days of totals gives one day of private work. Publish at most daily, and complete days only.
-- **Level changes and new projects.** Someone who keeps the pictures from before and after can compare them
-  and read roughly how active the project that joined or left is. Rounding hides small ones, not large ones.
+- **Subtraction, of the amount.** Totals minus public work and cards gives the rough amount of the other private work
+  together. That is the point of the feature.
+- **Cards.** A private project with a card shows exact numbers for each day of the last fourteen. Totals and hours minus public
+  numbers give what the cards do together, and in a week when only one of them was active its hours of the day.
+- **Level changes.** Someone who keeps the pictures from before and after can compare them and read roughly how active a
+  large project that joined or left the rest is, without its name. Rounding hides small ones, not large ones. Commits that arrive
+  late with old dates can move a published block by one step.
 - **Rhythm.** Activity by hour and by week shows roughly when the owner is awake or away.
+- **The time of the upload.** The commit carries only the day, but GitHub shows when it was pushed.
 - **History.** Git and caches keep old pictures. Moving a project from `named` to `hidden` stops new
   pictures from naming it and does not erase the old ones.
 - **Arithmetic mistakes.** The gate proves that no private text gets out and that hidden projects change nothing. It does
@@ -96,7 +122,6 @@ projects and include a reducer that leaks on purpose, so a gate that stops worki
 - **The owner's own words.** An approved name or line is published as written, whatever it mentions. A private version
   number such as `v1.2` is not searched for, because such numbers are everywhere; the swap test covers it.
 - **Local logs.** `status.json` and the run's output stay on the owner's machine and can hold an internal id.
-- **A single project in a quiet week.** If only one private project was active, the group's numbers are its numbers.
 
 ## Before the first publication
 
