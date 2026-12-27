@@ -4,7 +4,7 @@ import html, os, re
 from facts import *
 ORDER = "abc"
 NAME = {"a": "a mountain range", "b": "engraved rings", "c": "living trails"}
-HERO = {"a": "A year of work as a mountain range: each ridge is a project", "b": "A year of work as engraved rings, one for each week", "c": "Trails from one person to every active project"}
+HERO = {"a": "A year of work as a mountain range: each ridge is a project", "b": "A year of work as engraved rings, one for each week", "c": "Trails from one person to the busiest projects"}
 SECOND = {"a": ("day", "When the work happens, by hour"), "b": ("ledger", "Where the year went, project by project"), "c": ("fortnight", "The last fourteen days")}
 
 
@@ -44,9 +44,10 @@ def readme(k, root="assets/showcase/"):
     if own: own += "\n\n"
     others = [x for x in ORDER[ORDER.index(k) + 1:] + ORDER[:ORDER.index(k)]]
     more = "\n\n".join(f'<details><summary>See the same work as {NAME[x]}</summary><br>\n\n{picture(x + "-hero", HERO[x], 846, root=root)}\n\n{picture(f"{x}-{SECOND[x][0]}", SECOND[x][1], 846, root=root)}\n\n</details>' for x in others)
-    count = f" Private projects are counted" + (", and named only where I chose to." if any(c["private"] for c in P["cards"] + P["named"]) else ", never named.") if any(c["private"] for c in P["cards"] + P["named"]) or U else ""
-    if not U and any(c["private"] for c in P["named"]): count = " Private projects are named only where I chose to, and those without a card are left out of the numbers."
-    if U: count += " Those without a card add only a rough, cautious number to the year."
+    # Says only what is true of the page whoever else is behind it: a private project that is left out is not hinted at.
+    if U: count = f" It also counts private projects, {'named only where I chose to' if any(c['private'] for c in P['cards'] + P['named']) else 'without naming them'}. Those without a card add only a rough, cautious number to the year."
+    elif OWN: count = " Of the private projects, only those with a card here are in the numbers."
+    else: count = " Private projects are not in the numbers." if names else ""
     links = " · ".join(f"[{md(a)}]({b})" for a, b in WHO["links"]); words = "".join(x + "\n\n" for x in (md(WHO["intro"]), links) if x)
     public = "\n".join(f'- [**{md(c["name"])}**]({c["link"]}): {md(c["line"])}' for c in P["named"] if not c["private"])
     work = "### Open the work\n\n" + "".join(x + "\n\n" for x in (tiles, public) if x) if tiles or public else ""

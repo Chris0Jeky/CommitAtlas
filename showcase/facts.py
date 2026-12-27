@@ -36,7 +36,7 @@ s = lambda v, word: f"{v:,} {word}" + ("" if v == 1 else "s")
 
 def last_change(c):
     q = c["quiet_days"]
-    return "no change this year" if q is None else "changed yesterday" if q == 0 else f"changed {q + 1} days ago" if q < 60 else f"quiet for {round(q / 30)} months"
+    return ("no other change this year" if c["released"] else "no change this year") if q is None else "changed yesterday" if q == 0 else f"changed {q + 1} days ago" if q < 60 else f"quiet for {round(q / 30)} months"
 
 
 def month_ticks():
@@ -48,9 +48,11 @@ def month_ticks():
         out.append(((d - START).days / 7, d.strftime("%b")))
 
 
+worked = lambda c: c["commits"] or c["merged"]  # the same rule as the number of projects in the totals
 HOURS = [sum(w[h] for w in P["hours"]) for h in range(24)]
 NIGHT = round(100 * sum(HOURS[h] for h in (22, 23, 0, 1, 2, 3, 4, 5)) / max(1, sum(HOURS)))
 BUSIEST = max(range(24), key=lambda h: HOURS[h])
+NIGHT_SAID = f"{NIGHT}% of it happens at night." if any(HOURS) else "No commits to place in the day yet."
 PUBLIC = [c for c in P["cards"] if not c["private"]]
 OWN = sorted([c for c in P["cards"] if c["private"]], key=lambda c: -c["merged"])  # private projects the owner gave a full card
 UN = f"{U['projects']} {'more ' if OWN else ''}private projects" if U else ""  # those without a card, named or not
@@ -62,9 +64,21 @@ ON_SHOW = " in the projects on show" if U else ""  # hours, days and weeks leave
 STEPS = f" Private projects without a card are drawn together, in rough four-week steps up to {U_DAY}." if U else ""
 
 
+def tally(*kinds):
+    """How much, and in how many projects. A count of zero is left out: with a rough part in it, zero can also mean too little to say."""
+    if not T["active"]: return "No commits or merged changes counted this year"
+    said = [s(T[k], {"commits": "commit", "merged": "merged change"}[k]) for k in kinds if T[k]]; where = s(T["active"], "project")
+    return f"{ABOUT}{' and '.join(said)} in {where}" if said else f"Work in {where}"
+
+
+MOVING = f"How does one person keep {s(T['active30'], 'project')} moving?" if T["active30"] else "How does one person keep it all moving?"
+WEEK = f"{n(T['week']) if T['week'] else 'no' if WHO['lead'] else 'No'} {'change was' if T['week'] == 1 else 'changes were'} merged in the last seven days{ON_SHOW}."
+DARK = f"{UN} worked in the dark this year" + (f", with about {n(UMONTH)} changes merged in the four weeks to {U_DAY}." if UMONTH else ".") if U else ""
+
+
 def rest(k):
     """The private projects a picture does not name: those without a card and the full cards after the first k."""
-    more = OWN[k:]; count = (U["projects"] if U else 0) + len(more)
+    more = [c for c in OWN[k:] if worked(c)]; count = (U["projects"] if U else 0) + len(more)
     return (f"{count} {'more ' if OWN else ''}private project{'' if count == 1 else 's'}", [sum(v) for v in zip(*([UWEEKS] if U else []), *[c["weeks"] for c in more])], []) if count else None
 
 

@@ -65,7 +65,7 @@ BIRDS = min(80, T["week"], max(12, round(T["week"] / 25)))
 
 def hero(theme):
     c = THEME[theme]; H = 540
-    small = [x for x in PUBLIC[7:] if x["commits"]]
+    small = [x for x in PUBLIC[7:] if worked(x)]
     shown = PUBLIC[:7] + OWN[:4]; top = sorted(shown, key=lambda x: -x["commits"])
     layers = []
     if rest(4): layers.append(rest(4))
@@ -118,10 +118,10 @@ def hero(theme):
             if 14 < x < W - 30: b += text("cond-500", 12.5, m, x, H - 10, fill=c["on"], opacity=".8")
         b += text("park-700", 43, "How much can one person", 34, 66, fill=c["text"]) + text("park-700", 43, "build in a year?", 34, 112, fill=c["text"])
         y = 146
-        for ln in wrap("sofia-400", 17.5, f"{ABOUT}{n(T['merged'])} merged changes in {s(T['active'], 'project')}{WHO['how']}.", 350):
+        for ln in wrap("sofia-400", 17.5, f"{tally('merged')}{WHO['how'] if T['active'] else ''}.", 350):
             b += text("sofia-400", 17.5, ln, 34, y, fill=c["text"]); y += 23
         return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "A year of work as a mountain range",
-                   f"Each ridge is one project, its height the commits in each week up to {AS_OF}.{STEPS} {ABOUT}{n(T['commits'])} commits and {n(T['merged'])} merged changes in {T['active']} projects. "
+                   f"Each ridge is one project, its height the commits in each week up to {AS_OF}.{STEPS} {tally('commits', 'merged')}. "
                    f"Lamps mark releases. " + (f"Each bird stands for about {s(round(T['week'] / BIRDS), 'change')} of the {n(T['week'])} merged in the last seven days{ON_SHOW}." if BIRDS else ""), CSS if moving else "", defs)
     return draw
 
@@ -146,12 +146,11 @@ def day_strip(theme):
         for h in range(0, 24, 3):
             b += text("cond-500", 13, f"{h:02d}:00", h / 24 * W + (14 if h == 0 else 0), H - 11, anchor="start" if h == 0 else "middle", fill="#e9e2ff", opacity=".85")
         day = "#fff"
-        b += text("park-700", 25, f"{NIGHT}% of it happens at night.", 26, 42, fill=day)
+        b += text("park-700", 25, NIGHT_SAID, 26, 42, fill=day)
         b += text("sofia-400", 15.5, f"Commits by hour{ON_SHOW}, {WHO['place']} time, all year.", 26, 65, fill=day)
         x, y = BUSIEST / 24 * W, H - 34 - 82
-        b += f'<circle cx="{n1(x)}" cy="{n1(y-5)}" r="3" fill="#ffd98a"' + (' class="l"' if moving else "") + "/>"
-        b += text("cond-500", 14, f"busiest at {BUSIEST:02d}:00", min(x + 9, W - 110), y - 2, fill="#fff" if BUSIEST < 6 or BUSIEST > 19 else "#1d1b45")
-        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "When the work happens", f"Commits by hour of day{ON_SHOW}, in {WHO['place']} time. {NIGHT}% fall between 22:00 and 06:00; the busiest hour starts at {BUSIEST}:00.", CSS if moving else "", defs)
+        if any(HOURS): b += f'<circle cx="{n1(x)}" cy="{n1(y-5)}" r="3" fill="#ffd98a"' + (' class="l"' if moving else "") + "/>" + text("cond-500", 14, f"busiest at {BUSIEST:02d}:00", min(x + 9, W - 110), y - 2, fill="#fff" if BUSIEST < 6 or BUSIEST > 19 else "#1d1b45")
+        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "When the work happens", f"Commits by hour of day{ON_SHOW}, in {WHO['place']} time. " + (f"{NIGHT}% fall between 22:00 and 06:00; the busiest hour starts at {BUSIEST}:00." if any(HOURS) else NIGHT_SAID), CSS if moving else "", defs)
     return draw
 
 

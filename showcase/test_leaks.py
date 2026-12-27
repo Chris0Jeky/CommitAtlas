@@ -78,6 +78,10 @@ class Leaks(unittest.TestCase):
         with open(os.path.join(self.raw, "repos.json")) as f: meta = json.load(f)
         p = snapshot.build(self.raw, self.levels, TODAY); self.assertEqual(C.enough_test(self.raw, meta, self.levels, p, {}), [])
         p["unnamed"]["commits"][3] = 100; self.assertTrue(C.enough_test(self.raw, meta, self.levels, p, {}))  # the two old projects alone
+        self.save(); p = snapshot.build(self.raw, self.levels, TODAY); self.assertEqual(p["unnamed"]["merged"][-1], 0); p["unnamed"]["merged"][-1] = 10; self.assertTrue(C.enough_test(self.raw, meta, self.levels, p, {}))  # five projects, but five merged changes in all
+        self.save(commits=1237); page = self.drawn("<svg/>"); real = self.build(); gate = lambda: C.gate(self.raw, self.levels, TODAY, real, page)
+        self.assertEqual(gate(), [])
+        with mock.patch.object(C, "enough_test", side_effect=lambda raw, m, lv, pub, sent: ["told"] if pub == real and sent == {} else []): self.assertEqual(gate(), ["told"])  # the gate asks, and listens
         with mock.patch.object(snapshot, "together", lambda parts: snapshot.rough(sum(parts), 1) if sum(map(bool, parts)) >= 3 else 0): self.assertTrue(C.swap_test(self.raw, self.levels, TODAY), "no limit for the largest")
         for name, v in (("BLOCK", 7), ("MIN_GROUP", 1), ("GRID", dt.date(2024, 1, 2))):
             with mock.patch.object(snapshot, name, v): self.assertTrue(C.swap_test(self.raw, self.levels, TODAY), name)
@@ -199,6 +203,15 @@ class Leaks(unittest.TestCase):
 
     def test_a_wrong_setting_for_the_page_stops_everything(self):
         for extra in ({"timezon": "Europe/Rome"}, {"profile": {"intr": "x"}}, {"timezone": "Europe/Rome"}): self.assertRaises(ValueError, self.build, **extra)
+
+    def test_a_project_with_only_merged_changes_worked(self):
+        """The page once said: 47 merged changes in 0 projects."""
+        self.levels["projects"] = {f"R_{i}": {"level": "hidden"} for i in range(8)}; self.levels["projects"]["R_2"] = {"level": "card", "name": "Full", "count_from": "2026-03-01"}; p = self.build()
+        self.assertEqual({k: p["totals"][k] for k in ("commits", "merged", "active", "active30")}, {"commits": 0, "merged": 1, "active": 1, "active30": 1}); self.assertEqual(p["cards"][0]["quiet_days"], 18)
+        with open(os.path.join(self.raw, "repos", "R_2.json"), "w") as f: json.dump({"commits": [["2026-01-02T09:00:00Z", 0]], "merged": [["2026-02-26T09:00:00Z"] * 2]}, f)
+        self.levels["projects"]["R_2"].pop("count_from"); self.assertEqual(self.build()["cards"][0]["quiet_days"], 2)  # the later of the two
+        with open(os.path.join(self.raw, "repos", "R_2.json"), "w") as f: json.dump({"commits": [], "merged": []}, f)
+        p = self.build(); self.assertEqual((p["totals"]["active"], p["cards"][0]["quiet_days"]), (0, None))
 
     def test_the_page_does_not_count_its_own_uploads(self):
         before = self.build()["totals"]; self.repos.append(repo(50, False, name="Someone")); self.save(); self.assertNotEqual(self.build()["totals"], before)
@@ -366,6 +379,36 @@ class WholeRun(unittest.TestCase):
             with open(os.path.join(t, "levels.json"), "w", encoding="utf-8") as h: json.dump(levels, h)
             self.assertEqual(publish.publish(t, example.DAY)["totals"]["active"], 1)
 
+    def test_no_sentence_joins_counts_that_do_not_fit(self):
+        """One private card, none, only hidden ones, or a group without cards; with every mix of commits, merged changes and releases."""
+        words = "import json, facts as F, readme; print(json.dumps([F.tally('merged'), F.tally('commits', 'merged'), F.MOVING, F.WHO['lead'] + F.WEEK, F.NIGHT_SAID, F.DARK, str((F.rest(0) or [''])[0]), readme.readme('a'), *[F.last_change(c) for c in F.P['cards']]]))"
+        run = lambda t: json.loads(subprocess.run([sys.executable, "-c", words], cwd=HERE, env=publish.drawing_env(os.path.join(t, "p.json"), t), capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        wrong = re.compile(r"\b0 (?:commits?|projects?|merged|changes?|private)\b|About (?:0|no)\b|\b1 (?:commits|projects|changes|releases|merged changes)\b", re.I)
+        for private in ("card", "none", "hidden", "group"):
+            for some in ((), ("commits",), ("merged",), ("releases",), ("commits", "merged", "releases")):
+                with self.subTest(private=private, some=some), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+                    levels = example.make(t); raw = os.path.join(t, "raw"); levels["profile"]["tiles"] = []; path = os.path.join(raw, "repos.json")
+                    with open(path, encoding="utf-8") as f: meta = json.load(f)
+                    if private == "none": meta["repos"] = [x for x in meta["repos"] if not x["isPrivate"]]; levels["projects"] = {"EX_0": {"name": "Tidepool"}}
+                    for x in meta["repos"]:
+                        i = int(x["id"][3:]); level = "card" if not x["isPrivate"] or i == 5 and private == "card" else "named" if i == 7 and private == "group" else "counted" if i > 7 and private == "group" else "hidden"
+                        if x["isPrivate"] or private in ("card", "group"): levels["projects"].setdefault(x["id"], {})["level"] = level if x["isPrivate"] else "hidden"  # no public work beside the private
+                        if "releases" not in some: x["releases"] = {"totalCount": 0, "nodes": []}
+                        with open(os.path.join(raw, "repos", x["id"] + ".json"), encoding="utf-8") as f: y = json.load(f)
+                        with open(os.path.join(raw, "repos", x["id"] + ".json"), "w", encoding="utf-8") as f: json.dump({k: v if k in some else [] for k, v in y.items()}, f)
+                    with open(path, "w", encoding="utf-8") as f: json.dump(meta, f)
+                    p = snapshot.build(raw, levels, example.DAY); T = p["totals"]; did = bool({"commits", "merged"} & set(some))
+                    self.assertEqual(C.swap_test(raw, levels, example.DAY), []); self.assertEqual(bool(T["active"]), did); self.assertFalse(T["week"] and not T["active30"]); self.assertEqual(bool(p["unnamed"]), did and private == "group")
+                    self.assertTrue(all((c["quiet_days"] is None) == (not c["commits"] and not c["merged"]) for c in p["cards"]))
+                    with open(os.path.join(t, "p.json"), "w", encoding="utf-8") as f: json.dump(p, f)
+                    said = run(t); self.assertEqual([x for x in said if wrong.search(x)], []); page = said[7]
+                    self.assertEqual("only those with a card here" in page, private == "card"); self.assertEqual("also counts private" in page, bool(p["unnamed"])); self.assertEqual("Private projects are not in" in page, private == "group" and not did)
+                    if private in ("none", "hidden"): self.assertNotIn("rivate", page)
+                    if some == ("merged",) and private in ("card", "group"):  # and every word for screen readers in the pictures
+                        os.mkdir(os.path.join(t, "o")); publish.draw(os.path.join(t, "p.json"), os.path.join(t, "o"))
+                        for f in os.listdir(os.path.join(t, "o")):
+                            with open(os.path.join(t, "o", f), encoding="utf-8") as h: self.assertIsNone(wrong.search(" ".join(re.findall(r"<(?:title|desc)[^>]*>([^<]*)", h.read()))), f)
+
     def test_sending(self):
         git = lambda where, *a: subprocess.run(["git", "-C", where, *a], check=True, capture_output=True, text=True).stdout
         far, seed = os.path.join(self.t.name, "far.git"), os.path.join(self.t.name, "seed"); git(self.t.name, "init", "-q", "--bare", "-b", "main", far); git(self.t.name, "init", "-q", "-b", "main", seed); os.makedirs(os.path.join(seed, "assets", "showcase"))
@@ -382,16 +425,34 @@ class WholeRun(unittest.TestCase):
         os.chmod(os.path.join(hooks, "commit-msg"), 0o755); conf = os.path.join(self.t.name, "gitconfig")
         with open(conf, "w") as f: f.write(f"[core]\n\thooksPath = {hooks.replace(os.sep, '/')}\n[commit]\n\tgpgsign = true\n[user]\n\tsigningkey = none\n")
         os.environ["GIT_CONFIG_GLOBAL"] = conf; self.addCleanup(os.environ.pop, "GIT_CONFIG_GLOBAL"); real = update.git
+        asked = os.path.join(self.data, "sending.json"); settle = lambda: update.settle(self.data, self.levels)
         def no_push(where, *a, **k):
-            if a[0] == "push": self.assertEqual(publish.already_sent(self.data), snapshot.remember(self.pub, {})); raise RuntimeError("push refused")
+            if a[0] == "push": self.assertEqual(json.load(open(asked))["sent"], snapshot.remember(self.pub, {})); raise RuntimeError("push refused")
             return real(where, *a, **k)
         with mock.patch.object(update, "git", no_push), self.assertRaisesRegex(RuntimeError, "push refused"): send()
+        self.assertEqual(publish.already_sent(self.data), {})  # nobody saw it
+        with self.assertRaisesRegex(RuntimeError, "not settled"): send()
+        settle(); self.assertFalse(os.path.exists(asked)); self.assertEqual(publish.already_sent(self.data), {})  # so a project hidden now is not in the blocks of the next run
+        def cut_off(where, *a, **k):
+            out = real(where, *a, **k)
+            if a[0] == "push": raise RuntimeError("no answer")
+            return out
+        with mock.patch.object(update, "git", cut_off), self.assertRaisesRegex(RuntimeError, "no answer"): send()
+        settle(); self.assertFalse(os.path.exists(asked)); self.assertEqual(publish.already_sent(self.data), snapshot.remember(self.pub, {})); self.assertEqual(send(), "nothing changed")  # it did arrive
+        git(seed, "pull", "-q", far, "main"); git(seed, "-c", "user.name=Robin", "-c", "user.email=r@users.noreply.github.com", "revert", "--no-edit", "HEAD"); git(seed, "push", "-q", far, "main")
         self.assertEqual(send(), "sent"); self.assertEqual(send(), "nothing changed"); self.assertNotIn("from-a-hook", git(far, "log", "-1", "--format=%B", "main"))
         kept = os.path.join(self.data, "sent.json"); self.assertEqual(publish.already_sent(self.data), snapshot.remember(self.pub, {})); os.rename(kept, kept + ".x")
         with self.assertRaisesRegex(RuntimeError, "sent.json is missing or older"): send()
+        for f, text in (("README.md", "By hand"), (None, "")):  # a page made by hand, or one that was taken back, does not hide what was sent
+            git(seed, "pull", "-q", far, "main")
+            if f:
+                with open(os.path.join(seed, f), "w") as h: h.write(text)
+            else: git(seed, "rm", "-r", "-q", "assets/showcase")
+            git(seed, "add", "-A"); git(seed, "-c", "user.name=Robin", "-c", "user.email=r@users.noreply.github.com", "commit", "-q", "-m", "by hand"); git(seed, "push", "-q", far, "main")
+            with self.assertRaisesRegex(RuntimeError, "missing or older"): send()
         with open(kept, "w") as f: f.write('{"2025-11-30": {"commits": 0, "merged": 0, "projects": 3}}')
-        with self.assertRaisesRegex(RuntimeError, "older than the live page"): send()
-        os.replace(kept + ".x", kept)
+        with self.assertRaisesRegex(RuntimeError, "older than the page"): send()
+        os.replace(kept + ".x", kept); self.assertEqual(send(), "sent")
         names = set(git(far, "ls-tree", "-r", "--name-only", "main").split()); self.assertTrue({"other.txt", "README.md", "assets/showcase/a-hero.light.svg"} <= names); self.assertNotIn("assets/showcase/old.svg", names); self.assertEqual({x for x in names if "showcase/" in x}, set(re.findall(r"assets/showcase/[\w.-]+\.svg", git(far, "show", "main:README.md"))))
         self.assertEqual(git(far, "log", "-1", "--format=%ae %ce", "main").strip(), "1+robin@users.noreply.github.com 1+robin@users.noreply.github.com")
         self.assertEqual({n.split("/")[-1][0] for n in names if "-tile-" in n}, {open(os.path.join(self.out, "README.md"), encoding="utf-8").read().split("assets/showcase/")[1][0]})

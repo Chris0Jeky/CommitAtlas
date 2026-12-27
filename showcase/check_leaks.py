@@ -134,7 +134,7 @@ def shape_test(pub, meta, levels):
 
 
 def enough_test(raw, meta, levels, pub, sent):
-    """Counts again, from the collected data, who is behind each new rough number: at least three projects, and at least ten commits or merges."""
+    """Counts again, from the collected data, who is behind each new rough number: at least three projects, and between them at least ten commits or merges."""
     u = pub["unnamed"]; tz = ZoneInfo(levels.get("timezone", "UTC")); who = {}; day = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(tz).date()
     if not u: return []
     for x in meta["repos"]:
@@ -149,7 +149,7 @@ def enough_test(raw, meta, levels, pub, sent):
     for kind in ("commits", "merged"):
         for i, v in enumerate(u[kind]):
             n = last - BLOCKS + 1 + i; behind = who.get((kind, n), [])
-            if v and (GRID + dt.timedelta(days=BLOCK * (n + 1) - 1)).isoformat() not in sent and (len(set(behind)) < 3 or v < 10): return ["too few private projects behind one rough number"]
+            if v and (GRID + dt.timedelta(days=BLOCK * (n + 1) - 1)).isoformat() not in sent and (len(set(behind)) < 3 or len(behind) < 10): return ["too little private work behind one rough number"]
     return []
 
 

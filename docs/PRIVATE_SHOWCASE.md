@@ -76,9 +76,12 @@ So every number on the page is a sum of two parts:
 
 A block's number is zero unless three projects took part, counts the largest project for no more than all the others
 together, and keeps one significant digit; below ten it is zero. Blocks lie on a fixed grid and appear only when they are over.
+A project worked in the year when it has a commit or a merged change in it; the same rule holds for the open part.
 A block that was sent is kept in `sent.json` beside the levels and used again as it was, so nothing about the rest changes from one
 day to the next until a new block appears: not when old commits arrive late, not when a level changes. Without that
-file, or with one older than the live page, the upload stops. The rest is left out of the hours, the
+file, or with one older than the page that was sent last, the upload stops, also when the page was replaced or taken back since: the
+commits in the profile repository tell. When a push fails, the next run looks whether its commit arrived. If not, nobody saw
+the new block and it is worked out again with the levels of that day. The rest is left out of the hours, the
 percentage at night, the last seven and fourteen days, the releases and the projects active lately; the page says so.
 Totals that contain the rough part are rounded to three digits.
 

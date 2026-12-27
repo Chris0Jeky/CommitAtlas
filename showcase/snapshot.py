@@ -140,12 +140,13 @@ def build(raw, levels, today, sent=None):
         rel = [when(x["publishedAt"]) for x in r["releases"]["nodes"] if x["publishedAt"] and not x["isDraft"]]
         if len(r["releases"]["nodes"]) < r["releases"]["totalCount"]: raise ValueError("more releases than were collected")
         rel_year = [x for x in rel if 0 <= day(x.date()) < 364]
-        tot.update(commits=n, merged=len(year), week=week, releases=len(rel_year), active=bool(n), active30=last >= 334)
+        last = max([last, *year])  # work is a commit or a merged change, here and in pool(): a page that counts the one must count the project
+        tot.update(commits=n, merged=len(year), week=week, releases=len(rel_year), active=last >= 0, active30=last >= 334)
         if lv != "card": continue  # a public project the owner gave no card: only in the totals
         item.update(commits=n, merged=len(year), week=week, month=month, weeks=weeks, recent=recent,
                     born=when(r["createdAt"]).date().isoformat(),
                     released=len(rel_year), release_weeks=sorted({day(x.date()) // 7 for x in rel_year}),
-                    quiet_days=max(0, 363 - last) if n else None)
+                    quiet_days=363 - last if last >= 0 else None)
         cards.append(item)
     group = pool(rest, end, sent or {})
     if group:

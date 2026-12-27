@@ -56,11 +56,11 @@ def hero(theme):
         y = 74
         for ln in ("What does", "a year of", "work look", "like?"): b += text("besley-600", 42, ln, 34, y, fill=c["ink"]); y += 45
         y = 284
-        for v, lab in ((n(T["merged"]), "changes merged"), (n(T["active"]), "projects worked on"), (n(T["releases"]), "releases")):
+        for v, lab in ((n(T["merged"]) if T["merged"] or not U else "–", "changes merged"), (n(T["active"]), "projects worked on"), (n(T["releases"]), "releases")):
             b += text("besley-450", 33, v, 34, y, fill=c["ink"]) + text("sofia-400", 15, lab, 34, y + 19, fill=c["soft"]); y += 66
         y = 506
         for ln in wrap("sofia-400", 14.5, f"Each ring is one week{ON_SHOW}, the newest in orange at the edge. Heavier line, more commits at that hour.", 250): b += text("sofia-400", 14.5, ln, 34, y, fill=c["soft"]); y += 19
-        return svg(W, H, b, "A year of work, engraved as rings", f"Fifty-two rings round a 24-hour clock, one for each of the last 52 whole weeks. Line weight is commits at that hour{ON_SHOW}. {ABOUT}{n(T['commits'])} commits, {n(T['merged'])} merged changes, {T['active']} projects, {T['releases']} releases{ON_SHOW}.", CSS if moving else "")
+        return svg(W, H, b, "A year of work, engraved as rings", f"Fifty-two rings round a 24-hour clock, one for each of the last 52 whole weeks. Line weight is commits at that hour{ON_SHOW}. {tally('commits', 'merged')}. {s(T['releases'], 'release')}{ON_SHOW}.", CSS if moving else "")
     return draw
 
 
@@ -91,7 +91,7 @@ def ledger(theme):
             b += text("besley-450", 17, n(merged) if merged else "–", 712, y + 25, anchor="end", fill=c["ink"]) + text("besley-450", 17, n(week) if week else "–", 812, y + 25, anchor="end", fill=c["ink"])
             y += 38
         b += text("sofia-400", 13.5, "Width of each band is commits per week, on one shared scale." + (f" Private projects without a card are one rough number, up to {U_DAY}." if U else ""), 34, y + 18, fill=c["soft"])
-        return svg(W, H, b, "Where the year went", "Commits per week and merged changes: " + "; ".join(f"{l[0]}, " + (f"{n(l[2])} merged, {n(l[3])} in the last seven days" if l[3] is not None else f"about {n(l[2])} merged" if l[2] else "no number given") for l in lines) + ".")
+        return svg(W, H, b, "Where the year went", "Commits per week and merged changes: " + ("; ".join(f"{l[0]}, " + (f"{n(l[2])} merged, {n(l[3])} in the last seven days" if l[3] is not None else f"about {n(l[2])} merged" if l[2] else "no number given") for l in lines) or "nothing merged yet") + ".")
     return draw
 
 

@@ -119,12 +119,12 @@ def hero(theme, state={}):
         b += "".join(f'<circle cx="{x}" cy="{y}" r="{q}" fill="none" stroke="{c["node"]}" stroke-width="{w}" opacity="{o}"/>' for q, w, o in ((11, 1.2, .9), (17, .9, .6), (24, .7, .35))) + f'<circle cx="{x}" cy="{y}" r="6" fill="{c["lit"]}"/>'
         halo = dict(stroke=c["bg"], stroke_width=5, stroke_linejoin="round", paint_order="stroke")
         yy = 64
-        for ln in wrap("bric-700", 41, f"How does one person keep {T['active30']} projects moving?", 440): b += text("bric-700", 41, ln, 34, yy, fill=c["text"]); yy += 44
+        for ln in wrap("bric-700", 41, MOVING, 440): b += text("bric-700", 41, ln, 34, yy, fill=c["text"]); yy += 44
         yy -= 8
-        for ln in wrap("sofia-400", 16.5, f"{WHO['lead']}{n(T['week'])} changes were merged in the last seven days{ON_SHOW}.", 330): b += text("sofia-400", 16.5, ln, 34, yy, fill=c["text"], **{**halo}); yy += 21
-        if U: b += text("sofia-400", 14, f"{UN} work in the dark below" + (f": about {n(UMONTH)} changes in the four weeks to {U_DAY}." if UMONTH else "."), 34, H - 20, fill=c["soft"], **halo)
-        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "Trails from one person to every active project",
-                   "Trail width is changes merged in the last four weeks; running dots show the last seven days. " + "; ".join(f"{q[0]['name']}, {n(q[0]['month'])}" for q in spots) + (f"; {UN} together" + (f", about {n(UMONTH)} in the four weeks to {U_DAY}." if UMONTH else ".") if U else "."), CSS if moving else "", defs)
+        for ln in wrap("sofia-400", 16.5, WHO["lead"] + WEEK, 330): b += text("sofia-400", 16.5, ln, 34, yy, fill=c["text"], **{**halo}); yy += 21
+        if U: b += text("sofia-400", 14, DARK, 34, H - 20, fill=c["soft"], **halo)
+        return svg(W, H, f'<g clip-path="url(#k)">{b}</g>', "Trails from one person to the busiest projects",
+                   "Trail width is changes merged in the last four weeks; running dots show the last seven days. " + "".join(f"{q[0]['name']}, {n(q[0]['month'])}. " for q in spots) + DARK, CSS if moving else "", defs)
     return draw
 
 
@@ -147,7 +147,7 @@ def fortnight(theme):
                 if not v: continue
                 R = 2 + 11 * math.sqrt(v) / top
                 b += f'<circle cx="{X(j)}" cy="{y}" r="{n1(R*1.35)}" fill="{c["lit"]}" opacity=".3"' + (f' class="p" style="animation-delay:{n1(j*.17-3.4)}s"' if moving else "") + f'/><circle cx="{X(j)}" cy="{y}" r="{n1(R*.72)}" fill="{c["lit"]}"/>'
-        return svg(W, h, b, "The last fourteen days", f"Commits per day{ON_SHOW}. " + "; ".join(f"{a}: {', '.join(map(str, v))}" for a, v in rows) + ".", CSS if moving else "")
+        return svg(W, h, b, "The last fourteen days", f"Commits per day{ON_SHOW}. " + ("; ".join(f"{a}: {', '.join(map(str, v))}" for a, v in rows) or "None") + ".", CSS if moving else "")
     return draw
 
 
