@@ -5,6 +5,19 @@ Release/profile receipt last verified: 2026-12-17 (profile main `0e62a1b`; night
 This is the authoritative checkpoint for the public demonstration. Git, hosted CI, Cloudflare
 deployment state, and the live profile outrank this file after any ref or deployment moves.
 
+## Private-work showcase — 2026-12-19, not live
+
+`showcase/` draws a profile on the owner's own machine that can count private work. It collects, reduces
+by the owner's levels, draws three styles that take turns, and must pass a leak gate before anything is
+sent. The contract is `docs/PRIVATE_SHOWCASE.md`. Only made-up data is in this repository.
+
+- Done: the code, its leak tests and whole-run tests, and the reviews. Since 2026-12-27 private projects without a card reach
+  the page through one rough number only, so subtracting public numbers from the totals tells nothing about one of them.
+- The owner said yes to publishing on 2026-12-19.
+- Next: retire the old cards and refresh workflow in the profile
+  repository, send once, check the page on GitHub, and schedule the daily run from a pinned clone.
+- Known: one daily update uploads about 4 MB. Make the pictures smaller, or refresh less often.
+- Later: a private "while I was away" summary, a public page per approved project, and impact on the map.
 ## Project stories — 2026-12-22
 
 `/story` and `/story/<owner>/<name>` play a repository's Git history as an island: summit = first commit,

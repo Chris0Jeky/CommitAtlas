@@ -1,0 +1,29 @@
+name: Private showcase
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [showcase/**, .github/workflows/showcase.yml]
+  push:
+    branches: [main]
+    paths: [showcase/**, .github/workflows/showcase.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  leak-tests:
+    name: Leak tests on made-up data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r showcase/requirements.txt
+      - run: python showcase/test_leaks.py
