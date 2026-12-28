@@ -275,11 +275,12 @@ async function fetchStaticPortfolio(
   fetchImpl?: typeof fetch,
   currentDay: "closed" | "open" = "closed",
 ): Promise<PortfolioSnapshot> {
-  // A static refresh is a background job, so it can wait for GitHub. A busy year's calendar took GitHub
-  // about 25 s to build on 2026-12-28 while each request was cut off after about 10 s: two requests
-  // failed and the third was answered at once. Six requests with GitHub's own 5 s pauses fit in 120 s.
+  // A static refresh is a background job, so it can wait for GitHub. Seen on 2026-12-28 for a busy year:
+  // two requests cut off after about 10 s each and the third answered at once; and one cut off after 10 s,
+  // then the same 502 repeated instantly for 12 s before the calendar came. Twelve requests with growing
+  // pauses keep asking for two to four minutes either way.
   // Hosted request clients retain their shorter default budget and single retry.
-  const client = new GitHubClient({ fetchImpl, now: () => now, deadlineMs: 120_000, calendarAttempts: 6 });
+  const client = new GitHubClient({ fetchImpl, now: () => now, deadlineMs: 240_000, calendarAttempts: 12 });
   const repositories = config.projects.map((project) => project.repo.split("/")[1]!);
   const lifecycles = new Map<string, ProjectLifecycle>();
   const workflows = new Map<string, ProjectWorkflow>();

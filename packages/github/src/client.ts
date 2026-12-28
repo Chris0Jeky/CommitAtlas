@@ -38,6 +38,7 @@ const API_VERSION = "2026-03-10";
 const OPTIONAL_LOOKUP_UNAVAILABLE = Symbol("optional-lookup-unavailable");
 const MAX_RESPONSE_BYTES = 1_500_000;
 const REQUEST_DEADLINE_MS = 12_000;
+const CALENDAR_PAUSE_CAP_MS = 15_000;
 const PROJECT_CONCURRENCY = 2;
 const PROFILE_REPOSITORY_PAGE_CAP = 5;
 const UTC_DAY_MS = 86_400_000;
@@ -78,6 +79,8 @@ interface GitHubClientOptions {
   deadlineMs?: number;
   /** Most requests for one public calendar year while GitHub answers 502, 503 or 504; two by default. */
   calendarAttempts?: number;
+  /** Pause before the second request for a calendar year when GitHub names none; it doubles up to 15 s. */
+  calendarPauseMs?: number;
 }
 
 export class GitHubClient {
@@ -86,6 +89,7 @@ export class GitHubClient {
   private readonly now: () => Date;
   private readonly deadlineAt: number;
   private readonly calendarAttempts: number;
+  private readonly calendarPauseMs: number;
   private publicCredentialProof: Promise<void> | undefined;
 
   constructor(options: GitHubClientOptions = {}) {
@@ -94,6 +98,7 @@ export class GitHubClient {
     this.now = options.now ?? (() => new Date());
     this.deadlineAt = Date.now() + (options.deadlineMs ?? REQUEST_DEADLINE_MS);
     this.calendarAttempts = options.calendarAttempts ?? 2;
+    this.calendarPauseMs = options.calendarPauseMs ?? 1_000;
   }
 
   async fetchProfile(login: string): Promise<ProfileSnapshot> {
@@ -316,24 +321,30 @@ export class GitHubClient {
           "User-Agent": "CommitAtlas/0.2 (+https://github.com/Chris0Jeky/CommitAtlas)",
         }),
       };
+      const startedAt = Date.now();
+      let attempt = 1;
       let response = await this.fetchWithDeadline(url, init);
-      // GitHub cuts a calendar request off after about ten seconds with a 502, 503 or 504, but goes on
-      // building a busy year's calendar behind it, so a later request finds it ready. Repeat that GET a
-      // bounded number of times within the original shared budget; never retry refusals or bad markup.
-      for (let attempt = 1; attempt < this.calendarAttempts
+      // While GitHub builds a busy year's calendar it answers 502, 503 or 504, either after about ten
+      // seconds or at once, and goes on building behind it. Repeat that GET a bounded number of times
+      // within the original shared budget, pausing longer each time so that a run of instant refusals
+      // cannot use up every request; never retry refusals or bad markup.
+      for (; attempt < this.calendarAttempts
           && (response.status === 502 || response.status === 503 || response.status === 504); attempt++) {
         // Transport scheduling follows wall time, independently of an as-of
         // snapshot clock, which static generation deliberately freezes.
         const retryAfter = retryAfterValue(response.headers, new Date(Date.now()));
-        const delayMs = retryAfter === null ? 1_000 : /^\d+$/.test(retryAfter)
+        const askedMs = retryAfter === null ? null : /^\d+$/.test(retryAfter)
           ? Number(retryAfter) * 1_000
           : Math.max(0, Date.parse(retryAfter) - Date.now());
+        const pauseMs = Math.min(this.calendarPauseMs * 2 ** (attempt - 1), CALENDAR_PAUSE_CAP_MS);
+        const delayMs = attempt === 1 ? askedMs ?? pauseMs : Math.max(askedMs ?? 0, pauseMs);
         if (delayMs >= this.remainingDeadline()) break;
         await response.body?.cancel();
         await this.withRemainingDeadline(new Promise<void>((resolve) => setTimeout(resolve, delayMs)));
         response = await this.fetchWithDeadline(url, init);
       }
-      const html = await this.readHtmlResponse(response);
+      const html = await this.readHtmlResponse(response,
+        attempt === 1 ? "" : `; ${attempt} requests over ${Math.round((Date.now() - startedAt) / 1_000)} s`);
       return parsePublicContributionPage(html, year);
     }));
 
@@ -633,9 +644,9 @@ export class GitHubClient {
     return payload;
   }
 
-  private async readHtmlResponse(response: Response): Promise<string> {
+  private async readHtmlResponse(response: Response, note = ""): Promise<string> {
     if (!response.ok) {
-      throw await this.transportError(response, `GitHub public profile is currently unavailable (HTTP ${response.status})`);
+      throw await this.transportError(response, `GitHub public profile is currently unavailable (HTTP ${response.status}${note})`);
     }
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
     if (contentType && !contentType.startsWith("text/html")) {
