@@ -375,7 +375,7 @@ test("asks again up to calendarAttempts times while GitHub builds a slow calenda
   const answers = [503, 502, 504, 503, 503];
   for (const [failures, calendarAttempts, expected] of [[2, 6, 3], [5, 6, 6], [5, 5, 5], [2, 1, 1]] as const) {
     let attempts = 0;
-    const request = new GitHubClient({ calendarAttempts, now: () => NOW, fetchImpl: async () => {
+    const request = new GitHubClient({ calendarAttempts, calendarPauseMs: 1, now: () => NOW, fetchImpl: async () => {
       attempts += 1;
       if (attempts <= failures) return new Response("Guru Meditation", { status: answers[attempts - 1], headers: { "retry-after": "0" } });
       return html(publicContributionHtml(2026, { "2026-08-19": 7 }, { Commits: 100, "Pull requests": 0, Issues: 0, "Code review": 0 }));
@@ -386,9 +386,23 @@ test("asks again up to calendarAttempts times while GitHub builds a slow calenda
   }
 });
 
+test("pauses longer each time so instant 502s cannot use up every request", async () => {
+  const askedAt: number[] = [];
+  await assert.rejects(new GitHubClient({ calendarAttempts: 5, calendarPauseMs: 100, now: () => NOW, fetchImpl: async () => {
+    askedAt.push(Date.now());
+    return new Response("Guru Meditation", { status: 502, ...(askedAt.length === 1 ? {} : { headers: { "retry-after": "0" } }) });
+  } }).fetchPublicProfileContributions("octocat", 1), (error: unknown) => {
+    assert.ok(error instanceof GitHubApiError);
+    assert.match(error.message, /\(HTTP 502; 5 requests over \d+ s\)$/);
+    return true;
+  });
+  const pauses = askedAt.slice(1).map((at, index) => at - askedAt[index]!);
+  [100, 200, 400, 800].forEach((expected, index) => assert.ok(pauses[index]! >= expected - 10, `pauses=${pauses}`));
+});
+
 test("stops asking for a slow calendar once GitHub refuses", async () => {
   let attempts = 0;
-  await assert.rejects(new GitHubClient({ calendarAttempts: 6, now: () => NOW, fetchImpl: async () => {
+  await assert.rejects(new GitHubClient({ calendarAttempts: 6, calendarPauseMs: 1, now: () => NOW, fetchImpl: async () => {
     attempts += 1;
     return new Response("refused", { status: attempts === 1 ? 503 : 429, headers: { "retry-after": "0" } });
   } }).fetchPublicProfileContributions("octocat", 1),
