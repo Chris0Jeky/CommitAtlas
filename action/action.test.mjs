@@ -42,6 +42,49 @@ test("Action reports the aggregate scene output from generated results", async (
   assert.match(bundle, /setOutput\)\("scenes"|setOutput\("scenes"/);
 });
 
+test("Action refresh keeps asking while GitHub is still building the calendar", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "commitatlas-action-slow-calendar-"));
+  try {
+    await exec("git", ["init", "-q"], { cwd: root, windowsHide: true });
+    await writeFile(path.join(root, ".commitatlas.json"), JSON.stringify({
+      version: 1, user: "scene-demo", days: 7, theme: "ember", motion: "none",
+      outputDir: "assets/commitatlas", cards: ["profile"],
+      projects: [{ repo: "scene-demo/atlas", label: "Synthetic Atlas", lifecycle: "active" }],
+    }));
+    await exec("git", ["add", ".commitatlas.json"], { cwd: root, windowsHide: true });
+    const fixture = path.join(root, "slow-calendar.mjs"), log = path.join(root, "requests.txt");
+    await writeFile(fixture, `import { appendFileSync } from "node:fs";
+import ${JSON.stringify(new URL("./evidence-network.fixture.mjs", import.meta.url).href)};
+const success = globalThis.fetch, answers = new Map();
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  if (url.origin !== "https://github.com") return success(input, init);
+  const waiting = answers.get(url.href) ?? [503, 502, 504, 503, 503];
+  answers.set(url.href, waiting);
+  const status = waiting.shift();
+  appendFileSync(${JSON.stringify(log)}, (status ?? 200) + "\\n");
+  return status ? new Response("Guru Meditation", { status, headers: { "retry-after": "0" } }) : success(input, init);
+};
+`);
+    const output = path.join(root, "action-output.txt"), summary = path.join(root, "action-summary.md");
+    await writeFile(output, "");
+    await writeFile(summary, "");
+    await exec(process.execPath, ["--import", pathToFileURL(fixture).href,
+      fileURLToPath(new URL("./dist/index.js", import.meta.url))], {
+      cwd: root, timeout: 20_000, windowsHide: true,
+      env: { ...process.env, GITHUB_WORKSPACE: root, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary,
+        GITHUB_TOKEN: "", "INPUT_GITHUB-TOKEN": "", INPUT_CONFIG: ".commitatlas.json",
+        "INPUT_DRY-RUN": "false", "INPUT_OUTPUT-DIR": "", "INPUT_AS-OF": "2026-01-07" },
+    });
+    const statuses = (await readFile(log, "utf8")).trim().split("\n");
+    assert.equal(statuses.filter((status) => status === "200").length * 6, statuses.length, statuses.join(" "));
+    assert.match(await readFile(path.join(root, "assets/commitatlas/profile.svg"), "utf8"), /^<svg/);
+    assert.doesNotMatch(await readFile(output, "utf8"), /failure-code/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("failed Action refresh identifies the failure and preserves committed artifacts", async () => {
   for (const failure of ["backend", "network"]) {
     const root = await mkdtemp(path.join(os.tmpdir(), "commitatlas-action-failure-"));
@@ -90,7 +133,7 @@ globalThis.fetch = async (input, init) => {
       });
       assert.equal(await readFile(path.join(artifacts, "profile.svg"), "utf8"), "previous-good-profile");
       assert.equal(await readFile(path.join(artifacts, "manifest.json"), "utf8"), "previous-good-manifest");
-      assert.equal(await readFile(output, "utf8"), "");
+      assert.match(await readFile(output, "utf8"), /^failure-code<<(\S+)\r?\ngithub_unavailable\r?\n\1\r?\n$/);
       assert.equal(await readFile(summary, "utf8"), "");
     } finally {
       await rm(root, { recursive: true, force: true });
