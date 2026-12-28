@@ -21,7 +21,8 @@ The logged-out public-profile path sends no credential, requires a complete dail
 GitHub's public activity mix as percentages. It retries a transient upstream HTTP 502, 503 or 504 on a
 calendar year once by default within the original shared deadline (honoring `Retry-After`), and never
 retries refusals or invalid markup. `calendarAttempts` raises the number of requests per year for a
-background job that can wait; static generation uses six within 120 seconds. Token-backed request-time routes are a separate API and require positive
+background job that can wait, with pauses that double up to 15 seconds; static generation uses twelve
+within 240 seconds. Token-backed request-time routes are a separate API and require positive
 public-only classic OAuth scope evidence before resource lookup.
 
 `GitHubApiError.code` distinguishes `github_timeout` (the shared deadline expired),

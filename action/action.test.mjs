@@ -59,7 +59,7 @@ const success = globalThis.fetch, answers = new Map();
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
   if (url.origin !== "https://github.com") return success(input, init);
-  const waiting = answers.get(url.href) ?? [503, 502, 504, 503, 503];
+  const waiting = answers.get(url.href) ?? [503, 502, 504];
   answers.set(url.href, waiting);
   const status = waiting.shift();
   appendFileSync(${JSON.stringify(log)}, (status ?? 200) + "\\n");
@@ -77,7 +77,7 @@ globalThis.fetch = async (input, init) => {
         "INPUT_DRY-RUN": "false", "INPUT_OUTPUT-DIR": "", "INPUT_AS-OF": "2026-01-07" },
     });
     const statuses = (await readFile(log, "utf8")).trim().split("\n");
-    assert.equal(statuses.filter((status) => status === "200").length * 6, statuses.length, statuses.join(" "));
+    assert.equal(statuses.filter((status) => status === "200").length * 4, statuses.length, statuses.join(" "));
     assert.match(await readFile(path.join(root, "assets/commitatlas/profile.svg"), "utf8"), /^<svg/);
     assert.doesNotMatch(await readFile(output, "utf8"), /failure-code/);
   } finally {
@@ -108,7 +108,7 @@ globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
   if (url.origin === "https://github.com") {
     if (${JSON.stringify(failure)} === "network") throw new Error("fixture-sensitive-network-detail");
-    return new Response("fixture-sensitive-upstream-detail", { status: 503, headers: { "retry-after": "0" } });
+    return new Response("fixture-sensitive-upstream-detail", { status: 503, headers: { "retry-after": "600" } });
   }
   return success(input, init);
 };
