@@ -76,6 +76,8 @@ interface GitHubClientOptions {
   fetchImpl?: typeof fetch;
   now?: () => Date;
   deadlineMs?: number;
+  /** Most requests for one public calendar year while GitHub answers 502, 503 or 504; two by default. */
+  calendarAttempts?: number;
 }
 
 export class GitHubClient {
@@ -83,6 +85,7 @@ export class GitHubClient {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => Date;
   private readonly deadlineAt: number;
+  private readonly calendarAttempts: number;
   private publicCredentialProof: Promise<void> | undefined;
 
   constructor(options: GitHubClientOptions = {}) {
@@ -90,6 +93,7 @@ export class GitHubClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.now = options.now ?? (() => new Date());
     this.deadlineAt = Date.now() + (options.deadlineMs ?? REQUEST_DEADLINE_MS);
+    this.calendarAttempts = options.calendarAttempts ?? 2;
   }
 
   async fetchProfile(login: string): Promise<ProfileSnapshot> {
@@ -313,21 +317,21 @@ export class GitHubClient {
         }),
       };
       let response = await this.fetchWithDeadline(url, init);
-      // GitHub's public calendar gives up after about ten seconds with a 502, 503 or 504,
-      // even while the profile and other years are available. Retry that GET
-      // once within the original shared budget; never retry refusals or bad markup.
-      if (response.status === 502 || response.status === 503 || response.status === 504) {
+      // GitHub cuts a calendar request off after about ten seconds with a 502, 503 or 504, but goes on
+      // building a busy year's calendar behind it, so a later request finds it ready. Repeat that GET a
+      // bounded number of times within the original shared budget; never retry refusals or bad markup.
+      for (let attempt = 1; attempt < this.calendarAttempts
+          && (response.status === 502 || response.status === 503 || response.status === 504); attempt++) {
         // Transport scheduling follows wall time, independently of an as-of
         // snapshot clock, which static generation deliberately freezes.
         const retryAfter = retryAfterValue(response.headers, new Date(Date.now()));
         const delayMs = retryAfter === null ? 1_000 : /^\d+$/.test(retryAfter)
           ? Number(retryAfter) * 1_000
           : Math.max(0, Date.parse(retryAfter) - Date.now());
-        if (delayMs < this.remainingDeadline()) {
-          await response.body?.cancel();
-          await this.withRemainingDeadline(new Promise<void>((resolve) => setTimeout(resolve, delayMs)));
-          response = await this.fetchWithDeadline(url, init);
-        }
+        if (delayMs >= this.remainingDeadline()) break;
+        await response.body?.cancel();
+        await this.withRemainingDeadline(new Promise<void>((resolve) => setTimeout(resolve, delayMs)));
+        response = await this.fetchWithDeadline(url, init);
       }
       const html = await this.readHtmlResponse(response);
       return parsePublicContributionPage(html, year);

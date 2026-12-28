@@ -371,6 +371,31 @@ test("bounds public calendar 502, 503 or 504 recovery to one retry", async () =>
   }
 });
 
+test("asks again up to calendarAttempts times while GitHub builds a slow calendar", async () => {
+  const answers = [503, 502, 504, 503, 503];
+  for (const [failures, calendarAttempts, expected] of [[2, 6, 3], [5, 6, 6], [5, 5, 5], [2, 1, 1]] as const) {
+    let attempts = 0;
+    const request = new GitHubClient({ calendarAttempts, now: () => NOW, fetchImpl: async () => {
+      attempts += 1;
+      if (attempts <= failures) return new Response("Guru Meditation", { status: answers[attempts - 1], headers: { "retry-after": "0" } });
+      return html(publicContributionHtml(2026, { "2026-08-19": 7 }, { Commits: 100, "Pull requests": 0, Issues: 0, "Code review": 0 }));
+    } }).fetchPublicProfileContributions("octocat", 1);
+    if (failures < calendarAttempts) assert.equal((await request).totalContributions, 7);
+    else await assert.rejects(request, (error: unknown) => error instanceof GitHubApiError && error.code === "github_unavailable");
+    assert.equal(attempts, expected, `failures=${failures} calendarAttempts=${calendarAttempts}`);
+  }
+});
+
+test("stops asking for a slow calendar once GitHub refuses", async () => {
+  let attempts = 0;
+  await assert.rejects(new GitHubClient({ calendarAttempts: 6, now: () => NOW, fetchImpl: async () => {
+    attempts += 1;
+    return new Response("refused", { status: attempts === 1 ? 503 : 429, headers: { "retry-after": "0" } });
+  } }).fetchPublicProfileContributions("octocat", 1),
+  (error: unknown) => error instanceof GitHubApiError && error.code === "github_rate_limited");
+  assert.equal(attempts, 2);
+});
+
 test("identifies the public calendar upstream status without exposing its error body", async () => {
   for (const status of [500, 502, 503, 504]) {
     await assert.rejects(new GitHubClient({ now: () => NOW, fetchImpl: async () =>
