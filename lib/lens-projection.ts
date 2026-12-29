@@ -9,3 +9,6 @@ export function demoLensProjection(snapshot: PortfolioSnapshot): SceneLensProjec
   // A fixed fixture may be future-dated relative to a historical snapshot. Keep lens unavailable.
   catch { return undefined; }
 }
+
+/** The day the vendored C0 fixture describes. */
+export const DEMO_LENS_SAMPLE_AT: string = rawProjection.generatedAt;

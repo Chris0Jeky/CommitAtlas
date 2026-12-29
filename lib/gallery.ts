@@ -1,5 +1,6 @@
 import type { Freshness, PortfolioSnapshot } from "@/lib/github/types";
 import { HOSTED_SCENE_IDS } from "@/lib/hosted-scene-catalog";
+import { DEMO_LENS_SAMPLE_AT } from "@/lib/lens-projection";
 import { toAtlasCard } from "@/lib/portfolio";
 import { developerLensMethodTrialSummary } from "@/lib/research-bridge";
 import {
@@ -274,19 +275,33 @@ function sceneRung(id: string, family: GalleryFamily, unavailable: boolean): Gal
   return "observed";
 }
 
+const LENS_SAMPLE_NOTE = `Invented sample, shown as of ${new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(DEMO_LENS_SAMPLE_AT))}.`;
+
+/**
+ * A signature draws the vendored Lens sample, which is a fixed document with a fixed day. Against
+ * today's demo it would pass its age limit and every signature would read UNAVAILABLE, so it is
+ * shown on its own day, and the tile names that day. Live and static output keep the age limit.
+ */
+function onSampleDay(snapshot: PortfolioSnapshot): PortfolioSnapshot {
+  return snapshot.freshness.mode === "demo"
+    ? { ...snapshot, freshness: { ...snapshot.freshness, generatedAt: DEMO_LENS_SAMPLE_AT } }
+    : snapshot;
+}
+
 function renderScenes(snapshot: PortfolioSnapshot): GalleryTile[] {
   return listScenes().map((definition) => {
     const label = definition.id.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
     const pack = definition.supportedPacks.includes("survey") ? "survey" : definition.supportedPacks[0] ?? "survey";
     const motion = definition.supportedMotion.includes("none") ? "none" : definition.supportedMotion[0] ?? "none";
     try {
-      const inputs = toSceneInputs(snapshot, { demo: true });
+      const signature = definition.family === "signature";
+      const inputs = toSceneInputs(signature ? onSampleDay(snapshot) : snapshot, { demo: true });
       const rendered = renderSceneDefinition(definition, inputs, {
         ...sceneContext(pack),
         motion,
       });
       const unavailable = rendered.unavailable;
-      const projectionStale = definition.family === "signature" && !!inputs.lens &&
+      const projectionStale = signature && !!inputs.lens &&
         "freshness" in inputs.lens && inputs.lens.freshness.status === "stale";
       return tile({
         id: definition.id,
@@ -296,7 +311,7 @@ function renderScenes(snapshot: PortfolioSnapshot): GalleryTile[] {
         pack,
         motion,
         state: unavailable ? "unavailable" : projectionStale ? "stale" : "ready",
-        note: unavailable ? "Unavailable" : "",
+        note: unavailable ? "Unavailable" : signature ? LENS_SAMPLE_NOTE : "",
         studioHref: studioHref(definition.id, definition.family),
         svg: rendered.svg,
       });
