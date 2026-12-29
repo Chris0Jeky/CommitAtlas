@@ -1365,7 +1365,7 @@ export function renderCadenceCard(data: CadenceCardData, options?: RenderOptions
     out += mono(x + barWidth / 2, baseline - barHeight - 7, `${share.toFixed(1).replace(/\.0$/, "")}%`, 10, isBusiest ? t.text : t.muted, 550, "middle", 0.04);
     out += mono(x + barWidth / 2, baseline + 16, WEEKDAY_LABELS[index], 10, t.muted, 550, "middle");
   });
-  const totalLabel = totalOverflowed ? "NORMALIZED FINITE COUNTS" : counted(total, "CONTRIBUTION", false, "CONTRIBUTIONS");
+  const totalLabel = totalOverflowed ? "NORMALIZED FINITE COUNTS" : counted(total, "CONTRIBUTION", true, "CONTRIBUTIONS");
   const footerLabel = width < 560
     ? `SHARE OF ${totalLabel} · UTC · WINDOW-SCOPED`
     : `SHARE OF ${totalLabel} · UTC DAY BOUNDARIES · WINDOW-SCOPED`;
@@ -2018,7 +2018,7 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
     : "longest streak unavailable";
   const calendarSummary = calendar.total === null ? "Calendar summary unavailable" : `${counted(calendar.total, "contribution")}, ${counted(calendar.active!, "active day")}, ${calendar.density!.toFixed(1)}% active-day density, ${calendar.average!.toFixed(1)} average per observed day, peak ${formatNumber(calendar.peak!.count, false)} on ${calendar.peak!.date}`;
   const contributionType = (value: number, noun: string) => data.breakdownBasis === "exact-counts" && Number.isFinite(value)
-    ? counted(value, noun)
+    ? counted(value, noun, true)
     : `${atlasBreakdownValue(value, data.breakdownBasis)} ${noun}s`;
   const accessibleDescription = `${o.description} Observed history ${windowFrom} to ${windowTo}: ${contributionText} across ${windowSpan}; ${activeDayText}; ${densityText}; ${currentStreakText} and ${longestStreakText}. Earlier streak history is not observed. ${breakdownQualifier}: ${contributionType(data.breakdown.commits, "commit")}, ${contributionType(data.breakdown.pullRequests, "pull request")}, ${contributionType(data.breakdown.reviews, "review")}, and ${contributionType(data.breakdown.issues, "issue")}. Rhythm is a CommitAtlas consistency score, not a GitHub rank. Displayed calendar ${calendar.from} to ${calendar.to}, ${counted(calendar.observed, "observed day")}, at most the latest 365 calendar days: ${calendarSummary}. ${CONTRIBUTION_DENSITY_DESCRIPTION} Contributions by month, with exact day=count readings: ${calendar.compactDescription || "unavailable"}`;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
@@ -2135,7 +2135,7 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const detailX = narrow ? 24 : Math.floor(width * .60);
   const detailY = narrow ? footerTop + 78 : footerTop;
   const languages = (data.languages ?? []).slice(0, 3);
-  const languageLines = [160, 110, 90, 75, 60, 45].map(room => languages.map((language) => {
+  const languageLines = Array.from({ length: 24 }, (_, step) => 160 - step * 5).map(room => languages.map((language) => {
     const name = fitText(truncateText(language.name ?? language.language ?? "Other", 40), room, { size: 9, weight: 550 });
     const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
     return `${name} ${share}`;
