@@ -34,7 +34,10 @@ try {
     const engine = new window.story.StoryEngine(recording, { scene, canvas, names: [], pins: [], date: scene.querySelector("time"), commits: scene.querySelector("output"), slider: scene.querySelector("input"), timeline: document.querySelector("#line") }, next => { state = next; }, () => {});
     const started = await engine.start();
     if (!started) throw new Error("WebGL2 context unavailable: this is not a passing test");
-    window.probe = { engine, draws: () => draws, state: () => state, step(n) {
+    // Registered after the player's own listener, so a change counted here has already reached the player.
+    let changes = 0;
+    matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => { changes++; });
+    window.probe = { engine, changes: () => changes, draws: () => draws, state: () => state, step(n) {
       for (let t = 0; t < n; ++t) {
         clock += 1000 / 60; const current = [...pending.values()]; pending.clear();
         current.forEach(fn => fn(clock));
@@ -69,13 +72,14 @@ try {
   assert.equal(ended.state.mode, "ended", "the still story reaches its end");
   assert.equal(ended.count, "4");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.waitForFunction(() => !matchMedia("(prefers-reduced-motion: reduce)").matches, null, { polling: 20 });
+  // The query answers before its change event is sent: wait for the event, which is what the player acts on.
+  await page.waitForFunction(() => window.probe.changes() === 1, null, { polling: 20 });
   const regular = await page.evaluate(() => { const p = window.probe; p.engine.play(); const before = p.draws(); p.step(30); return p.draws() - before; });
   assert.ok(regular >= 25, "normal playback still animates");
   // Asking for less motion during the opening rewind goes straight to the first moment, and the story still moves on.
   await page.evaluate(() => { const p = window.probe; p.engine.seek(1e9); p.step(1); p.engine.play(); p.step(400); p.engine.play(); p.step(5); });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.waitForFunction(() => matchMedia("(prefers-reduced-motion: reduce)").matches, null, { polling: 20 });
+  await page.waitForFunction(() => window.probe.changes() === 2, null, { polling: 20 });
   const switched = await page.evaluate(() => { const p = window.probe; const now = p.step(2), held = p.step(120), later = p.step(150); return { now, held, later }; });
   assert.equal(switched.now.state.cue, 0); assert.equal(switched.held.draws, switched.now.draws);
   assert.notEqual(switched.later.state.cue, 0, "the next moment still arrives");
