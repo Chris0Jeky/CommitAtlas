@@ -163,6 +163,13 @@ test("fitting cuts between whole characters and bounds hostile input", () => {
   assert.equal(fitText("  short  ", 400, style), "short");
   assert.equal(fitText(undefined, 400, style), "");
   assert.ok(fitText(`a${"\u0301".repeat(5000)}`, 400, style).length <= 161, "stacked marks are bounded");
+  const marks = "\u0301".repeat(5000);
+  for (const tag of [`package@v1${marks}`, `package${marks}@v1`, `${marks}@${marks}`]) {
+    assert.ok(fitReleaseTag(tag, 60, style).length <= 321, "stacked marks are bounded on both sides of a version");
+    const project = { name: "x", lifecycle: "active", ci: "passing", version: tag };
+    assert.ok(renderProjectBoard({ projects: [project] }).length < 10_000);
+    assert.ok(renderReleasesCard({ releases: [{ project: "x", tag, publishedAt: "2026-12-20T00:00:00.000Z" }] }).length < 10_000);
+  }
   assert.equal(fitReleaseTag("v1.2.3", 400, style), "v1.2.3");
   assert.equal(fitReleaseTag("@leading", 20, style), fitText("@leading", 20, style));
   assert.equal(fitReleaseTag("package-name@", 30, style), fitText("package-name@", 30, style));
