@@ -73,9 +73,12 @@ export function fitReleaseTag(value: unknown, width: number, style: TextFitStyle
   const fitted = fitText(source, width, style);
   const at = source.lastIndexOf("@");
   if (fitted === source || at < 1) return fitted;
+  // Marks take no width, so a version is bounded by its length as well as by its room.
   const version = `…${source.slice(at)}`;
   const room = width - estimateTextWidth(version, style);
-  return version.length <= 2 || room < 0 ? fitted : `${prefix(textClusters(source.slice(0, at)), room, style)}${version}`;
+  if (version.length <= 2 || version.length > MAX_SOURCE_CHARACTERS || room < 0) return fitted;
+  const name = [...source.slice(0, at)].slice(0, MAX_SOURCE_CHARACTERS).join("");
+  return `${prefix(textClusters(name), room, style)}${version}`;
 }
 
 /** The largest listed size at which the whole text fits, or the smallest one. */
