@@ -835,10 +835,10 @@ export function renderProfileCard(data: ProfileCardData, options?: RenderOptions
     return value !== undefined && Number.isFinite(value) && value >= 0;
   });
   const statY = o.height - 31; const statWidth = (width - 64) / Math.max(1, stats.length);
+  const labelSize = Math.min(11, ...stats.map(([label]) => fitTextSize(label, statWidth - 6, [11, 10], {})));
   stats.forEach(([label, value], index) => {
     const x = 32 + statWidth * index;
-    const visibleLabel = width < 560 ? truncateText(label, 10) : label;
-    out += text(x, statY - 13, formatNumber(finite(value)), 18, t.text, 750) + text(x, statY + 5, visibleLabel, 11, t.muted);
+    out += text(x, statY - 13, formatNumber(finite(value)), 18, t.text, 750) + text(x, statY + 5, fitText(label, statWidth - 6, { size: labelSize }), labelSize, t.muted);
   });
   if (data.website) out += link("Website ↗", data.website, width - 93, 34, t);
   return finishCardMotion(out + `</g>` + svgEnd(), ambient);
@@ -1003,8 +1003,9 @@ export function renderContributionBreakdownCard(
   out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
   out += numeral(34, 48, 1, "CONTRIBUTION BREAKDOWN", t);
-  out += `<rect x="${width - 150}" y="31" width="116" height="22" fill="${t.background}" stroke="${t.border}"/>`;
-  out += mono(width - 92, 46, basisLabel, 10, data.basis === "public-profile-percentages" ? t.warning : t.positive, 600, "middle", 0.1);
+  const basisWidth = Math.ceil(estimateTextWidth(basisLabel, { size: 10, mono: true, tracking: 0.1 })) + 16;
+  out += `<rect x="${width - 34 - basisWidth}" y="31" width="${basisWidth}" height="22" fill="${t.background}" stroke="${t.border}"/>`;
+  out += mono(width - 34 - basisWidth / 2, 46, basisLabel, 10, data.basis === "public-profile-percentages" ? t.warning : t.positive, 600, "middle", 0.1);
   out += sourceMarker(data.source, data.dataState, width - 34, 70, t);
   const scopeLabel = publicProfileMix
     ? width < 480 ? "Profile activity mix · not window-scoped" : "GitHub profile activity mix · not window-scoped"
