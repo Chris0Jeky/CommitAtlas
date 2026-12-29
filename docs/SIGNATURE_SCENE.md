@@ -115,6 +115,8 @@ bounds and load-relative frame times. It measures 312 theme/layout/font/input co
 move and return pixel-exactly to the still twin; none, stale, expired and explicitly selected
 reduced-motion twins must stay unchanged. Its GitHub Actions workflow uses Playwright 1.57.0 and
 explicitly selected Chromium 143.0.7499.4, with real CJK and emoji fonts installed.
+The same workflow runs `tests/signature-scenes-browser.mjs`, which checks text layout and timed playback of
+`narrative` and `quiet-craft`: only their decorative groups may change, and they must rest on the still image.
 
 The tracked Action bundle is rebuilt with this renderer. `action/signature-output.test.mjs`
 executes that bundle using a synthetic network boundary and the byte-identical tracked C0 fixture.

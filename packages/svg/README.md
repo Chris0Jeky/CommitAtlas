@@ -239,15 +239,15 @@ otherwise. Partial bytes/percentage mixtures are rejected because their basis is
 
 ## Scene contract and registry
 
-The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains thirteen
+The additive scene API implements EXPANSION_PLAN §6. The lazy built-in registry contains fifteen
 scenes: `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`, `identity-beacon`,
-`nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, `delivery-loop`, and `system-weather`; the `example` composition lives only in tests. Every built-in
+`nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, `delivery-loop`, `narrative`, `quiet-craft`, and `system-weather`; the `example` composition lives only in tests. Every built-in
 supports `survey`, and Reactor also supports `orbital`, `spectral`, and `terminal`. The first four
 accept `none | subtle | ambient`, Identity Beacon accepts `none | ambient | cinematic`, Nebula,
-Signature, Constellation, Craft Ring, and Delivery Loop accept `none | ambient`, Contribution City accepts all four
+Signature, Constellation, Craft Ring, Delivery Loop, Narrative, and Quiet Craft accept `none | ambient`, Contribution City accepts all four
 (`none | subtle | ambient | cinematic`), Reactor accepts `none | subtle | ambient`, and System
 weather accepts `none | subtle | ambient`. The hosted catalogue
-still exposes only the first four; the other nine are static source compositions.
+still exposes only the first four; the other eleven are static source compositions.
 `SceneInputs.lensBasis` optionally selects `attention | flow | continuity` for Constellation
 (default `attention`) and rejects any other value at the render boundary.
 
@@ -257,11 +257,13 @@ coverage, warnings, privacy and freshness. Its neutral score track preserves the
 score; two decorative motion groups run only when fresh. Gallery evidence remains derived while
 historical output has a separate stale state. The rebuilt Action delivers the same renderer;
 
-Constellation, Craft ring, and Delivery loop extend the `signature` family. Constellation prints up to twelve
+Constellation, Craft ring, Delivery loop, Narrative, and Quiet craft extend the `signature` family. Constellation prints up to twelve
 numbered lens repositories with a selectable `SceneInputs.lensBasis`; Craft ring prints all nine
 fixed commit-theme roles as a hatched iris with exact shares and `EMPTY` for missing roles; Delivery
 loop prints the five-station delivery loop with only the merge socket observed, exact merged/open/
-median readings, censoring state, and four labelled `UNOBSERVED` sockets. All three
+median readings, censoring state, and four labelled `UNOBSERVED` sockets; Narrative prints up to three
+supplied statements, each with its limitation, inside the instrument byte budget;
+Quiet craft prints the exact test, docs, refactor and chore shares as four bays on one scale. All five
 require the complete validated C0 Lens context, stamp their derived framing, keep coverage,
 warnings, privacy and projection age visible, stay still when stale, and render an explicit
 unavailable composition when the projection is expired or absent. None has a hosted endpoint.

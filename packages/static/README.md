@@ -226,11 +226,11 @@ introducing a built-in numeric reference.
 
 ## Optional synthetic Lens projection
 
-The source registry contains thirteen scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
-`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, `delivery-loop`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
+The source registry contains fifteen scenes: `evidence-coverage`, `activity-terrain`, `chronograph`,
+`lifecycle-map`, `identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, `delivery-loop`, `narrative`, `quiet-craft`, and `system-weather`. All require `scenePack: "survey"`, except Reactor, which also accepts `orbital`, `spectral`, and `terminal`.
 The first four accept `none | subtle | ambient`; Identity Beacon accepts `none | ambient | cinematic`
-and requires `identity`; Nebula, Signature, Constellation, Craft ring, and Delivery loop accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
-Signature, Constellation, Craft ring, and Delivery loop require a complete validated C0 projection through a tracked `lens.path`;
+and requires `identity`; Nebula, Signature, Constellation, Craft ring, Delivery loop, Narrative, and Quiet craft accept `none | ambient`; Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient`; System weather accepts `none | subtle | ambient`.
+Signature, Constellation, Craft ring, Delivery loop, Narrative, and Quiet craft require a complete validated C0 projection through a tracked `lens.path`;
 missing or expired input yields an explicit unavailable composition. C1 input remains rejected under Q-9 No.
 
 Add `"lens": { "path": ".commitatlas/lens-profile.v1.json", "maxAgeDays": 45 }` to a v1 config
@@ -271,8 +271,19 @@ states the censoring rule, and labels proposal, review, revision, and release as
 sockets with `No per-stage or release evidence is inferred.` Ambient animates only the decorative
 flow particles; stale projections stay still, and expired or absent input renders
 `DELIVERY LOOP UNAVAILABLE`.
+Selecting `"scenes": ["narrative"]` emits `scene-narrative.svg` in the same paired themes: it prints
+the projection's one to three `lens.narratives` in supplied order, each with its title, body,
+`LIMITATION` line and derived label. The longest admitted Latin text prints whole. Text in wider
+scripts can end in `…` in the compact layout; the image then says so, and its description carries
+every word. Ambient plots only the title underlines; stale projections stay still, and expired, absent or empty input
+renders `NARRATIVE UNAVAILABLE`.
+Selecting `"scenes": ["quiet-craft"]` emits `scene-quiet-craft.svg` in the same paired themes: four
+bays print the exact `test`, `docs`, `refactor` and `chore` shares from `lens.themes`, on one 0 to 1
+scale. A theme the projection leaves out prints `EMPTY`, never 0. Ambient moves only the bay light;
+stale projections stay still, and expired or absent input, or none of the four themes, renders
+`QUIET CRAFT UNAVAILABLE`.
 The shared static/Action source implements that delivery and the Gallery shows derived evidence
-with a separate stale state. Signature, Constellation, Craft ring, and Delivery loop have no hosted endpoint or
+with a separate stale state. Signature, Constellation, Craft ring, Delivery loop, Narrative, and Quiet craft have no hosted endpoint or
 selectable Studio scene.
 Executed-bundle tests verify fresh ambient, stale, expired and dry-run outputs in both themes,
 including actual file bytes and SHA-256 manifests. The
