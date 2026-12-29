@@ -912,7 +912,7 @@ export function renderActivityCard(data: ActivityCardData, options?: RenderOptio
   const o = optionsFor(options, 220, "Contribution activity", "A compact contribution activity map with text labels for accessible status.", 180, 280);
   const t = o.theme; const width = o.width;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
-  const accessibleDescription = `${metadata.description} ${CONTRIBUTION_DENSITY_DESCRIPTION} Displayed calendar: ${reading.from} to ${reading.to}, ${reading.observed} observed days, at most the latest 365 calendar days. Contributions by date, chronologically: ${reading.description || "unavailable"}`;
+  const accessibleDescription = `${metadata.description} ${CONTRIBUTION_DENSITY_DESCRIPTION} Displayed calendar: ${reading.from} to ${reading.to}, ${counted(reading.observed, "observed day")}, at most the latest 365 calendar days. Contributions by date, chronologically: ${reading.description || "unavailable"}`;
   const grid = calendarGrid(days);
   const columns = grid.columns;
   const gap = 2;
@@ -942,7 +942,7 @@ export function renderActivityCard(data: ActivityCardData, options?: RenderOptio
   out += ambient.fragment;
   const bottom = top + gridHeight;
   out += mono(start, bottom + 15, `${reading.from} — ${reading.to}`, 9.5, t.muted, 500, "start", 0);
-  out += mono(width - 36, bottom + 15, `${reading.observed} observed days`, 9.5, t.muted, 500, "end", 0);
+  out += mono(width - 36, bottom + 15, counted(reading.observed, "observed day"), 9.5, t.muted, 500, "end", 0);
   out += densityKey(start, bottom + 25, width - 80, t, 9.5);
   return finishDensityCard(out + `</g>` + svgEnd(), ambient);
 }
@@ -1134,7 +1134,10 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
   out += text(trendX, trendTop, "WEEKLY RHYTHM", 10, t.muted, 700);
   const trendLabel = rhythmTrendLabel(data.trend);
   const trendStyle = { size: 10, weight: 550 };
-  const visibleTrend = estimateTextWidth(trendLabel, trendStyle) <= trendWidth ? trendLabel : trendLabel.replace("prior 28 days", "prior 28d");
+  // Shorter wordings, never a number cut in half: the comparison outlives the count beside it.
+  const shortTrend = trendLabel.replace("prior 28 days", "prior 28d");
+  const visibleTrend = [trendLabel, shortTrend, shortTrend.replace(/ contributions?/, ""), shortTrend.split(" · ").at(-1)!]
+    .find(label => estimateTextWidth(label, trendStyle) <= trendWidth) ?? shortTrend;
   out += text(trendX, trendTop + 17, fitText(visibleTrend, trendWidth, trendStyle), 10, t.text, 550);
   const baseline = compact ? 264 : 166;
   const gap = 4;
@@ -1187,17 +1190,20 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     if (segment > 0) { out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${segment.toFixed(2)}" height="${barH}" fill="${safeColor(item.color, colours[index]!)}"/>`; cursor += segment; }
   });
   out += ambient.fragment;
-  // The bar stops short of the edge when the caller sent only its largest languages. Say so.
+  // The bar stops short of the edge when the caller sent only its largest languages. Say so, if
+  // there is a reading to compare with and a row left inside the panel.
   const shares = languages.map(percentageFor);
-  const rest = shares.every((share): share is number => share !== null) ? 100 - shares.reduce((sum, share) => sum + share, 0) : 0;
+  const listed = shares.every((share): share is number => share !== null) ? shares.reduce((sum, share) => sum + share, 0) : 0;
+  const rowY = (index: number) => 111 + Math.floor(index / 2) * 25;
+  const saysRest = listed > 0 && 100 - listed >= 0.5 && languages.length < 8 && rowY(languages.length) <= o.height - 16 - 8;
   const rows: readonly { readonly label: string; readonly raw: number | null; readonly color: string }[] = [
     ...languages.map((item, index) => ({ label: item.name ?? item.language ?? "Unknown language", raw: shares[index]!, color: safeColor(item.color, colours[index]!) })),
-    ...(languages.length > 0 && languages.length < 8 && rest >= 0.5 ? [{ label: "Not shown", raw: rest, color: t.track }] : []),
+    ...(saysRest ? [{ label: "Not shown", raw: 100 - listed, color: t.track }] : []),
   ];
-  if (rows.length > languages.length) out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${(barX + barW - cursor).toFixed(2)}" height="${barH}" fill="${t.track}"/>`;
+  if (saysRest) out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${(barX + barW - cursor).toFixed(2)}" height="${barH}" fill="${t.track}"/>`;
   rows.forEach(({ label, raw, color }, index) => {
-    const x = 34 + (index % 2) * (barW / 2); const y = 111 + Math.floor(index / 2) * 25;
-    const share = raw === null ? "Languages unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
+    const x = 34 + (index % 2) * (barW / 2); const y = rowY(index);
+    const share = raw === null ? "unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
     const labelWidth = barW / 2 - 10 - 16 - 8 - estimateTextWidth(share, { size: 10, mono: true, tracking: 0.04 });
     // Square swatch, not a disc: it matches the density cell so the two surfaces read as one
     // system, and a square survives at the sizes a README actually renders at.
@@ -1355,7 +1361,7 @@ export function renderCadenceCard(data: CadenceCardData, options?: RenderOptions
     out += mono(x + barWidth / 2, baseline - barHeight - 7, `${share.toFixed(1).replace(/\.0$/, "")}%`, 10, isBusiest ? t.text : t.muted, 550, "middle", 0.04);
     out += mono(x + barWidth / 2, baseline + 16, WEEKDAY_LABELS[index], 10, t.muted, 550, "middle");
   });
-  const totalLabel = totalOverflowed ? "NORMALIZED FINITE COUNTS" : `${formatNumber(total)} CONTRIBUTIONS`;
+  const totalLabel = totalOverflowed ? "NORMALIZED FINITE COUNTS" : counted(total, "CONTRIBUTION", false, "CONTRIBUTIONS");
   const footerLabel = width < 560
     ? `SHARE OF ${totalLabel} · UTC · WINDOW-SCOPED`
     : `SHARE OF ${totalLabel} · UTC DAY BOUNDARIES · WINDOW-SCOPED`;
@@ -1976,7 +1982,7 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   // formatNumber maps a missing length to 0. The header and the description share this gate.
   const windowDaysKnown = Number.isFinite(data.window.days);
   const windowDays = windowDaysKnown ? formatNumber(data.window.days, false) : "";
-  const windowSpan = windowDaysKnown ? `${windowDays} days` : "an unavailable window";
+  const windowSpan = windowDaysKnown ? counted(data.window.days, "day") : "an unavailable window";
   const windowHeader = windowDaysKnown
     ? windowFromKnown && windowToKnown ? `OBSERVED HISTORY · ${windowDays}D` : "OBSERVED HISTORY · dates unavailable"
     : windowToKnown ? `unavailable · ${windowTo}` : "unavailable";
@@ -2007,7 +2013,10 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
     ? `${formatNumber(data.longestStreak, false)} day longest streak in the observed history`
     : "longest streak unavailable";
   const calendarSummary = calendar.total === null ? "Calendar summary unavailable" : `${counted(calendar.total, "contribution")}, ${counted(calendar.active!, "active day")}, ${calendar.density!.toFixed(1)}% active-day density, ${calendar.average!.toFixed(1)} average per observed day, peak ${formatNumber(calendar.peak!.count, false)} on ${calendar.peak!.date}`;
-  const accessibleDescription = `${o.description} Observed history ${windowFrom} to ${windowTo}: ${contributionText} across ${windowSpan}; ${activeDayText}; ${densityText}; ${currentStreakText} and ${longestStreakText}. Earlier streak history is not observed. ${breakdownQualifier}: ${atlasBreakdownValue(data.breakdown.commits, data.breakdownBasis)} commits, ${atlasBreakdownValue(data.breakdown.pullRequests, data.breakdownBasis)} pull requests, ${atlasBreakdownValue(data.breakdown.reviews, data.breakdownBasis)} reviews, and ${atlasBreakdownValue(data.breakdown.issues, data.breakdownBasis)} issues. Rhythm is a CommitAtlas consistency score, not a GitHub rank. Displayed calendar ${calendar.from} to ${calendar.to}, ${calendar.observed} observed days, at most the latest 365 calendar days: ${calendarSummary}. ${CONTRIBUTION_DENSITY_DESCRIPTION} Contributions by month, with exact day=count readings: ${calendar.compactDescription || "unavailable"}`;
+  const contributionType = (value: number, noun: string) => data.breakdownBasis === "exact-counts" && Number.isFinite(value)
+    ? counted(value, noun)
+    : `${atlasBreakdownValue(value, data.breakdownBasis)} ${noun}s`;
+  const accessibleDescription = `${o.description} Observed history ${windowFrom} to ${windowTo}: ${contributionText} across ${windowSpan}; ${activeDayText}; ${densityText}; ${currentStreakText} and ${longestStreakText}. Earlier streak history is not observed. ${breakdownQualifier}: ${contributionType(data.breakdown.commits, "commit")}, ${contributionType(data.breakdown.pullRequests, "pull request")}, ${contributionType(data.breakdown.reviews, "review")}, and ${contributionType(data.breakdown.issues, "issue")}. Rhythm is a CommitAtlas consistency score, not a GitHub rank. Displayed calendar ${calendar.from} to ${calendar.to}, ${counted(calendar.observed, "observed day")}, at most the latest 365 calendar days: ${calendarSummary}. ${CONTRIBUTION_DENSITY_DESCRIPTION} Contributions by month, with exact day=count readings: ${calendar.compactDescription || "unavailable"}`;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
   const stateLead = sourceDescriptionLead(effectiveState);
   const accessibleWithState = stateLead ? `${stateLead} ${accessibleDescription}` : accessibleDescription;
@@ -2122,8 +2131,8 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const detailX = narrow ? 24 : Math.floor(width * .60);
   const detailY = narrow ? footerTop + 78 : footerTop;
   const languages = (data.languages ?? []).slice(0, 3);
-  const languageLines = [160, 110, 90, 75, 60].map(room => languages.map((language) => {
-    const name = fitText(language.name ?? language.language ?? "Other", room, { size: 9, weight: 550 });
+  const languageLines = [160, 110, 90, 75, 60, 45].map(room => languages.map((language) => {
+    const name = fitText(truncateText(language.name ?? language.language ?? "Other", 40), room, { size: 9, weight: 550 });
     const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
     return `${name} ${share}`;
   }).join(" · "));
