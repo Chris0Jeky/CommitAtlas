@@ -1,5 +1,6 @@
 import type { PortfolioSnapshot } from '@commit-atlas/github';
 import { escapeXml, themes, truncateText } from '../index.js';
+import { estimateTextWidth, fitRelease } from '../text-fit.js';
 import { compileSceneMotion, sceneClassName, sceneElementId, sceneUnavailable } from '../scene.js';
 import type { MotionApplication } from '../motion/types.js';
 import type { RenderContext, SceneDefinition, SceneInputs, SceneUnavailable } from '../scene.js';
@@ -21,10 +22,9 @@ const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
 const MARKER_GAP = 12;
 const LEGEND_SIZE = 9;
 const LEGEND_LINE = 13;
-const LEGEND_CAP = 36;
 const LEGEND_CHAR = 0.62;
 
-interface ReleaseMark { readonly tag: string; readonly angle: number }
+interface ReleaseMark { readonly project: string; readonly tag: string; readonly angle: number }
 interface ChronographModel {
   readonly current: number;
   readonly longest: number;
@@ -197,21 +197,22 @@ function readReleases(snapshot: PortfolioSnapshot, from: number, to: number): { 
     if (published === null || published > board.time || typeof rawTag !== 'string' ||
       rawTag.length > 160 || !xmlChars(rawTag).trim()) { blocked = true; continue; }
     if (published < from || published >= to + DAY) continue;
-    marks.push({ tag: truncateText(xmlChars(rawTag), 40), angle: (published - from) / windowMs * 360 - 90 });
+    const name = typeof project.name === 'string' ? truncateText(xmlChars(project.name.slice(0, 200)).replace(/\s+/gu, ' '), 100) : '';
+    marks.push({ project: name, tag: truncateText(xmlChars(rawTag), 40), angle: (published - from) / windowMs * 360 - 90 });
   }
-  // Angle is the publication instant. Ties stay separate and break on the tag.
-  marks.sort((left, right) => left.angle - right.angle || (left.tag < right.tag ? -1 : left.tag > right.tag ? 1 : 0));
+  // Angle is the publication instant. Ties stay separate and break on the tag, then the project.
+  marks.sort((left, right) => left.angle - right.angle || (left.tag < right.tag ? -1 : left.tag > right.tag ? 1 : left.project < right.project ? -1 : left.project > right.project ? 1 : 0));
   return { marks, blocked };
 }
 
 function accessibility(model: ChronographModel): { title: string; description: string } {
   const streak = model.current === 0 ? 'NO CURRENT STREAK' : `CURRENT STREAK ${model.current}`;
-  const tags = model.releases.map(mark => mark.tag).join(', ');
+  const tags = model.releases.map(mark => mark.project ? `${mark.project} ${mark.tag}` : mark.tag).join(', ');
   const blocked = model.releasesBlocked ? ' RELEASE SIGNAL BLOCKED.' : '';
   const open = model.open ? ' Open boundary.' : '';
   return {
     title: 'Chronograph',
-    description: `${model.synthetic ? 'Synthetic preview. ' : ''}${model.stale ? 'STALE SNAPSHOT. ' : ''}Source ${model.source}, observed ${model.observedAt}. Window ${model.windowFrom} to ${model.windowTo}. ${streak}. LONGEST STREAK ${model.longest}. ACTIVE WEEKS ${model.activeWeeks}.${tags ? ` ${tags}.` : ''} Illuminated arcs show observed active-day, active-week, and active-month coverage. Release ticks mark published releases, latest per configured project rather than full history. The streak needle rests at -90 degrees when there is no current streak. Ring rotation is decorative.${open}${blocked}`,
+    description: `${model.synthetic ? 'Synthetic preview. ' : ''}${model.stale ? 'STALE SNAPSHOT. ' : ''}Source ${model.source}, observed ${model.observedAt}. Window ${model.windowFrom} to ${model.windowTo}. ${streak}. LONGEST STREAK ${model.longest}. ACTIVE WEEKS ${model.activeWeeks}.${tags ? ` Releases: ${tags}.` : ''} Illuminated arcs show observed active-day, active-week, and active-month coverage. Release ticks mark published releases, latest per configured project rather than full history. The streak needle rests at -90 degrees when there is no current streak. Ring rotation is decorative.${open}${blocked}`,
   };
 }
 
@@ -246,25 +247,12 @@ function dialBezel(theme: (typeof themes)[keyof typeof themes], cx: number, cy: 
 interface MarkerPoint { readonly x: number; readonly y: number }
 interface LegendBox { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 
-function legendLabel(index: number, tag: string, cellLimit: number): { text: string; advance: number } {
-  const prefix = `${index + 1}. `;
-  const characters = [...truncateText(tag, LEGEND_CAP)];
-  let text = prefix;
-  let cells = prefix.length;
-  for (const [position, character] of characters.entries()) {
-    // Fallback fonts can paint emoji/CJK wider than a monospace Latin cell. Reserve two
-    // cells for non-ASCII text; textLength also bounds fonts with different actual metrics.
-    const cost = /^[\x20-\x7e]$/u.test(character) || character === '…' ? 1 : 2;
-    const reserve = position < characters.length - 1 ? 1 : 0;
-    if (cells + cost + reserve > cellLimit) {
-      text += '…';
-      cells += 1;
-      break;
-    }
-    text += character;
-    cells += cost;
-  }
-  return { text, advance: cells * LEGEND_SIZE * LEGEND_CHAR };
+function legendLabel(index: number, mark: ReleaseMark, room: number): { text: string; advance: number } {
+  const style = { size: LEGEND_SIZE, mono: true };
+  const number = `${index + 1}. `;
+  const text = number + fitRelease(mark.project, mark.tag, room - estimateTextWidth(number, style), style);
+  // textLength holds the estimate to fonts whose real letters are wider, emoji and CJK above all.
+  return { text, advance: estimateTextWidth(text, style) };
 }
 
 function markerFits(x: number, y: number, originX: number, originY: number, width: number, height: number, legend: LegendBox): boolean {
@@ -376,9 +364,8 @@ function renderChronograph(model: ChronographModel, context: RenderContext, text
   output += `<g id="${sceneElementId(context, 'needle')}" transform="rotate(${num(model.needle)} ${num(cx)} ${num(cy)})"><line x1="${num(cx)}" y1="${num(cy)}" x2="${num(cx + needleLength)}" y2="${num(cy)}" stroke="${model.current === 0 ? theme.muted : theme.text}" stroke-width="2"/></g>`;
   output += `<circle cx="${num(cx)}" cy="${num(cy)}" r="3" fill="${theme.background}" stroke="${model.current === 0 ? theme.muted : theme.chrome}" stroke-width="1.5"/>`;
   output += `</g>`;
-  const legendChars = Math.max(4, Math.floor((legendRight - originX - 2) / (LEGEND_SIZE * LEGEND_CHAR)));
   model.releases.forEach((mark, index) => {
-    const label = legendLabel(index, mark.tag, legendChars);
+    const label = legendLabel(index, mark, legendRight - originX - 2);
     output += plateText(originX, legendTop + index * LEGEND_LINE, label.text, theme.text, LEGEND_SIZE, 'start', label.advance);
   });
   const streak = model.current === 0 ? 'NO CURRENT STREAK' : `CURRENT STREAK ${model.current}`;

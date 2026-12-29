@@ -1193,6 +1193,8 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     const segment = barW * Math.max(0, Math.min(100, raw)) / 100;
     if (segment > 0) { out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${segment.toFixed(2)}" height="${barH}" fill="${safeColor(item.color, colours[index]!)}"/>`; cursor += segment; }
   });
+  // A bar and rows with nothing in them read as a card that failed to draw.
+  if (languages.length === 0) out += text(34, o.height / 2 + 6, "No languages observed", 13, t.muted, 550);
   out += ambient.fragment;
   // The bar stops short of the edge when the caller sent only its largest languages. Say so, if
   // there is a reading to compare with and a row left inside the panel.

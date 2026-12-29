@@ -8,6 +8,7 @@ import type { MotionApplication } from "../motion/types.js";
 import { frame } from "../primitives/index.js";
 import { coordinate } from "../primitives/common.js";
 import { seededRandom, stableHash } from "../seed.js";
+import { estimateTextWidth, fitNameLines } from "../text-fit.js";
 import { sceneSafeText } from "../scene-svg.js";
 
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
@@ -195,10 +196,6 @@ function accessibility(model: CityModel): { title: string; description: string }
       "Window-glow stagger is decorative. Cinematic adds decorative parallax drift between the far depth silhouette and the district layer. " +
       "No count, rate, ranking, or per-repository statistic is printed.",
   };
-}
-function shortName(value: string, maximum: number): string {
-  const points = [...value];
-  return points.length <= maximum ? value : `${points.slice(0, Math.max(1, maximum - 1)).join("")}…`;
 }
 function text(x: number, y: number, value: string, ink: string, size: number, anchor = "start"): string {
   return `<text x="${coordinate(x)}" y="${coordinate(y)}" fill="${ink}" font-family="${MONO}" font-size="${size}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${escapeXml(value)}</text>`;
@@ -448,11 +445,18 @@ function renderCity(model: CityModel, context: RenderContext, a: { title: string
   }
   out += wrap("depth-near", near);
   const slot = (width - 48) / buildings.length;
+  const names = buildings.map(building => building.district ? fitNameLines(building.district.name, slot - 6, { size: 10, mono: true }) : []);
+  const ciLine = GROUND_Y + (names.some(lines => lines.length > 1) ? 52 : 40);
   for (const building of buildings) {
     if (!building.district) continue;
-    const maxChars = Math.max(5, Math.floor((slot - 10) / 6.2));
-    out += text(building.centerX, GROUND_Y + 24, shortName(building.district.name, maxChars), theme.muted, 10, "middle");
-    out += text(building.centerX, GROUND_Y + 40, ciWord(building.district.ci), ciInk(building.district.ci, theme), 9, "middle");
+    // Buildings stand off centre in their plots; a wide name leans back into its own plot.
+    const plot = 24 + building.index * slot;
+    names[building.index]!.forEach((line, row) => {
+      const half = estimateTextWidth(line, { size: 10, mono: true }) / 2;
+      const x = Math.min(Math.max(building.centerX, plot + 3 + half), plot + slot - 3 - half);
+      out += text(x, GROUND_Y + 24 + row * 12, line, theme.muted, 10, "middle");
+    });
+    out += text(building.centerX, ciLine, ciWord(building.district.ci), ciInk(building.district.ci, theme), 9, "middle");
   }
   const notice = model.contributionsUnavailable
     ? "CONTRIBUTION WINDOWS UNAVAILABLE"

@@ -98,3 +98,38 @@ export function fitReleaseTag(value: unknown, width: number, style: TextFitStyle
 export function fitTextSize(value: string, width: number, sizes: readonly number[], style: Omit<TextFitStyle, "size">): number {
   return sizes.find(size => estimateTextWidth(value, { ...style, size }) <= width) ?? sizes[sizes.length - 1]!;
 }
+
+/**
+ * `project tag` on one line. A version alone does not say what was released, so the project is
+ * named; when both are too long each keeps half the room, or what the other leaves free.
+ */
+export function fitRelease(project: string, tag: string, width: number, style: TextFitStyle): string {
+  const name = project.trim();
+  if (!name || tag.toLowerCase().startsWith(name.toLowerCase())) return fitReleaseTag(tag, width, style);
+  const room = width - estimateTextWidth(" ", style);
+  const tagRoom = Math.max(room / 2, room - estimateTextWidth(name, style));
+  const shownTag = fitReleaseTag(tag, tagRoom, style);
+  return `${fitText(name, room - estimateTextWidth(shownTag, style), style)} ${shownTag}`;
+}
+
+/** A name on one line when it fits, otherwise on two, broken after a `-`, `_`, `.`, `/` or space where it can be. */
+export function fitNameLines(value: string, width: number, style: TextFitStyle): string[] {
+  const source = value.trim();
+  if (fitText(source, width, style) === source) return [source];
+  const clusters = textClusters([...source].slice(0, MAX_SOURCE_CHARACTERS).join(""));
+  const longest = textClusters(prefix(clusters, width, style)).length;
+  let end = longest;
+  while (end > 1 && !/[-_./\s]$/u.test(clusters[end - 1]!)) end -= 1;
+  if (end <= 1) end = Math.max(1, longest);
+  return [clusters.slice(0, end).join("").trimEnd(), fitText(source.slice(clusters.slice(0, end).join("").length), width, style)];
+}
+
+/** `49,600`: an exact count that can be read at a glance. */
+export function groupedCount(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+$)/gu, ",");
+}
+
+/** `1 WEEK`, `2 WEEKS`. */
+export function countOf(value: number, noun: string): string {
+  return `${groupedCount(value)} ${noun}${value === 1 ? "" : "S"}`;
+}

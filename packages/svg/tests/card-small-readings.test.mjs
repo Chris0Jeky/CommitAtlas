@@ -122,3 +122,8 @@ test("the row for what is not shown never leaves the panel", () => {
     }
   }
 });
+
+test("a Languages card with no language says so", () => {
+  for (const options of [{}, { height: 190, width: 420 }]) assert.match(renderLanguagesCard({ languages: [] }, options), />No languages observed<\/text>/);
+  assert.doesNotMatch(renderLanguagesCard({ languages: [{ name: "Rust", percentage: 0 }] }), /No languages observed/);
+});

@@ -64,6 +64,10 @@ Every release retains its numbered marker and legend row; the original bounded t
 the accessible description. The calendar, provenance, needle and ring timing contracts are
 unchanged.
 
+Since 29 December a legend row names its project as well as the tag, `1. taskdeck v1.4.0`, because a
+version alone does not say what was released. The row is fitted by estimated width (`text-fit.ts`)
+and the same `textLength` bound still holds that estimate against wider fallback glyphs.
+
 `tests/chronograph-browser.mjs` accepts an externally installed Playwright driver. It measures
 actual text boxes for four themes, compact/wide layouts, Latin/CJK/emoji tags, twelve release
 angles and coincident/one-minute-separated timestamps: 576 cases. It also loads six independent

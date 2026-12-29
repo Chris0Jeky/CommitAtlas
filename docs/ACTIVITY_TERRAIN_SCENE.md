@@ -31,7 +31,7 @@ Unknown or contradictory provenance, stale/unavailable data and a partial contri
 
 Only the latest release from each configured project is available. The legend explicitly says this is not complete release history. Confirmed absence requires `releaseState: "none"` and a null release record; stale, unavailable, malformed or contradictory records remain blocked evidence, not absence.
 
-A published marker requires a real UTC instant within the inclusive calendar dates and no later than the board observation. Next-day midnight is excluded. Invalid dates, normalized impossible dates and invalid time components are rejected. Same-week releases retain separate numbered markers and legend rows. A valid release remains visible on a flat zero-activity basin; the marker never changes terrain elevation.
+A published marker requires a real UTC instant within the inclusive calendar dates and no later than the board observation. Next-day midnight is excluded. Invalid dates, normalized impossible dates and invalid time components are rejected. Same-week releases retain separate numbered markers and legend rows. A valid release remains visible on a flat zero-activity basin; the marker never changes terrain elevation. A row names the project, its tag and the UTC date, such as `1. taskdeck v1.4.0 · 2026-03-20`; when both are too long, the project and the tag share the room and the version of a `package@version` tag stays. The accessible description keeps the week column.
 
 ## Verification checkpoint, 7 October 2026
 
