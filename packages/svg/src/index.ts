@@ -2106,7 +2106,7 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const detailX = narrow ? 24 : Math.floor(width * .60);
   const detailY = narrow ? footerTop + 78 : footerTop;
   const languages = (data.languages ?? []).slice(0, 3);
-  const languageLines = [160, 110, 90, 75, 60].map(room => languages.map((language) => {
+  const languageLines = [160, 110, 90, 75, 60, 45].map(room => languages.map((language) => {
     const name = fitText(truncateText(language.name ?? language.language ?? "Other", 40), room, { size: 9, weight: 550 });
     const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
     return `${name} ${share}`;
