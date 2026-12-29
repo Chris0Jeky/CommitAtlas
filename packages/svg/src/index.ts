@@ -1181,7 +1181,7 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     const x = 34 + (index % 2) * (barW / 2); const y = 111 + Math.floor(index / 2) * 25;
     const color = safeColor(item.color, t.languagePalette[index % t.languagePalette.length]);
     const label = item.name ?? item.language ?? "Unknown language";
-    const share = raw === null ? "Languages unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
+    const share = raw === null ? "unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
     const labelWidth = barW / 2 - 10 - 16 - 8 - estimateTextWidth(share, { size: 10, mono: true, tracking: 0.04 });
     // Square swatch, not a disc: it matches the density cell so the two surfaces read as one
     // system, and a square survives at the sizes a README actually renders at.
@@ -2107,7 +2107,7 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const detailY = narrow ? footerTop + 78 : footerTop;
   const languages = (data.languages ?? []).slice(0, 3);
   const languageLines = [160, 110, 90, 75, 60].map(room => languages.map((language) => {
-    const name = fitText(language.name ?? language.language ?? "Other", room, { size: 9, weight: 550 });
+    const name = fitText(truncateText(language.name ?? language.language ?? "Other", 40), room, { size: 9, weight: 550 });
     const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
     return `${name} ${share}`;
   }).join(" · "));
