@@ -1,0 +1,49 @@
+name: Interaction browser evidence
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - app/studio/**
+      - app/story/**
+      - lib/story/**
+      - packages/core/src/story.ts
+      - packages/svg/src/story/**
+      - packages/svg/src/theme.ts
+      - package-lock.json
+      - tests/studio-preview.browser.mjs
+      - tests/story-player-motion.browser.mjs
+      - .github/workflows/interaction-browser-evidence.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interaction-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    # Pinned with the browser below: Playwright 1.57.0 cannot install Chromium on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+      - name: Install external pinned browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/interaction-playwright" --ignore-scripts playwright@1.57.0
+          node "$RUNNER_TEMP/interaction-playwright/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Exercise the Studio with synthetic responses
+        run: node tests/studio-preview.browser.mjs --playwright-cli "$RUNNER_TEMP/interaction-playwright/node_modules/playwright/cli.js"
+      - name: Count what the story player draws, with and without reduced motion
+        if: always()
+        run: node tests/story-player-motion.browser.mjs --playwright-cli "$RUNNER_TEMP/interaction-playwright/node_modules/playwright/cli.js"

@@ -27,7 +27,7 @@ export const STUDIO_SCENE_PACKS = ["survey", "orbital", "spectral", "terminal"] 
 
 /** The public allowlist is shared without importing renderers into the browser. */
 export { HOSTED_SCENE_IDS as STUDIO_SCENE_IDS, HOSTED_SCENE_LABELS as STUDIO_SCENE_LABELS,
-  HOSTED_SCENE_PACKS as STUDIO_SCENE_SUPPORTED_PACKS } from "@/lib/hosted-scene-catalog";
+  HOSTED_SCENE_PACKS as STUDIO_SCENE_SUPPORTED_PACKS, isDrawnScenePack } from "@/lib/hosted-scene-catalog";
 import { HOSTED_SCENE_IDS as STUDIO_SCENE_IDS } from "@/lib/hosted-scene-catalog";
 
 /** GitHub handle rule shared with the Studio preview gate. */
