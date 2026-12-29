@@ -82,7 +82,7 @@ test("a full name that fits is printed whole", () => {
 });
 
 test("the Atlas name and login leave the source label and window readable", () => {
-  for (const width of [480, 860]) {
+  for (const width of [480, 620, 700, 860]) {
     for (const name of NAMES) {
       const drawn = texts(renderAtlasCard(atlas(name), { width }));
       const header = [[29, 28], [47, 45]];
@@ -90,7 +90,7 @@ test("the Atlas name and login leave the source label and window readable", () =
         const left = drawn.find(({ y, left: x }) => y === leftRow && x === 56), right = drawn.find(({ y }) => y === rightRow);
         assert.ok(left.right < right.left, `${width}: ${left.value} meets ${right.value}`);
       }
-      const languages = drawn.find(({ value }) => value.includes("Jupyter"));
+      const languages = drawn.find(({ value }) => /40% · .*30% · .*30%$/.test(value));
       assert.ok(languages.right <= width - 20, languages.value);
     }
   }
@@ -162,8 +162,64 @@ test("fitting cuts between whole characters and bounds hostile input", () => {
   assert.equal(fitText(flags, 40, style), `${"\u{1F1EC}\u{1F1E7}".repeat(2)}\u2026`);
   assert.equal(fitText("  short  ", 400, style), "short");
   assert.equal(fitText(undefined, 400, style), "");
-  assert.ok(fitText(`a${"\u0301".repeat(5000)}`, 400, style).length <= 161, "stacked marks are bounded");
+  assert.ok(fitText(`a${"\u0301".repeat(5000)}`, 400, style).length <= 121, "stacked marks are bounded");
+  const marks = "\u0301".repeat(5000);
+  for (const tag of [`package@v1${marks}`, `package${marks}@v1`, `${marks}@${marks}`]) {
+    assert.ok(fitReleaseTag(tag, 60, style).length <= 241, "stacked marks are bounded on both sides of a version");
+    const project = { name: "x", lifecycle: "active", ci: "passing", version: tag };
+    assert.ok(renderProjectBoard({ projects: [project] }).length < 10_000);
+    assert.ok(renderReleasesCard({ releases: [{ project: "x", tag, publishedAt: "2026-12-20T00:00:00.000Z" }] }).length < 10_000);
+  }
   assert.equal(fitReleaseTag("v1.2.3", 400, style), "v1.2.3");
   assert.equal(fitReleaseTag("@leading", 20, style), fitText("@leading", 20, style));
   assert.equal(fitReleaseTag("package-name@", 30, style), fitText("package-name@", 30, style));
+});
+
+test("invisible characters cannot hide the width of a name", () => {
+  // A joiner binds emoji only; between letters it draws nothing and every letter still takes room.
+  for (const joiner of ["\u200d", "\u200c", "\u{E0100}"]) {
+    const name = `W${joiner}`.repeat(40);
+    const letters = value => [...value].filter(character => character === "W").length;
+    for (const width of [480, 720]) {
+      const shown = texts(renderProfileCard(profile(name), { width })).filter(({ value }) => value.includes("W"));
+      assert.equal(letters(shown[0].value), 1, "the avatar holds one letter");
+      assert.ok(letters(shown[1].value) * shown[1].size < width - 130, shown[1].value.length);
+      const header = texts(renderAtlasCard(atlas(name), { width })).filter(({ value }) => value.includes("W"));
+      assert.equal(letters(header[0].value), 1);
+      assert.ok(letters(header[1].value) * header[1].size < width - 56);
+    }
+    const [, project, tag] = texts(renderReleasesCard({ releases: [{ project: "x", tag: name.repeat(3), publishedAt: "2026-12-20T00:00:00.000Z" }] }, { width: 480 })).filter(({ y }) => y === 88);
+    assert.ok(tag.right - letters(tag.value) * tag.size * 0.6 > project.right, "a tag is cut too");
+  }
+});
+
+test("joined emoji, tag flags and marks stay with their character", () => {
+  const england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+  const family = "\u{1F468}\u{1F3FD}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+  const heart = "\u2764\uFE0F\u200D\u{1F525}";
+  const hindi = "\u0915\u094D\u200D\u0937";
+  assert.deepEqual(textClusters(`${england}${family}${heart}e\u0301x`), [england, family, heart, "e\u0301", "x"]);
+  assert.equal(textClusters(hindi).join(""), hindi);
+  assert.equal(textClusters(`a${"\u0301".repeat(20)}`)[0].length, 7, "at most six marks belong to a letter");
+  assert.ok(estimateTextWidth(family, { size: 10 }) >= 40, "a face without the joined picture draws four");
+});
+
+test("the Atlas card stays inside its byte budget with marks in every name", () => {
+  const marked = `a${"\u{E0100}".repeat(300)}`;
+  const days = Array.from({ length: 365 }, (_, index) => ({
+    date: new Date(Date.UTC(2025, 11, 29) + index * 86_400_000).toISOString().slice(0, 10), count: 99_999, level: 4,
+  }));
+  const input = { ...atlas(marked), activity: days, languages: [40, 30, 30].map(percentage => ({ name: marked, percentage })) };
+  input.profile = { ...input.profile, login: marked };
+  for (const width of [480, 860]) {
+    assert.ok(Buffer.byteLength(renderAtlasCard(input, { width, motion: "ambient" })) <= 30_000);
+  }
+});
+
+test("a language keeps its name beside an unknown share", () => {
+  for (const width of [480, 720]) {
+    const values = texts(renderLanguagesCard({ languages: [{ name: "TypeScript" }, { name: "Rust" }] }, { width })).map(({ value }) => value);
+    assert.ok(values.includes("TypeScript") && values.includes("Rust"), `${width}: ${values}`);
+    assert.equal(values.filter(value => value === "unavailable").length, 2);
+  }
 });
