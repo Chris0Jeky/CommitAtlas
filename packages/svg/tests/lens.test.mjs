@@ -53,3 +53,15 @@ test("stale header expands a root viewBox with valid whitespace around equals", 
   assert.match(result.svg, /viewBox\s*=\s*"0 -28 1600 128"/);
   assert.match(result.svg, /<text[^>]*>STALE PROJECTION/);
 });
+
+test('lens warnings read as sentences, whether or not a warning brings its own full stop', async () => {
+  const { COVERAGE_WARNINGS } = await import('../../core/dist/lens-projection.js');
+  const context = warnings => svg.sceneLensDescription(svg.createPublicDemoLensContext({
+    dataClass: 'C0', scope: 'public-demo', coverage: { complete: 1, partial: 0, unavailable: 0, total: 1, warnings }, privacyNote: 'Synthetic data.',
+  }));
+  const all = Object.values(COVERAGE_WARNINGS);
+  assert.ok(context(all).endsWith(` Warnings: ${all.join(' ')}`), 'every registry text stays verbatim');
+  assert.ok(context(['First gap', 'Second gap.']).endsWith(' Warnings: First gap. Second gap.'));
+  assert.doesNotMatch(context(all), /\.\.|\.;/u);
+  assert.doesNotMatch(context([]), /Warnings/u);
+});

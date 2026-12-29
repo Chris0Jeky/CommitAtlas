@@ -7,7 +7,7 @@ import { frame } from "../primitives/index.js";
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const SANS = "ui-sans-serif,system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 
-const ROLES = [
+export const CRAFT_ROLES = [
   { key: "feat", role: "building" },
   { key: "fix", role: "repairing" },
   { key: "docs", role: "explaining" },
@@ -18,7 +18,7 @@ const ROLES = [
   { key: "revert", role: "reverting" },
   { key: "other", role: "other" },
 ] as const;
-type ThemeKey = typeof ROLES[number]["key"];
+type ThemeKey = typeof CRAFT_ROLES[number]["key"];
 const HATCH = [
   { angle: 45, gap: 6, dash: "" },
   { angle: -45, gap: 6, dash: "3 2" },
@@ -79,14 +79,14 @@ function buildCraftRing({ lens }: SceneInputs): CraftRingModel | SceneUnavailabl
     return sceneUnavailable("A complete validated synthetic Lens projection is unavailable.");
   }
   for (const item of lens.themes) {
-    if (!ROLES.some(entry => entry.key === item.key)) {
+    if (!CRAFT_ROLES.some(entry => entry.key === item.key)) {
       return sceneUnavailable("The supplied lens theme registry is unavailable.");
     }
     if (!Number.isFinite(item.share) || item.share < 0 || item.share > 1) {
       return sceneUnavailable("The supplied lens theme shares are unavailable.");
     }
   }
-  const segments: CraftSegment[] = ROLES.map((entry, index) => {
+  const segments: CraftSegment[] = CRAFT_ROLES.map((entry, index) => {
     const supplied = lens.themes.find(item => item.key === entry.key);
     if (!supplied) return { index, key: entry.key, role: entry.role, present: false, share: 0, valueText: "EMPTY" };
     return { index, key: entry.key, role: entry.role, present: true, share: supplied.share, valueText: String(supplied.share) };
@@ -270,9 +270,9 @@ function renderCraftRing(model: CraftRingModel, context: RenderContext): string 
   const motion = compileSceneMotion(context, applications, { target: context.motionTarget ?? "github-readme" });
   const wrap = (target: string, body: string): string =>
     `<g id="${sceneElementId(context, target)}" class="${sceneClassName(context, target)}" aria-hidden="true">${body}${motion.bindings.find(binding => binding.target === target)?.children ?? ""}</g>`;
-  const patternIds = ROLES.map(entry => sceneElementId(context, `hatch-${entry.key}`));
+  const patternIds = CRAFT_ROLES.map(entry => sceneElementId(context, `hatch-${entry.key}`));
   let defs = "<defs>";
-  ROLES.forEach((_, index) => {
+  CRAFT_ROLES.forEach((_, index) => {
     const hatch = HATCH[index]!;
     defs += `<pattern id="${patternIds[index]}" width="${hatch.gap}" height="${hatch.gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${hatch.angle})">` +
       `<path d="M0 0V${hatch.gap}" fill="none" stroke="${theme.muted}" stroke-width="0.9" stroke-opacity="0.85"${hatch.dash ? ` stroke-dasharray="${hatch.dash}"` : ""}/></pattern>`;
