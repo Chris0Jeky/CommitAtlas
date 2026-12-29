@@ -134,7 +134,7 @@ function buildTerrain(snapshot: PortfolioSnapshot): TerrainModel | SceneUnavaila
         // The inclusive final date ends at the next UTC midnight, which is excluded.
         if (published < from || published >= to + DAY) continue;
         const index = Math.floor((published - gridStart) / DAY / 7);
-        const label = truncateText(xmlChars(project.release.tag).replace(/\s+/gu, ' ').trim(), 40) || 'release';
+        const label = truncateText(xmlChars(project.release.tag).replace(/\s+/gu, ' ').trim(), 100) || 'release';
         const name = typeof project.name === 'string' ? truncateText(xmlChars(project.name.slice(0, 200)).replace(/\s+/gu, ' ').trim(), 100) : '';
         peaks.push({ index, project: name, label, date: new Date(published).toISOString().slice(0, 10) });
       }

@@ -463,7 +463,7 @@ function renderCity(model: CityModel, context: RenderContext, a: { title: string
     : model.projectsUnavailable
       ? "PROJECT DISTRICTS UNAVAILABLE · PUBLIC TERRACE"
       : model.districts.length === 0 ? "NO CONFIGURED PROJECT DISTRICTS · PUBLIC TERRACE" : "";
-  if (notice) out += text(24, GROUND_Y + 62, notice, theme.muted, 10);
+  if (notice) out += text(24, ciLine + 22, notice, theme.muted, 10);
   out += `<line x1="20" y1="${HEIGHT - 34}" x2="${width - 20}" y2="${HEIGHT - 34}" stroke="${theme.border}" stroke-opacity="0.7"/>`;
   out += text(24, HEIGHT - 14, `SCENE · seeded from the ${model.generatedAtDate} snapshot`, theme.muted, 11);
   return `${out}</svg>`;

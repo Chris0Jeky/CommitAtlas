@@ -1182,7 +1182,9 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
   const ambient = standaloneCardMotion("languages", width, o.height, t,
     [data.totalBytes ?? null, languages.map((item) => [item.name ?? item.language ?? null, item.bytes ?? null, item.percentage ?? null, item.color ?? null])],
     options, active);
-  let out = svgStart(width, o.height, t, metadata.title, metadata.description);
+  // A bar and rows with nothing in them read as a card that failed to draw.
+  const nothing = languages.length > 0 ? "" : data.dataState === "unavailable" ? "Languages unavailable" : "No languages observed";
+  let out = svgStart(width, o.height, t, metadata.title, nothing ? `${metadata.description} ${nothing}.` : metadata.description);
   out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t) + numeral(34, 48, 1, "LANGUAGES", t);
   out += sourceMarker(data.source, data.dataState, width - 34, 48, t);
@@ -1193,8 +1195,7 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     const segment = barW * Math.max(0, Math.min(100, raw)) / 100;
     if (segment > 0) { out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${segment.toFixed(2)}" height="${barH}" fill="${safeColor(item.color, colours[index]!)}"/>`; cursor += segment; }
   });
-  // A bar and rows with nothing in them read as a card that failed to draw.
-  if (languages.length === 0) out += text(34, o.height / 2 + 6, "No languages observed", 13, t.muted, 550);
+  if (nothing) out += text(34, o.height / 2 + 6, nothing, 13, t.muted, 550);
   out += ambient.fragment;
   // The bar stops short of the edge when the caller sent only its largest languages. Say so, if
   // there is a reading to compare with and a row left inside the panel.

@@ -198,7 +198,7 @@ function readReleases(snapshot: PortfolioSnapshot, from: number, to: number): { 
       rawTag.length > 160 || !xmlChars(rawTag).trim()) { blocked = true; continue; }
     if (published < from || published >= to + DAY) continue;
     const name = typeof project.name === 'string' ? truncateText(xmlChars(project.name.slice(0, 200)).replace(/\s+/gu, ' '), 100) : '';
-    marks.push({ project: name, tag: truncateText(xmlChars(rawTag), 40), angle: (published - from) / windowMs * 360 - 90 });
+    marks.push({ project: name, tag: truncateText(xmlChars(rawTag), 100), angle: (published - from) / windowMs * 360 - 90 });
   }
   // Angle is the publication instant. Ties stay separate and break on the tag, then the project.
   marks.sort((left, right) => left.angle - right.angle || (left.tag < right.tag ? -1 : left.tag > right.tag ? 1 : left.project < right.project ? -1 : left.project > right.project ? 1 : 0));

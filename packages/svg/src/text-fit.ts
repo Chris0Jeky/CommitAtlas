@@ -26,6 +26,19 @@ const MARKS = "[\\p{M}\\u{1F3FB}-\\u{1F3FF}\\u200C\\u200D]{0,6}";
 const EMOJI = "\\p{Extended_Pictographic}[\\p{M}\\u{1F3FB}-\\u{1F3FF}\\u{E0020}-\\u{E007F}]{0,8}";
 const CLUSTER = new RegExp(`\\p{Regional_Indicator}{2}|${EMOJI}(?:\\u200D${EMOJI}){0,4}|[^]${MARKS}`, "gu");
 
+/** Marks, embeddings, overrides and isolates: one of these in a name can turn the text after it around. */
+const DIRECTION_CONTROLS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+
+function plain(value: unknown): string {
+  return String(value ?? "").replace(DIRECTION_CONTROLS, "").trim();
+}
+
+/** Keeps a right-to-left name from reordering the version or date printed beside it. */
+export function isolated(value: string): string {
+  return RIGHT_TO_LEFT.test(value) ? `\u2068${value}\u2069` : value;
+}
+
 export function textClusters(value: string): string[] {
   return value.match(CLUSTER) ?? [];
 }
@@ -33,6 +46,7 @@ export function textClusters(value: string): string[] {
 function advance(cluster: string, style: TextFitStyle): number {
   const base = String.fromCodePoint(cluster.normalize("NFD").codePointAt(0)!);
   const code = base.codePointAt(0)!;
+  if (code >= 0x2066 && code <= 0x2069) return 0;
   if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(base) && code > 0xff) {
     // A face without the joined picture draws its parts side by side.
     return 1.3 * (cluster.match(/\p{Extended_Pictographic}/gu)?.length || 1);
@@ -71,7 +85,7 @@ function prefix(clusters: readonly string[], width: number, style: TextFitStyle)
 
 /** The whole text when it fits, otherwise its start and an ellipsis, cut between whole characters. */
 export function fitText(value: unknown, width: number, style: TextFitStyle): string {
-  const source = String(value ?? "").trim();
+  const source = plain(value);
   const bounded = [...source].slice(0, MAX_SOURCE_CHARACTERS).join("");
   if (bounded.length === source.length && estimateTextWidth(source, style) <= width) return source;
   return `${prefix(textClusters(bounded), width - estimateTextWidth("…", style), style).trimEnd()}…`;
@@ -82,7 +96,7 @@ export function fitText(value: unknown, width: number, style: TextFitStyle): str
  * what the reader came for.
  */
 export function fitReleaseTag(value: unknown, width: number, style: TextFitStyle): string {
-  const source = String(value ?? "").trim();
+  const source = plain(value);
   const fitted = fitText(source, width, style);
   const at = source.lastIndexOf("@");
   if (fitted === source || at < 1) return fitted;
@@ -100,21 +114,25 @@ export function fitTextSize(value: string, width: number, sizes: readonly number
 }
 
 /**
- * `project tag` on one line. A version alone does not say what was released, so the project is
- * named; when both are too long each keeps half the room, or what the other leaves free.
+ * `project tag` on one line, because a version alone does not say what was released. The version
+ * comes first when room is short: the project keeps at least four letters' room beside a whole tag,
+ * and a third of the line beside one that has to be cut anyway.
  */
 export function fitRelease(project: string, tag: string, width: number, style: TextFitStyle): string {
-  const name = project.trim();
-  if (!name || tag.toLowerCase().startsWith(name.toLowerCase())) return fitReleaseTag(tag, width, style);
+  const name = plain(project), version = plain(tag);
+  const named = version.toLowerCase().startsWith(name.toLowerCase()) && /^(?:$|[-_@./\s])/u.test(version.slice(name.length));
+  if (!name || named) return isolated(fitReleaseTag(version, width, style));
   const room = width - estimateTextWidth(" ", style);
-  const tagRoom = Math.max(room / 2, room - estimateTextWidth(name, style));
-  const shownTag = fitReleaseTag(tag, tagRoom, style);
-  return `${fitText(name, room - estimateTextWidth(shownTag, style), style)} ${shownTag}`;
+  const nameWidth = estimateTextWidth(name, style);
+  const least = Math.min(nameWidth, estimateTextWidth("abc…", style));
+  const fits = estimateTextWidth(version, style) <= room - least;
+  const shown = fitReleaseTag(version, room - (fits ? least : Math.max(least, Math.min(nameWidth, room / 3))), style);
+  return `${isolated(fitText(name, room - estimateTextWidth(shown, style), style))} ${isolated(shown)}`;
 }
 
 /** A name on one line when it fits, otherwise on two, broken after a `-`, `_`, `.`, `/` or space where it can be. */
 export function fitNameLines(value: string, width: number, style: TextFitStyle): string[] {
-  const source = value.trim();
+  const source = plain(value);
   if (fitText(source, width, style) === source) return [source];
   const clusters = textClusters([...source].slice(0, MAX_SOURCE_CHARACTERS).join(""));
   const longest = textClusters(prefix(clusters, width, style)).length;

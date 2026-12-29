@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as svg from "../dist/index.js";
 import { parseSceneXml, sceneVisibleText, sceneXmlText } from "../dist/scene-svg.js";
-import { countOf, estimateTextWidth, fitNameLines, fitRelease, groupedCount } from "../dist/text-fit.js";
+import { countOf, estimateTextWidth, fitNameLines, fitRelease, fitText, groupedCount } from "../dist/text-fit.js";
 import { demoContributions, demoProfile } from "../../github/dist/index.js";
 import { calculateContributionMetrics } from "../../core/dist/index.js";
 
@@ -81,7 +81,7 @@ test("a release says which project it belongs to", () => {
     assert.match(description(terrain), /Release taskdeck v1\.4\.0 on 2026-03-20, week column \d+\./);
     const dial = render("chronograph", value, { layout });
     assert.ok(visible(dial).includes("1. taskdeck v1.4.0"), layout);
-    assert.match(visible(dial), layout === "wide" ? /2\. estate-console v0\.9\.2/ : /2\. estate-c[a-z]*\u2026 v0\.9\.2/);
+    assert.match(visible(dial), layout === "wide" ? /2\. estate-console v0\.9\.2/ : /2\. estate-co[a-z]*\u2026 v0\.9\.2/);
     assert.match(description(dial), /Releases: taskdeck v1\.4\.0, estate-console v0\.9\.2\./);
   }
 });
@@ -165,7 +165,9 @@ test("fitting a release keeps the version, and a name breaks between words", () 
   const style = { size: 10, mono: true };
   assert.equal(fitRelease("taskdeck", "v1.4.0", 400, style), "taskdeck v1.4.0");
   assert.equal(fitRelease("commitatlas", "commitatlas-v1.4.0", 400, style), "commitatlas-v1.4.0", "a tag that names its project is not doubled");
-  assert.match(fitRelease("a-very-long-project-name-indeed", "@scope/package@2.29.7", 150, style), /^a-very[^ ]*\u2026 @?s?[^ ]*\u2026@2\.29\.7$/);
+  assert.equal(fitRelease("v", "v1.4.0", 400, style), "v v1.4.0", "a name that only starts like the tag is still printed");
+  assert.equal(fitRelease("Go", "golang-1.2", 400, style), "Go golang-1.2");
+  assert.match(fitRelease("a-very-long-project-name-indeed", "@scope/package@2.29.7", 100, style), /^a-v[^ ]*\u2026 @?s?[^ ]*\u2026@2\.29\.7$/);
   for (const width of [30, 60, 100, 200]) for (const name of NAMES) for (const tag of TAGS) {
     assert.ok(estimateTextWidth(fitRelease(name, tag, width, style), style) <= width + 1e-9 || width < 40, `${width} ${name} ${tag}`);
   }
@@ -177,4 +179,43 @@ test("fitting a release keeps the version, and a name breaks between words", () 
     assert.ok(lines.length <= 2 && lines.every(line => line && estimateTextWidth(line, style) <= width), `${width}: ${lines}`);
   }
   assert.ok(fitNameLines(`a${"\u0301".repeat(5000)}`, 60, style).join("").length <= 260);
+});
+
+test("the narrow Chronograph gives a version its room before the project", () => {
+  const tags = ["v2026.12.28", "v1.0.0-rc.1", "release-2.1.0", "2.29.7-next.3"];
+  const drawn = visible(render("chronograph", inputs(tags.map((tag, index) => project("estate-console", index, tag))), { layout: "compact" }));
+  for (const [index, tag] of tags.entries()) assert.match(drawn, new RegExp(`${index + 1}\\. est[a-z-]*\u2026 ${tag.replaceAll(".", "\\.")}`));
+});
+
+test("a long package tag keeps its version in the Activity terrain, picture and description", () => {
+  const output = render("activity-terrain", inputs([project("design", 0, "@my-organisation/design-system-components@2.29.7")]));
+  assert.ok(visible(output).includes("design @my-organisation/design-system-components@2.29.7 \u00b7 2026-03-20"));
+  assert.ok(description(output).includes("@my-organisation/design-system-components@2.29.7 on 2026-03-20"));
+});
+
+test("right-to-left text and direction controls never reorder a version or a date", () => {
+  const hebrew = "\u05e9\u05dc\u05d5\u05dd", arabic = "\u0625\u0635\u062f\u0627\u0631";
+  const value = inputs([project(hebrew, 0, "1.4.0"), project("evil\u202e", 1, "v0.4.1"), project("x", 2, arabic), project("y", 3, "v1.4.0\u202e\u2067")]);
+  for (const layout of ["wide", "compact"]) {
+    const terrain = visible(render("activity-terrain", value, { layout })), dial = visible(render("chronograph", value, { layout }));
+    for (const drawn of [terrain, dial]) {
+      assert.ok(drawn.includes(`1. \u2068${hebrew}\u2069 1.4.0`), "a right-to-left name stands in an isolate");
+      assert.ok(drawn.includes("2. evil v0.4.1"));
+      assert.ok(drawn.includes(`3. x \u2068${arabic}\u2069`));
+      assert.ok(drawn.includes("4. y v1.4.0"));
+      assert.doesNotMatch(drawn, /[\u202a-\u202e\u2066\u2067]/u);
+    }
+    assert.ok(terrain.includes(`\u2069 \u00b7 2026-05-20`));
+    assert.ok(visible(render("lifecycle-map", value, { layout })).includes(`RELEASE \u2068${arabic}\u2069 \u00b7 2026-05-20`));
+  }
+  assert.equal(fitText("Ann\u202e", 100, { size: 10 }), "Ann");
+});
+
+test("a second line of names moves the notice of Contribution city down with it", () => {
+  const value = inputs([project("awesome-machine-learning-resources-and-more", 0)]);
+  value.snapshot.projects.projects = Array.from({ length: 6 }, (_, index) => project(`awesome-machine-learning-${index}`, index));
+  value.snapshot.contributions.freshness = { ...value.snapshot.contributions.freshness, mode: "stale" };
+  const drawn = texts(render("contribution-city", value));
+  const notice = drawn.find(item => item.value === "CONTRIBUTION WINDOWS UNAVAILABLE"), state = drawn.find(item => item.value === "PASSING");
+  assert.ok(notice && notice.y - state.y >= 20);
 });

@@ -221,7 +221,7 @@ function renderRows(model: CoverageModel, context: RenderContext, a: { title: st
     const result = { row, detail, barY, y };
     // Keep existing fonts/bars. Only configured Lens plates use the otherwise empty row padding.
     y += row.projection === 'warning' ? detail.length * 13 + 2 : row.projection === 'summary'
-      ? 44 + (detail.length - 1) * 13 : barY - drop + (hasLens ? 38 : 50);
+      ? 44 + (detail.length - 1) * 13 : barY + (hasLens ? 38 : 50 - drop);
     return result;
   });
   const height = y + 42;

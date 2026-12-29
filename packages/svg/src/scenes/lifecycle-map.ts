@@ -2,7 +2,7 @@ import type { PortfolioSnapshot, ProjectSnapshot } from "@commit-atlas/github";
 import { escapeXml, themes } from "../index.js";
 import { compileSceneMotion, sceneClassName, sceneElementId, sceneUnavailable } from "../scene.js";
 import { sceneSafeText } from "../scene-svg.js";
-import { estimateTextWidth, fitReleaseTag, fitText } from "../text-fit.js";
+import { estimateTextWidth, fitReleaseTag, fitText, isolated } from "../text-fit.js";
 import type { MotionApplication } from "../motion/types.js";
 import type { RenderContext, SceneDefinition, SceneInputs, SceneUnavailable } from "../scene.js";
 import { evidenceLabel, frame } from "../primitives/index.js";
@@ -123,8 +123,11 @@ function accessibility(model: LifecycleModel): { title: string; description: str
       " Stations 1 planned, 2 active, 3 maintenance, 4 paused, 5 archived. Positions are owner declarations, not inferred maturity. Each row has one station marker. CI words and shapes distinguish passing, failing, pending, stale, unconfigured and unavailable. Only pending CI pulses; unavailable signals stay unlit. Releases show the latest published release per project, not complete history. Visible labels may be shortened.",
   };
 }
+function fitted(value: string, x: number, y: number, ink: string, size: number): string {
+  return `<text x="${x}" y="${y}" fill="${ink}" font-family="${MONO}" font-size="${size}">${escapeXml(value)}</text>`;
+}
 function text(value: string, x: number, y: number, width: number, ink: string, size = 12): string {
-  return `<text x="${x}" y="${y}" fill="${ink}" font-family="${MONO}" font-size="${size}">${escapeXml(fitText(value, width, { size, mono: true }))}</text>`;
+  return fitted(fitText(value, width, { size, mono: true }), x, y, ink, size);
 }
 function grid(width: number): { left: number; right: number } { return { left: width === 480 ? 294 : 410, right: width - 40 }; }
 function stationX(station: Station, width: number): number {
@@ -179,9 +182,9 @@ function renderLifecycle(model: LifecycleModel, context: RenderContext, a: { tit
     out += wrap(`lamp${index}`, lamp(marker.lamp, theme, 32, y + 53));
     out += text(`CI ${marker.lamp.toUpperCase()} · ${marker.workflow ?? (marker.lamp === "unconfigured" ? "no workflow" : "workflow unavailable")}`, 48, y + 57, width - 72, theme.text, 11);
     const style = { size: 11, mono: true }, date = ` · ${marker.releasedAt}`;
-    out += text(marker.release === "published"
-      ? `RELEASE ${fitReleaseTag(marker.tag, width - 48 - estimateTextWidth(`RELEASE ${date}`, style), style)}${date}`
-      : releaseReading(marker), 24, y + 77, width - 48, theme.muted, 11);
+    out += marker.release === "published"
+      ? fitted(`RELEASE ${isolated(fitReleaseTag(marker.tag, width - 48 - estimateTextWidth(`RELEASE ${date}`, style), style))}${date}`, 24, y + 77, theme.muted, 11)
+      : text(releaseReading(marker), 24, y + 77, width - 48, theme.muted, 11);
   });
   const footer = ROW_TOP + model.markers.length * ROW_HEIGHT;
   out += text("1 planned · 2 active · 3 maintenance", 24, footer + 10, width - 48, theme.muted, 11);

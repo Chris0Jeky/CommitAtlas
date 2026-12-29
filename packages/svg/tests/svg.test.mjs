@@ -81,7 +81,7 @@ test("renderer defaults are specific and dimensions stay within safe bounds", ()
   assert.match(profile, /<title>Ada profile<\/title><desc>GitHub profile for Ada\.<\/desc>/);
   assert.match(streak, /<title>Contribution streak<\/title><desc>Current and longest GitHub contribution streaks in the returned window\.<\/desc>/);
   assert.match(activity, /<title>Contribution activity<\/title><desc>A compact contribution activity map/);
-  assert.match(languages, /<title>Languages<\/title><desc>Programming languages used across GitHub repositories\.<\/desc>/);
+  assert.match(languages, /<title>Languages<\/title><desc>Programming languages used across GitHub repositories\. No languages observed\.<\/desc>/);
   assert.match(board, /<title>Project signals<\/title><desc>Project lifecycle and CI signals/);
   const constrained = renderStreakCard({ current: 1, longest: 2 }, {
     width: 1, height: 1, title: "T".repeat(200), description: "D".repeat(300),

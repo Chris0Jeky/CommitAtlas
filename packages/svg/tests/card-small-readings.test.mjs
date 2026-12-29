@@ -126,4 +126,7 @@ test("the row for what is not shown never leaves the panel", () => {
 test("a Languages card with no language says so", () => {
   for (const options of [{}, { height: 190, width: 420 }]) assert.match(renderLanguagesCard({ languages: [] }, options), />No languages observed<\/text>/);
   assert.doesNotMatch(renderLanguagesCard({ languages: [{ name: "Rust", percentage: 0 }] }), /No languages observed/);
+  const unavailable = renderLanguagesCard({ languages: [], source: "public-github", dataState: "unavailable" });
+  assert.match(unavailable, />Languages unavailable<\/text>/, "an unknown list is not an observed absence");
+  assert.match(unavailable, / Languages unavailable\.<\/desc>/);
 });
