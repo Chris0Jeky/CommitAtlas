@@ -1410,7 +1410,7 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
     ? ` Release evidence was unavailable for ${unavailableCount} of ${counted(total, "curated project")}.`
     : "";
   const emptySentence = unavailableCount > 0 && observed === 0
-    ? `Release evidence was unavailable for all ${counted(total!, "curated project")}.`
+    ? `Release evidence was unavailable for ${total === 1 ? "the one curated project" : `all ${total} curated projects`}.`
     : unavailableCount > 0
       ? `No published releases were observed for ${counted(observed ?? valid.length, "observed curated project")}.${unavailableSentence}`
       : observed !== null
