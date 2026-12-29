@@ -7,6 +7,7 @@ import { storyCount, storyLength } from "@/lib/story/words";
 export const STORY_LINKS = [
   { href: "/", label: "Overview" },
   { href: "/story", label: "Stories" },
+  { href: "/gallery", label: "Gallery" },
   { href: "/studio", label: "Studio" },
   { href: SOURCE_REPOSITORY, label: "GitHub", external: true },
 ] as const;

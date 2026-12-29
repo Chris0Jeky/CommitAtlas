@@ -137,6 +137,14 @@ test("title, description and visible numbers match the recording exactly", () =>
   assert.ok(wide.includes("Shore: 1 Mar 2024."));
 });
 
+test("a span in months is never rounded up", () => {
+  const over = (from, to) => /5 commits over ([^<]+)</u.exec(renderStoryPlate(recording({ span: { from, to } })))?.[1];
+  assert.equal(over("2026-08-02", "2026-12-26"), "4 months");
+  assert.equal(over("2026-08-02", "2027-01-01"), "4 months");
+  assert.equal(over("2026-08-02", "2027-01-02"), "5 months");
+  assert.equal(over("2026-01-31", "2026-03-20"), "1 month");
+});
+
 test("owner text is escaped everywhere and never becomes markup", () => {
   for (const layout of Object.keys(LAYOUTS)) {
     const svg = renderStoryPlate(hostile(), { layout, theme: "aurora" });

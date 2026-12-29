@@ -570,7 +570,7 @@ test("never counts an unavailable release lookup as an observed absence", () => 
     projects: { ...partial.projects, projects: [unavailableProject] },
   }, config())["releases.svg"];
   assert.match(allUnavailable, /Release evidence unavailable/);
-  assert.match(allUnavailable, /1 of 1 curated projects were not observed/);
+  assert.match(allUnavailable, /1 of 1 curated project was not observed/);
   assert.doesNotMatch(allUnavailable, /No published releases observed for the curated projects/);
 
   const mixedEmpty = renderStaticArtifacts({
