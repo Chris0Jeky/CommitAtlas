@@ -24,6 +24,7 @@ export {
   README_MOTION_INTERVAL_MS, ENTRANCE_MIN_DELAY_MS, SUBTLE_MAX_DURATION_MS, MOTION_TIMINGS,
 } from "./motion/profile.js";
 export type { MotionProfile, MotionBackend, MotionTarget, MotionFamily, MotionBudgetClass } from "./motion/profile.js";
+import { estimateTextWidth, fitReleaseTag, fitText, fitTextSize, textClusters } from "./text-fit.js";
 import { cardMotion, measureCardAmbientMotion, type CardMotionKind } from "./card-motion.js";
 import { escapeXml, themes, type SvgTheme, type ThemeName } from "./theme.js";
 import type { MotionProfile, MotionBackend, MotionTarget } from "./motion/profile.js";
@@ -387,6 +388,8 @@ const MAX_DISPLAY_CALENDAR_DAYS = 365;
  * is 24 apostrophes at `&apos;` each: 144 bytes per label.
  */
 const MAX_WINDOW_LABEL_LENGTH = 24;
+/** Accessible names keep a full GitHub display name, repository or tag; visible text is fitted. */
+const MAX_NAME_LENGTH = 64;
 /** Rhythm levels are a five-value enum whose longest member (`relentless`) is 10 characters. */
 const MAX_RHYTHM_LEVEL_LENGTH = 24;
 /** The canonical rhythm basis sentence is 79 characters; the cap leaves room without unbounded growth. */
@@ -791,13 +794,17 @@ function finishCardMotion(output: string, motion: ReturnType<typeof cardMotion> 
 
 export function renderProfileCard(data: ProfileCardData, options?: RenderOptions): string {
   const rawLogin = String(data.login ?? "").replace(/^@/, "").trim();
-  const name = truncateText(String(data.name ?? "").trim() || rawLogin || "GitHub user", 30);
+  const fullName = truncateText(String(data.name ?? "").trim() || rawLogin || "GitHub user", MAX_NAME_LENGTH);
   const hasDetails = Boolean(String(data.bio ?? "").trim() || String(data.location ?? "").trim() || data.website);
   const o = optionsFor(
-    options, hasDetails ? 220 : 190, `${name} profile`, `GitHub profile for ${name}.`, 180, 320,
+    options, hasDetails ? 220 : 190, `${fullName} profile`, `GitHub profile for ${fullName}.`, 180, 320,
   ); const t = o.theme; const width = o.width;
-  const login = truncateText(rawLogin, 32);
-  const bio = truncateText(data.bio ?? "", 78);
+  // Everything beside the avatar shares one column, from its right edge to the panel's inner margin.
+  const column = width - 112 - 34;
+  const nameSize = fitTextSize(fullName, column, [24, 21, 18, 16], { weight: 750 });
+  const name = fitText(fullName, column, { size: nameSize, weight: 750 });
+  const login = fitText(rawLogin, column - 13, { size: 13 });
+  const bio = data.bio ? fitText(data.bio, column, { size: 13 }) : "";
   const compact = o.height < 200;
   const bioY = compact && data.location ? 94 : 103;
   const locationY = compact ? 110 : 127;
@@ -810,10 +817,10 @@ export function renderProfileCard(data: ProfileCardData, options?: RenderOptions
   out += panel(16, 16, width - 32, o.height - 32, t);
   out += ambient.fragment;
   out += sourceMarker(data.source, data.dataState, 34, 31, t, "start");
-  out += `<circle cx="64" cy="73" r="31" fill="${t.accent}"/><text x="64" y="82" fill="${t.background}" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="24" font-weight="800" text-anchor="middle">${escapeXml(([...name][0] ?? "?").toUpperCase())}</text>`;
-  out += text(112, 54, name, 24, t.text, 750) + text(112, 77, `@${login}`, 13, t.muted);
+  out += `<circle cx="64" cy="73" r="31" fill="${t.accent}"/><text x="64" y="82" fill="${t.background}" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="24" font-weight="800" text-anchor="middle">${escapeXml((textClusters(name)[0] ?? "?").toUpperCase())}</text>`;
+  out += text(112, 54, name, nameSize, t.text, 750) + text(112, 77, `@${login}`, 13, t.muted);
   if (bio) out += text(112, bioY, bio, 13, t.text);
-  if (data.location) out += text(112, locationY, `⌖ ${truncateText(data.location, 35)}`, 12, t.muted);
+  if (data.location) out += text(112, locationY, `⌖ ${fitText(data.location, column - 20, { size: 12 })}`, 12, t.muted);
   const possibleStats: readonly (readonly [string, number | undefined])[] = [
     ["Repositories", data.repositories], ["Followers", data.followers], ["Following", data.following],
     ["Contributions", data.contributions], ["Stars", data.stars],
@@ -1175,9 +1182,10 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     const color = safeColor(item.color, t.languagePalette[index % t.languagePalette.length]);
     const label = item.name ?? item.language ?? "Unknown language";
     const share = raw === null ? "Languages unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
+    const labelWidth = barW / 2 - 10 - 16 - 8 - estimateTextWidth(share, { size: 10, mono: true, tracking: 0.04 });
     // Square swatch, not a disc: it matches the density cell so the two surfaces read as one
     // system, and a square survives at the sizes a README actually renders at.
-    out += `<rect x="${x + 1}" y="${y - 8}" width="8" height="8" fill="${color}"/>` + text(x + 16, y, truncateText(label, 19), 11.5, t.text, 600) + mono(x + barW / 2 - 10, y, share, 10, t.muted, 500, "end", 0.04);
+    out += `<rect x="${x + 1}" y="${y - 8}" width="8" height="8" fill="${color}"/>` + text(x + 16, y, fitText(label, labelWidth, { size: 11.5, weight: 600 }), 11.5, t.text, 600) + mono(x + barW / 2 - 10, y, share, 10, t.muted, 500, "end", 0.04);
   });
   return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
@@ -1200,16 +1208,17 @@ export function renderProjectBoard(data: ProjectBoardData, options?: RenderOptio
   if (projects.length < totalProjects) out += text(width - 24, 34, `${projects.length} of ${totalProjects} shown`, 11, t.muted, 500, "end");
   projects.forEach((project, index) => {
     const col = index % columns; const row = Math.floor(index / columns); const x = 24 + col * (cardWidth + 12); const y = 50 + row * 90;
-    const ciColor = statusColor(project.ci, t); const projectName = truncateText(project.name, 25);
+    const ciColor = statusColor(project.ci, t); const projectName = fitText(project.name, cardWidth - 14 - 34, { size: 15, weight: 700 });
     const ciState = ["passing", "failing", "pending", "stale", "unavailable", "unconfigured"].includes(project.ci) ? project.ci : "unknown";
     out += `<g data-ci-state="${ciState}">`;
     out += panel(x, y, cardWidth, 78, t);
     out += text(x + 14, y + 23, projectName, 15, t.text, 700);
     out += text(x + 14, y + 43, `${lifecycleLabel(project.lifecycle)} · CI ${statusLabel(project.ci)}`, 11, t.muted, 550);
     out += `<circle cx="${x + cardWidth - 19}" cy="${y + 20}" r="5" fill="${ciColor}"/>`;
-    if (project.version) out += text(x + 14, y + 64, truncateText(project.version, 15), 11, t.muted);
     // A zero-star chip is noise, not signal — the corner stays empty until there is a count worth showing.
-    if (Number.isFinite(project.stars) && (project.stars as number) > 0) out += text(x + cardWidth - 14, y + 64, `★ ${formatNumber(finite(project.stars))}`, 11, t.muted, 500, "end");
+    const stars = Number.isFinite(project.stars) && (project.stars as number) > 0 ? `★ ${formatNumber(finite(project.stars))}` : "";
+    if (project.version) out += text(x + 14, y + 64, fitReleaseTag(project.version, cardWidth - 28 - (stars ? 12 + estimateTextWidth(stars, { size: 11 }) : 0), { size: 11 }), 11, t.muted);
+    if (stars) out += text(x + cardWidth - 14, y + 64, stars, 11, t.muted, 500, "end");
     out += `</g>`;
   });
   out += ambient.fragment;
@@ -1393,7 +1402,7 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
         ? `No published releases were observed for ${observed} observed curated projects.`
         : "No published releases observed for the curated projects.";
   const accessibleDescription = releases.length
-    ? `${metadata.description} ${releases.map((release) => `${truncateText(release.project, 25)} ${truncateText(release.tag, 18)} on ${release.publishedAt.slice(0, 10)}`).join("; ")}.${absenceSentence}${unavailableSentence}`
+    ? `${metadata.description} ${releases.map((release) => `${truncateText(release.project, MAX_NAME_LENGTH)} ${truncateText(release.tag, MAX_NAME_LENGTH)} on ${release.publishedAt.slice(0, 10)}`).join("; ")}.${absenceSentence}${unavailableSentence}`
     : `${metadata.description} ${emptySentence}`;
   const ambient = releases.length === 0 ? undefined : standaloneCardMotion("releases", width, o.height, t,
     [releases.map((release) => [release.project, release.tag, release.publishedAt]), data.projectsObserved ?? null, data.projectsUnavailable ?? null],
@@ -1425,8 +1434,13 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
     const y = 88 + index * 34;
     if (index > 0) out += `<line x1="34" y1="${y - 22}" x2="${width - 34}" y2="${y - 22}" stroke="${t.border}"/>`;
     out += mono(34, y, release.publishedAt.slice(0, 10), 10, t.muted, 500, "start", 0.04);
-    out += text(128, y, truncateText(release.project, width < 560 ? 16 : 30), 13.5, t.text, 700);
-    out += mono(width - 34, y, truncateText(release.tag, width < 560 ? 12 : 18), 11, t.accent, 600, "end", 0.04);
+    // The project gets what it needs down to about half the row; the tag takes the rest.
+    const room = width - 34 - 128 - 16;
+    const nameStyle = { size: 13.5, weight: 700 };
+    const tagStyle = { size: 11, mono: true, tracking: 0.04 };
+    const tag = fitReleaseTag(release.tag, Math.max(room * 0.45, room - estimateTextWidth(release.project, nameStyle)), tagStyle);
+    out += text(128, y, fitText(release.project, room - estimateTextWidth(tag, tagStyle), nameStyle), 13.5, t.text, 700);
+    out += mono(width - 34, y, tag, 11, t.accent, 600, "end", 0.04);
   });
   if (ambient) out += ambient.fragment;
   const footer = [
@@ -1925,8 +1939,6 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const canMove = densityCardMotionEnabled(data, days);
   const atlasMotionTarget = motionTargetFor(options);
   const ambient = densityMotion({ kind: "atlas", namespace: calendarNamespace("atlas", days, width, t, options), backend: atlasMotionTarget.backend, target: atlasMotionTarget.target, columns, pitch: cell + columnGap, left: heatmapLeft, top: heatmapTop, height: 7 * (cell + 2) - 2, width: heatmapActualWidth, frameWidth: width, ink: t.chrome }, options?.motion === "ambient" && canMove);
-  const name = truncateText(data.profile.name || data.profile.login || "GitHub user", narrow ? 22 : 30);
-  const login = truncateText(String(data.profile.login ?? "").replace(/^@/, ""), 32);
   const effectiveState = effectiveDataState(data.source, data.dataState);
   const sourceLabel = effectiveState === "synthetic-demo" ? "SYNTHETIC PREVIEW"
     : effectiveState === "partial" ? "PARTIAL SNAPSHOT"
@@ -1949,6 +1961,15 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const windowDaysKnown = Number.isFinite(data.window.days);
   const windowDays = windowDaysKnown ? formatNumber(data.window.days, false) : "";
   const windowSpan = windowDaysKnown ? `${windowDays} days` : "an unavailable window";
+  const windowHeader = windowDaysKnown
+    ? windowFromKnown && windowToKnown ? `OBSERVED HISTORY · ${windowDays}D` : "OBSERVED HISTORY · dates unavailable"
+    : windowToKnown ? `unavailable · ${windowTo}` : "unavailable";
+  // The name shares its row with the source label, and the login with the observed window.
+  const headerRoom = (label: string, weight: number) => width - 22 - 56 - 14 - estimateTextWidth(label, { size: 9, weight });
+  const fullName = truncateText(data.profile.name || data.profile.login || "GitHub user", MAX_NAME_LENGTH);
+  const nameSize = fitTextSize(fullName, headerRoom(sourceLabel, 700), [18, 16, 14], { weight: 760 });
+  const name = fitText(fullName, headerRoom(sourceLabel, 700), { size: nameSize, weight: 760 });
+  const login = fitText(String(data.profile.login ?? "").replace(/^@/, ""), headerRoom(windowHeader, 550) - 11, { size: 10, weight: 550 });
   const rhythmLevel = truncateText(data.rhythm.level, MAX_RHYTHM_LEVEL_LENGTH);
   const currentStreakThrough = isValidIsoDate(data.currentStreakThrough) ? data.currentStreakThrough : null;
   const currentStreakLabel = currentStreakThrough && currentStreakThrough !== data.window.to
@@ -1978,17 +1999,14 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   out += (options?.motion === "ambient" || !canMove ? "" : atlasMotionStyle(options?.motion)) + ambient.compiled.style;
   out += `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="17" stroke="${t.border}"/>`;
   out += `<g class="atlas-enter"><circle cx="30" cy="32" r="16" fill="${t.accent}"/>`;
-  out += text(30, 38, ([...name][0] ?? "?").toUpperCase(), 16, t.background, 800, "middle");
-  out += text(56, 29, name, 18, t.text, 760) + text(56, 47, `@${login}`, 10, t.muted, 550);
+  out += text(30, 38, (textClusters(name)[0] ?? "?").toUpperCase(), 16, t.background, 800, "middle");
+  out += text(56, 29, name, nameSize, t.text, 760) + text(56, 47, `@${login}`, 10, t.muted, 550);
   const sourceColor = effectiveState === "synthetic-demo" || effectiveState === "partial" || effectiveState === "stale"
     ? t.warning
     : effectiveState === "unavailable"
       ? t.muted
       : data.source === "public-github" || data.source === "public-profile" ? t.positive : t.muted;
   out += text(width - 22, 28, sourceLabel, 9, sourceColor, 700, "end");
-  const windowHeader = windowDaysKnown
-    ? windowFromKnown && windowToKnown ? `OBSERVED HISTORY · ${windowDays}D` : "OBSERVED HISTORY · dates unavailable"
-    : windowToKnown ? `unavailable · ${windowTo}` : "unavailable";
   out += text(width - 22, 45, windowHeader, 9, t.muted, 550, "end");
   out += `</g><line x1="22" y1="62" x2="${width - 22}" y2="62" stroke="${t.border}"/>`;
 
@@ -2088,13 +2106,15 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const detailX = narrow ? 24 : Math.floor(width * .60);
   const detailY = narrow ? footerTop + 78 : footerTop;
   const languages = (data.languages ?? []).slice(0, 3);
+  const languageLines = [160, 110, 90, 75, 60].map(room => languages.map((language) => {
+    const name = fitText(language.name ?? language.language ?? "Other", room, { size: 9, weight: 550 });
+    const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
+    return `${name} ${share}`;
+  }).join(" · "));
+  const languageLine = languageLines.find(line => estimateTextWidth(line, { size: 9, weight: 550 }) <= width - 22 - detailX) ?? languageLines.at(-1)!;
   out += text(detailX, detailY + 2, "PORTFOLIO SIGNALS", 10, t.muted, 700);
   out += languages.length > 0
-    ? text(detailX, detailY + 21, languages.map((language) => {
-        const name = truncateText(language.name ?? language.language ?? "Other", 10);
-        const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
-        return `${name} ${share}`;
-      }).join(" · "), 9, t.text, 550)
+    ? text(detailX, detailY + 21, languageLine, 9, t.text, 550)
     : text(detailX, detailY + 21, "Languages unavailable", 9, t.muted, 550);
   const repositorySignal = Number.isFinite(data.profile.repositories)
     ? `${formatNumber(data.profile.repositories, false)} repos`
