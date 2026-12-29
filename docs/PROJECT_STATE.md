@@ -36,6 +36,27 @@ in the source CLI only: no Action output and no npm release. Rules: `docs/STORY_
 
 The Studio's first screen now shows a card beside its controls at once, on a phone too (#493).
 
+## Quiet craft scene — 2026-12-24
+
+Issue #164 adds the static-only `quiet-craft` signature scene (`survey`, `none | ambient`, map budgets):
+four maintenance bays with the exact `test`, `docs`, `refactor` and `chore` shares from the validated Lens
+`themes`, on one 0 to 1 scale. It is a scene of its own rather than a `craft-ring` option; EXPANSION_PLAN
+§7 records why. A theme that was not supplied prints `EMPTY`, never 0. Ambient moves only the bay light
+(M20). Expired or absent input, or none of the four themes, renders `QUIET CRAFT UNAVAILABLE`. Checked by
+the structural tests and still renders; no browser playback was recorded.
+
+## Narrative card — 2026-12-24
+
+Issue #150 adds the static-only `narrative` signature scene (`survey`, `none | ambient`, instrument
+budgets). It prints the projection's one to three `lens.narratives` in supplied order, each with its
+title, body, limitation and derived label; a statement that lacks its limitation makes the card
+unavailable instead of printing half a finding. The longest admitted Latin text prints whole at 480 and
+860px, never below 9.5px. Text in wider scripts can end in `…` in the compact layout; the card then prints
+a note, and `<desc>` carries every word. The layout is chosen on the still image, so motion never changes
+it, and rows never split a combining mark or a joined emoji. Ambient plots only the title underlines (M19). Zero statements,
+expired and absent input render `NARRATIVE UNAVAILABLE`. Checked by the structural tests and still
+renders; no browser playback was recorded. `packages/svg/src/scene-text.ts` holds the wrapped-text helpers.
+
 ## Repository story export — 2026-12-20
 
 The static generator's optional `story` config emits `story.json` (`commitatlas-story` v1) and a
@@ -482,11 +503,11 @@ boundary.
   seconds; Delivery retains compatibility motion. Remaining Atlas adoption (#126), the complete
   compatibility matrix (#113, with #180's WebKit diagnostic), and measured budgets (#114) remain
   open.
-- **Thirteen built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
+- **Fifteen built-ins are registered** in `packages/svg/src/scene.ts`: `evidence-coverage` (#133),
   `activity-terrain` (#135), `chronograph` (#136), `lifecycle-map` (#137), `identity-beacon` (#134),
   `nebula` (#157), `contribution-city` (#162), `reactor` (#163), `signature` (#147),
-  `constellation` (#146), `craft-ring` (#148), `delivery-loop` (#149), and `system-weather` (#159). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
-  first four. Identity Beacon, Nebula, Contribution City, Reactor, Signature, Constellation, Craft Ring, Delivery Loop and System Weather are static scenes with no hosted SVG endpoints. All thirteen
+  `constellation` (#146), `craft-ring` (#148), `delivery-loop` (#149), `narrative` (#150), `quiet-craft` (#164), and `system-weather` (#159). The hosted catalogue and `app/api/v1/scenes/[id]/route.ts` expose only the
+  first four. Identity Beacon, Nebula, Contribution City, Reactor, Signature, Constellation, Craft Ring, Delivery Loop, Narrative, Quiet Craft and System Weather are static scenes with no hosted SVG endpoints. All fifteen
   support `survey`, while Reactor supports `orbital`, `spectral`, and `terminal` as well; `packs.ts`
   implements the four frame geometries (#156), with pack grids dimmed behind readings.
 - **Static/Action source delivery is implemented.** The CLI calls `generateStatic`; the static renderer
@@ -496,8 +517,8 @@ boundary.
   Nebula and Signature accept `none | ambient`; Contribution City accepts all four profiles and
   keeps its frame zero identical across them; Reactor accepts `none | subtle | ambient` across all
   four packs; System Weather accepts `none | subtle | ambient` on `survey`; Constellation,
-  Craft Ring, and Delivery Loop accept `none | ambient`. Signature, Constellation, Craft Ring, and
-  Delivery Loop require a complete validated C0 Lens projection; the hosted four accept `none | subtle | ambient`.
+  Craft Ring, Delivery Loop, Narrative, and Quiet Craft accept `none | ambient`. Signature, Constellation, Craft Ring,
+  Delivery Loop, Narrative, and Quiet Craft require a complete validated C0 Lens projection; the hosted four accept `none | subtle | ambient`.
   Static paired-output tests, scene still companions and executed-bundle tests verify fresh, stale, expired and dry-run delivery.
   SVG scene tests, static scene/identity tests, and `action/action.test.mjs` cover the existing seams.
 - **Chronograph layout and local-browser playback are qualified.** Its decorative rings encode
