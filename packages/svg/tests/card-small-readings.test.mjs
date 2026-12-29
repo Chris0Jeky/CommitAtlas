@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  renderActivityCard, renderAtlasCard, renderContributionBreakdownCard, renderLanguagesCard,
+  renderActivityCard, renderAtlasCard, renderCadenceCard, renderContributionBreakdownCard, renderLanguagesCard,
   renderProfileCard, renderReleasesCard, renderRhythmCard, renderStreakCard, themes,
 } from "../dist/index.js";
 
 const window = { from: "2025-12-29", to: "2026-12-28", days: 365 };
 const trend = { buckets: [0, 1], recent28Days: 1, changePercent: null, direction: "new" };
 const rhythm = { rhythm: { score: 1, level: "starting", basis: "x" }, currentStreak: 1, currentStreakBoundary: "closed", density: 0.3, activeDays: 1, window, trend };
-const breakdown = { breakdown: { commits: 1, issues: 0, pullRequests: 0, reviews: 0 }, basis: "exact-counts", window };
+const breakdown = { breakdown: { commits: 1, issues: 1, pullRequests: 1, reviews: 1 }, basis: "exact-counts", window };
 
 test("one of anything reads as one", () => {
   const cards = [
@@ -18,14 +18,16 @@ test("one of anything reads as one", () => {
     renderRhythmCard(rhythm),
     renderAtlasCard({
       profile: { name: "A", login: "a", repositories: 1, followers: 1, stars: 1 }, total: 1, activeDays: 1, density: 0.3, averagePerDay: 0, currentStreak: 1, longestStreak: 1,
-      window, activity: [{ date: "2026-12-28", count: 1, level: 1 }], breakdown: breakdown.breakdown, breakdownBasis: "exact-counts", trend, rhythm: rhythm.rhythm, generatedAt: "2026-12-28T12:00:00.000Z",
+      window: { from: "2026-12-28", to: "2026-12-28", days: 1 }, activity: [{ date: "2026-12-28", count: 1, level: 1 }], breakdown: breakdown.breakdown, breakdownBasis: "exact-counts", trend, rhythm: rhythm.rhythm, generatedAt: "2026-12-28T12:00:00.000Z",
     }),
     renderReleasesCard({ releases: [], projectsObserved: 1, projectsUnavailable: 0 }),
     renderReleasesCard({ releases: [], projectsObserved: 0, projectsUnavailable: 1 }),
     renderReleasesCard({ releases: [], projectsObserved: 1, projectsUnavailable: 1 }),
+    renderCadenceCard({ days: [{ date: "2026-12-28", count: 1 }] }),
   ];
   for (const card of cards) {
-    assert.doesNotMatch(card, /(?<![\d.,])1 (?:observed curated |active |recent |curated |OBSERVED |RELEASE )?(?:days|contributions|repos|followers|stars|projects|PROJECTS|LOOKUPS)\b/, card.match(/<desc>.*?<\/desc>/)?.[0]);
+    // "1 day", but also "1 contribution across": a plural is one of the nouns the cards count.
+    assert.doesNotMatch(card, /(?<![\d.,])1 (?:[a-z]+ ){0,2}(?:days|contributions|repos|followers|stars|projects|lookups|commits|requests|reviews|issues)\b/i, card.match(/<desc>.*?<\/desc>/)?.[0]);
   }
   assert.match(cards[0], />day current</);
   assert.match(cards[1], />day · through 2026-12-27</);
@@ -53,9 +55,21 @@ test("the notes at the foot of Breakdown and Rhythm stay inside the panel", () =
   }
 });
 
-test("the Rhythm trend keeps its comparison at every width", () => {
-  const busy = { ...rhythm, trend: { ...trend, recent28Days: 3520, changePercent: -1.1, direction: "down" } };
-  for (const width of [480, 720]) assert.match(renderRhythmCard(busy, { width }), />3,520 recent contributions · -1\.1% vs prior 28 ?d(?:ays)?</);
+test("the Rhythm trend keeps its whole comparison at every width", () => {
+  const readings = [
+    [3520, -1.1, "down", "-1\\.1% vs prior"], [12_345, 123.4, "up", "\\+123\\.4% vs prior"], [98_765_432, 12_345.6, "up", "\\+12345\\.6% vs prior"],
+    [12_345, 0, "flat", "flat vs prior"], [12_345, null, "new", "new activity"], [12_345, null, "up", "trend change unavailable"],
+  ];
+  for (const [recent28Days, changePercent, direction, clause] of readings) {
+    const busy = { ...rhythm, trend: { ...trend, recent28Days, changePercent, direction } };
+    for (const width of [420, 480, 560, 599, 600, 620, 660, 700, 720, 1200]) {
+      const card = renderRhythmCard(busy, { width });
+      assert.match(card, new RegExp(`>(?:[^<\u2026]* )?${clause}(?: 28 ?d(?:ays)?)?</text>`), `${width}: ${card.match(/>[^<]*(?:recent|vs|\u2026)[^<]*</g)}`);
+    }
+  }
+  const usual = { ...rhythm, trend: { ...trend, recent28Days: 3520, changePercent: -1.1, direction: "down" } };
+  assert.match(renderRhythmCard(usual), />3,520 recent contributions · -1\.1% vs prior 28 ?d(?:ays)?</);
+  assert.match(renderRhythmCard(usual, { width: 1200 }), />3,520 recent contributions · -1\.1% vs prior 28 days</);
 });
 
 test("the basis label fits its box on the Breakdown card", () => {
@@ -93,5 +107,18 @@ test("a list that leaves languages out says how much is not shown", () => {
   assert.match(partial, />15%<\/text>/);
   assert.doesNotMatch(card([33.3, 33.3, 33.3]), /Not shown/, "rounding is not a missing language");
   assert.doesNotMatch(card([]), /Not shown/);
+  assert.doesNotMatch(card([0]), /Not shown/, "a card without a reading has nothing to compare with");
+  assert.doesNotMatch(renderLanguagesCard({ languages: [{ name: "Rust", bytes: 0 }] }), /Not shown/);
   assert.doesNotMatch(renderLanguagesCard({ languages: [{ name: "Rust", percentage: Number.NaN }] }), /Not shown/);
+});
+
+test("the row for what is not shown never leaves the panel", () => {
+  for (const height of [190, 200, 210, 230]) {
+    for (const count of [1, 2, 3, 4, 5, 6, 7]) {
+      const card = renderLanguagesCard({ languages: Array.from({ length: count }, (_, index) => ({ name: `L${index}`, percentage: 10 })) }, { height });
+      const row = card.match(/y="([\d.]+)"[^>]*>Not shown</);
+      if (row) assert.ok(Number(row[1]) <= height - 16 - 8, `${count} at ${height}: ${row[1]}`);
+      if (height === 230) assert.ok(row, `${count} languages leave room at the usual height`);
+    }
+  }
 });
