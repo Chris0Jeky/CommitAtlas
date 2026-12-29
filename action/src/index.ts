@@ -73,6 +73,8 @@ function relative(root: string, target: string): string {
 }
 
 run().catch((error: unknown) => {
+  // Lets a scheduled workflow tell GitHub being slow or busy from a fault that needs a person.
+  if (error instanceof GitHubApiError) core.setOutput("failure-code", error.code);
   core.setFailed(error instanceof GitHubApiError ? `[${error.code}] ${error.message}`
     : error instanceof Error ? error.message : "CommitAtlas generation failed");
 });
