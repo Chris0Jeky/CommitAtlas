@@ -38,6 +38,7 @@ import {
   STUDIO_SCENE_LABELS,
   STUDIO_SCENE_PACKS,
   isCopyableStudioOrigin,
+  isDrawnScenePack,
   isStudioPreviewCurrent,
   resolveStudioBaseUrl,
   studioSelectionFromQuery,
@@ -677,8 +678,8 @@ export default function StudioClient() {
                 <legend>Scene pack</legend>
                 {STUDIO_SCENE_PACKS.map((value) => (
                   <label key={value}>
-                    <input type="radio" name="pack" checked={pack === value} onChange={() => setPack(value)} />
-                    <span><strong>{value[0].toUpperCase() + value.slice(1)}</strong><small>{value === "survey" ? "Default geometry" : "Alternate geometry"}</small></span>
+                    <input type="radio" name="pack" checked={pack === value} disabled={!isDrawnScenePack(value)} onChange={() => setPack(value)} />
+                    <span><strong>{value[0].toUpperCase() + value.slice(1)}</strong><small>{!isDrawnScenePack(value) ? "No scene here draws it yet" : value === "survey" ? "Default geometry" : "Alternate geometry"}</small></span>
                   </label>
                 ))}
               </fieldset>

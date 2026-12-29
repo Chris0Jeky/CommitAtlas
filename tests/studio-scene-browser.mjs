@@ -202,13 +202,9 @@ try {
   }
   scenarios.push("malformed SVG image decode and HTML-200 responses cannot authorize copying");
   fault = "none";
-  await page.getByLabel("Orbital", { exact: false }).check();
-  const beforeUnsupported = requests.length;
-  await runPreview();
-  await scene.getByText("This scene does not support the orbital pack.", { exact: false }).waitFor();
-  assert.equal(requests.length, beforeUnsupported); assert.equal(await copiedScene(), false);
-  scenarios.push("unsupported packs do not fetch or silently substitute survey");
-  await page.getByLabel("Survey", { exact: false }).check();
+  for (const pack of ["Orbital", "Spectral", "Terminal"]) assert.equal(await page.getByRole("radio", { name: pack }).isDisabled(), true, pack);
+  assert.equal(await page.getByRole("radio", { name: "Survey" }).isChecked(), true);
+  scenarios.push("packs that no hosted scene draws cannot be chosen");
   await page.getByLabel("Activity terrain", { exact: true }).check();
   await page.getByLabel("Lifecycle map", { exact: true }).check();
   await runPreview();

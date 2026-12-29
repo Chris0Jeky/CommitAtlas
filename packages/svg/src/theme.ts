@@ -41,7 +41,10 @@ export interface SvgTheme {
   readonly mixInk: string;
   /** Unfilled bar track. */
   readonly track: string;
+  /** Scenes pick from these by a hash, so their number is part of every scene's picture. */
   readonly languagePalette: readonly string[];
+  /** The sixth to eighth language of the Languages card, so no two of its rows share a colour. */
+  readonly languageExtras: readonly string[];
   /** Which colour scheme this theme is for, and its partner in the other one. */
   readonly scheme: "dark" | "light";
   readonly pair: ThemeName;
@@ -63,6 +66,7 @@ export const themes: Readonly<Record<ThemeName, SvgTheme>> = {
     density: ["#123f3a", "#1a6b60", "#2f9e8c", "#58e6be"], socket: "#101e2c",
     mixInk: "#6cc6ff", track: "#16283a",
     languagePalette: ["#58e6be", "#6cc6ff", "#c4a7ff", "#ffd166", "#ff9f68"],
+    languageExtras: ["#ff8fb8", "#b9e06a", "#a9b8c9"],
     scheme: "dark", pair: "paper",
   },
   midnight: {
@@ -72,6 +76,7 @@ export const themes: Readonly<Record<ThemeName, SvgTheme>> = {
     density: ["#2b1f52", "#4a3585", "#7a5cc4", "#b89bff"], socket: "#101420",
     mixInk: "#8da4ff", track: "#161b28",
     languagePalette: ["#b89bff", "#8da4ff", "#6ee7b7", "#fbbf24", "#fb7185"],
+    languageExtras: ["#5fd4f4", "#d3e27a", "#aab4c5"],
     scheme: "dark", pair: "paper",
   },
   paper: {
@@ -84,6 +89,7 @@ export const themes: Readonly<Record<ThemeName, SvgTheme>> = {
     density: ["#f0a878", "#dd7440", "#b84f1e", "#82300a"], socket: "#c9cfb2",
     mixInk: "#0f5f50", track: "#cdd3b6",
     languagePalette: ["#9c3d0d", "#0f5f50", "#4d3494", "#6b4f08", "#8f1c1c"],
+    languageExtras: ["#1f5a94", "#8a2a78", "#3a3d33"],
     scheme: "light", pair: "ember",
   },
   ember: {
@@ -93,6 +99,7 @@ export const themes: Readonly<Record<ThemeName, SvgTheme>> = {
     density: ["#5c2a17", "#97431f", "#d05e2f", "#ff7a45"], socket: "#1c1f19",
     mixInk: "#58e6be", track: "#23261e",
     languagePalette: ["#ff7a45", "#ffd166", "#75d69b", "#58e6be", "#b89bff"],
+    languageExtras: ["#6db8ff", "#ff8fc0", "#b3b7a4"],
     scheme: "dark", pair: "paper",
   },
 };

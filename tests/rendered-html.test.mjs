@@ -408,6 +408,11 @@ test("server-renders an honest interactive Studio shell", async () => {
   assert.match(html, /<button type="button"[^>]*>Profile view<\/button>/);
   for (const scene of ["Activity terrain", "Evidence coverage", "Lifecycle map"]) assert.ok(html.includes(scene));
   for (const pack of ["Survey", "Orbital", "Spectral", "Terminal"]) assert.match(html, new RegExp(`<strong>${pack}</strong>`));
+  const packs = [...html.matchAll(/<input\b[^>]*name="pack"[^>]*>/g)].map(([input]) => /\bdisabled\b/.test(input));
+  assert.deepEqual(packs, [false, true, true, true], "a pack that no hosted scene draws is shown but cannot be chosen");
+  const map = /<section\b[^>]*aria-labelledby="studio-workflow-title"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  assert.match(map, /10 card types/);
+  assert.doesNotMatch(map, /design lab below|href="\/studio"/, "the map at the foot of the Studio describes the Studio, not the landing page");
   assert.match(html, /Scenes to show &amp; copy/);
   assert.match(html, /<span>Evidence coverage<\/span>/);
   assert.match(html, /<legend>Preview tools<\/legend>/);
@@ -1075,7 +1080,9 @@ test("the stories are served without calling GitHub, and every moment opens a so
   const load = (path) => withMockedFetch(() => { throw new Error("stories must not call GitHub"); }, () => request(path));
   const shelf = await load("/story");
   assert.equal(shelf.status, 200);
-  const shelved = /<ul class="story-shelf">[\s\S]*?<\/ul>/.exec(await shelf.text())?.[0] ?? "";
+  const shelfPage = await shelf.text();
+  assert.match(/<nav\b[^>]*aria-label="Primary navigation"[\s\S]*?<\/nav>/.exec(shelfPage)?.[0] ?? "", /href="\/gallery"/);
+  const shelved = /<ul class="story-shelf">[\s\S]*?<\/ul>/.exec(shelfPage)?.[0] ?? "";
   const stories = [...new Set([...shelved.matchAll(/href="(\/story\/[^"/]+\/[^"/#]+)"/g)].map((match) => match[1]))];
   assert.equal(stories.length, 10);
   for (const path of stories) {
@@ -1157,7 +1164,7 @@ test("the gallery lists every registered output without calling GitHub", async (
     assert.match(section, new RegExp(`id="gallery-${id}"`));
     const indexLink = new RegExp(`<a\\b[^>]*href="#gallery-${id}"[^>]*>[\\s\\S]*?<\\/a>`).exec(familyIndex)?.[0];
     assert.ok(indexLink, `family index links to ${id}`);
-    assert.match(indexLink.replaceAll("<!-- -->", ""), new RegExp(`>${familyCount}<`));
+    assert.match(indexLink.replaceAll("<!-- -->", ""), new RegExp(`>${familyCount}<span class="sr-only"> ${familyCount === 1 ? "output" : "outputs"}<`));
     if (familyCount === 0) assert.match(section, /None registered\./);
   }
   const signature = articles.find((article) => article.includes('data-gallery-id="signature"'));
