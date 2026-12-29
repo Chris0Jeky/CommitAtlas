@@ -1,9 +1,10 @@
 /**
  * Cut supplied text by the room it takes, not by a count of characters.
  *
- * An SVG inside an `<img>` cannot measure text, so widths here are upper estimates: about the
- * widest system faces a reader is likely to have (DejaVu Sans, then Arial). A narrower face leaves
- * a little space; a counted limit instead ran wide names off the card and cut narrow ones that fit.
+ * An SVG inside an `<img>` cannot measure text, so widths here are estimates on the wide side: for
+ * ASCII never less than DejaVu Sans or Arial, for other scripts about their widest letters. A
+ * narrower face leaves a little space; a counted limit instead ran wide names off the card and cut
+ * narrow ones that fit.
  */
 export interface TextFitStyle {
   readonly size: number;
@@ -15,9 +16,15 @@ export interface TextFitStyle {
 }
 
 /** Bounds the bytes a caller can add; well past every GitHub name, repository and useful tag. */
-const MAX_SOURCE_CHARACTERS = 160;
-/** A flag pair, or one character with its combining marks, skin tone and joined emoji: never split. */
-const CLUSTER = /\p{Regional_Indicator}{2}|[^](?:[\p{M}\u{1F3FB}-\u{1F3FF}]|\u200D[^])*/gu;
+const MAX_SOURCE_CHARACTERS = 120;
+/**
+ * One character as a reader sees it: a flag pair, an emoji with its joined parts and tags, or a
+ * letter with its marks. A joiner binds only emoji, and at most six marks belong to one character:
+ * whatever is left over counts as a character of its own, so nothing unlimited has no width.
+ */
+const MARKS = "[\\p{M}\\u{1F3FB}-\\u{1F3FF}\\u200C\\u200D]{0,6}";
+const EMOJI = "\\p{Extended_Pictographic}[\\p{M}\\u{1F3FB}-\\u{1F3FF}\\u{E0020}-\\u{E007F}]{0,8}";
+const CLUSTER = new RegExp(`\\p{Regional_Indicator}{2}|${EMOJI}(?:\\u200D${EMOJI}){0,4}|[^]${MARKS}`, "gu");
 
 export function textClusters(value: string): string[] {
   return value.match(CLUSTER) ?? [];
@@ -26,11 +33,17 @@ export function textClusters(value: string): string[] {
 function advance(cluster: string, style: TextFitStyle): number {
   const base = String.fromCodePoint(cluster.normalize("NFD").codePointAt(0)!);
   const code = base.codePointAt(0)!;
-  if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(base) && code > 0xff) return 1.3;
+  if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(base) && code > 0xff) {
+    // A face without the joined picture draws its parts side by side.
+    return 1.3 * (cluster.match(/\p{Extended_Pictographic}/gu)?.length || 1);
+  }
   if (code >= 0x1100 && !(code >= 0x1e00 && code < 0x2e80)) return 1.05;
   if (style.mono) return 0.62;
   const bold = (style.weight ?? 400) >= 600 ? 1 : 0.92;
-  if (code > 0x24f) return (base === "…" ? 1 : 0.95) * bold;
+  if (/[—…]/u.test(base)) return 1;
+  if (/[ЖШЩЮ]/u.test(base)) return 1.25 * bold;
+  if (/[жшщюмыфМФЫДЉЊљњω]/u.test(base)) return 1.12 * bold;
+  if (code > 0x24f) return 0.95 * bold;
   if (/[\sijlI|.,:;'!/()[\]-]/u.test(base)) return 0.46 * bold;
   if (/[frt]/u.test(base)) return 0.5 * bold;
   if (/[J"*`]/u.test(base)) return 0.58 * bold;
@@ -40,7 +53,7 @@ function advance(cluster: string, style: TextFitStyle): number {
   return 0.72 * bold;
 }
 
-/** An upper estimate of the painted width. */
+/** The painted width, estimated on the wide side. */
 export function estimateTextWidth(value: string, style: TextFitStyle): number {
   return textClusters(value).reduce((sum, cluster) => sum + (advance(cluster, style) + (style.tracking ?? 0)) * style.size, 0);
 }
