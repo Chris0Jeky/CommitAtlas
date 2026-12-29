@@ -73,7 +73,7 @@ test("a language item with no finite share is not an observed 0%", () => {
     const output = renderLanguagesCard({ languages: [item, { name: "Go" }] });
     assert.match(output, />Rust</);
     assert.match(output, />Go</);
-    assert.match(output, />Languages unavailable<\/text>/);
+    assert.match(output, />unavailable<\/text>/);
     assert.doesNotMatch(output, />0%<\/text>/);
     assert.doesNotMatch(output, /NaN|Infinity/);
   }
@@ -83,14 +83,14 @@ test("a language item with no finite share is not an observed 0%", () => {
   });
   assert.match(zeroShare, />0%<\/text>/);
   assert.match(zeroShare, />100%<\/text>/);
-  assert.doesNotMatch(zeroShare, /Languages unavailable/);
+  assert.doesNotMatch(zeroShare, /unavailable/);
 
   const zeroBytes = renderLanguagesCard({
     languages: [{ name: "Rust", bytes: 0 }, { name: "Go", bytes: 10 }],
   });
   assert.match(zeroBytes, />0%<\/text>/);
   assert.match(zeroBytes, />100%<\/text>/);
-  assert.doesNotMatch(zeroBytes, /Languages unavailable/);
+  assert.doesNotMatch(zeroBytes, /unavailable/);
 });
 
 test("atlas headline stats do not paint non-finite values as observed zeros", () => {
