@@ -48,9 +48,11 @@ Stale projections retain their historical shape and exact readings, receive the 
 `STALE PROJECTION` header, label the score `LAST DERIVED COVERAGE`, and emit no motion. Expired
 projections take the engine's unavailable branch before model construction; no axes or archetype
 are inferred. The unavailable composition retains the theme, width, explicit reason and age.
-Gallery evidence labels remain derived for both fresh and historical signatures; expired or
-missing inputs are unavailable. Freshness is a separate state: `ready`, `stale` or `unavailable`.
-A still-readable historical signature is explicitly labelled Stale rather than Ready.
+
+The Gallery is the one place that sets the clock: it draws the invented C0 sample as of the sample's
+own day and prints that day under each signature, because the sample is a fixed document that would
+otherwise expire on the page. Its evidence label stays derived and its marker `SYNTHETIC DEMO`.
+Beside anything but the synthetic demo, missing or expired input is still unavailable.
 
 ## Layout and text
 
@@ -91,8 +93,8 @@ npm run test:chassis
 `packages/svg/tests/signature.test.mjs` covers exact readings, canonical order/ties, strict tuple
 rejection, the shared scene harness, zero and precise values, maximum text, permitted punctuation,
 both backends, both widths and all themes. Static tests cover paired artifacts, actual manifest
-integrity, missing input and stale/expired output. Gallery tests retain Derived evidence through
-fresh and historical states, with an unavailable expiry, without enabling a hosted route.
+integrity, missing input and stale/expired output. Gallery tests keep Derived evidence and the printed
+sample day at any date, without enabling a hosted route.
 
 After building the packages, create reproducible capture inputs with:
 
