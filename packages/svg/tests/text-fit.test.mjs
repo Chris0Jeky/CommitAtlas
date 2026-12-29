@@ -82,7 +82,7 @@ test("a full name that fits is printed whole", () => {
 });
 
 test("the Atlas name and login leave the source label and window readable", () => {
-  for (const width of [480, 860]) {
+  for (const width of [480, 620, 700, 860]) {
     for (const name of NAMES) {
       const drawn = texts(renderAtlasCard(atlas(name), { width }));
       const header = [[29, 28], [47, 45]];
@@ -90,7 +90,7 @@ test("the Atlas name and login leave the source label and window readable", () =
         const left = drawn.find(({ y, left: x }) => y === leftRow && x === 56), right = drawn.find(({ y }) => y === rightRow);
         assert.ok(left.right < right.left, `${width}: ${left.value} meets ${right.value}`);
       }
-      const languages = drawn.find(({ value }) => value.includes("Jupyter"));
+      const languages = drawn.find(({ value }) => /40% · .*30% · .*30%$/.test(value));
       assert.ok(languages.right <= width - 20, languages.value);
     }
   }
