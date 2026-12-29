@@ -200,7 +200,8 @@ function text(x: number, y: number, content: string, ink: string, size: number, 
 function lines(value: string, width: number, advance = 12): string[] {
   const maximum = Math.floor(width / advance), result: string[] = [];
   let line = '';
-  for (const word of value.split(' ')) {
+  // A count stays with its word, and a separator with what it ends: never `1` alone at the end of a line.
+  for (const word of value.split(/(?<!\d) (?!·)/u)) {
     if (line && line.length + word.length + 1 > maximum) { result.push(line); line = ''; }
     line += `${line ? ' ' : ''}${word}`;
   }
@@ -209,16 +210,18 @@ function lines(value: string, width: number, advance = 12): string[] {
 }
 function renderRows(model: CoverageModel, context: RenderContext, a: { title: string; description: string }, unavailable = false): string {
   const theme = themes[context.theme], width = context.layout === 'compact' ? 480 : 720;
-  const barWidth = Math.min(640, width - 48);
+  const barWidth = width - 48;
   let y = 126;
   const hasLens = model.rows.some(row => row.projection);
   const placed = model.rows.map(row => {
-    const detail = lines(row.detail, width - 48, row.projection ? 11 * 0.62 : 12);
-    const barY = 34 + (detail.length - 1) * 14;
+    const detail = lines(row.detail, width - 48, (row.projection ? 11 : 12) * 0.62);
+    // A stamp or badge has a border of its own, and the NO SIGNAL stamp is tilted: keep both off the line above.
+    const drop = 'observed' in row.coverage ? 0 : 6;
+    const barY = 34 + drop + (detail.length - 1) * 14;
     const result = { row, detail, barY, y };
     // Keep existing fonts/bars. Only configured Lens plates use the otherwise empty row padding.
     y += row.projection === 'warning' ? detail.length * 13 + 2 : row.projection === 'summary'
-      ? 44 + (detail.length - 1) * 13 : barY + (hasLens ? 38 : 50);
+      ? 44 + (detail.length - 1) * 13 : barY + (hasLens ? 38 : 50 - drop);
     return result;
   });
   const height = y + 42;

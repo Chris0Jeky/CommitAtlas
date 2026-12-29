@@ -108,7 +108,7 @@ test('final-day releases are inside the window but next midnight is not', () => 
   const value = inputs();
   value.snapshot.projects.projects = [release('v-last', '2026-01-17T23:59:59.999Z'), release('v-next', '2026-01-18T00:00:00.000Z')];
   const model = scene().buildModel(value);
-  assert.deepEqual(model.peaks, [{index: 1, label: 'v-last'}]);
+  assert.deepEqual(model.peaks, [{index: 1, project: 'v-last', label: 'v-last', date: '2026-01-17'}]);
 });
 test('two releases in the same week both retain their identity', () => {
   const value = inputs();

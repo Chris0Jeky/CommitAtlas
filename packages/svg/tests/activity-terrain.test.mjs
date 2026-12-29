@@ -72,7 +72,7 @@ test("activity-terrain is a survey map over Sunday-column weeks", () => {
   assert.equal(model.peak, 4);
   assert.equal(model.quiet, 1);
   assert.equal(model.streak, 0);
-  assert.deepEqual(model.peaks, [{ index: 1, label: "v-in" }]);
+  assert.deepEqual(model.peaks, [{ index: 1, project: "Terrain", label: "v-in", date: "2026-01-11" }]);
   assert.equal(model.blocked, 1);
 });
 

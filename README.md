@@ -4,7 +4,7 @@
 
 ### Your GitHub work, mapped clearly.
 
-Source-backed GitHub analytics, README graphics, project-health views, and a live portfolio Studio — with explicit freshness, provenance, and no invented rankings.
+CommitAtlas turns public GitHub activity into SVG cards for a profile README: contributions, streaks, languages and project status. Pick your cards in the Studio, preview them, and copy the Markdown. No sign-in is needed. Old or missing data is labelled, and nobody is ranked.
 
 [![CI](https://github.com/Chris0Jeky/CommitAtlas/actions/workflows/ci.yml/badge.svg)](https://github.com/Chris0Jeky/CommitAtlas/actions/workflows/ci.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-ff7a45.svg)](LICENSE)
@@ -25,15 +25,17 @@ Source-backed GitHub analytics, README graphics, project-health views, and a liv
   </picture>
 </a>
 
+<sub>A story: the history of <code>git/git</code> drawn as an island. The summit is the first commit, and the shore is December 2026.</sub>
+
 </div>
 
 ## What CommitAtlas is
 
-CommitAtlas is the public presentation layer in a wider evidence-oriented developer-tool portfolio.
+CommitAtlas is an open-source toolkit for showing your public GitHub work in a README or on a web page. Use the hosted cards by URL, or have the CLI or GitHub Action write the same cards as files.
 
-- It turns credential-free public GitHub evidence and explicitly configured project intent into deterministic SVGs, catalogues, and portfolio views.
+- It reads public GitHub data, plus the project status you declare yourself, and draws SVG cards, project lists and portfolio views. The same input gives the same output.
 - It states where every reading came from, what window it covers, how fresh it is, and what is unavailable.
-- It can retain a validated last-good public representation during bounded upstream failure, but visibly marks it stale rather than painting it healthy.
+- When GitHub is unavailable, a hosted card can show its last good copy for up to seven days, clearly marked as stale.
 - It does not infer private work, language proficiency, productivity, project success, or a universal developer rank.
 - It complements **Developer Lens**, which owns private/local interpretation; **Pulseboard**, which owns private operational evidence; and the GitHub profile repository, which owns final publication choices.
 
@@ -41,12 +43,14 @@ The product direction is a deterministic, privacy-aware generative profile graph
 
 ## Current product boundary
 
-**Released:** v0.4.0.
+**Released:** [v0.4.0](https://github.com/Chris0Jeky/CommitAtlas/releases/tag/v0.4.0) (28 August 2026): the Studio, eight hosted card routes, and ten static card types through the CLI and Action.
 
-- This checkout provides eight hosted card routes, four hosted scene routes, the Studio, and a synthetic `/gallery`. Source availability here does not establish deployment or profile adoption of the newer scenes.
+**On `main` since then, not in a tagged release:** the scenes, `/gallery`, `/story`, the Delivery card, ambient and cinematic motion, the absolute contribution density bands, and the Pulseboard SDK. The live site is deployed from `main`, so it is ahead of v0.4.0. The list below describes `main`.
+
+- This checkout provides eight hosted card routes, four hosted scene routes, the Studio, and a synthetic `/gallery`.
 - Hosted URLs and the Studio accept `none | subtle | ambient`; the package and static generator also accept `cinematic`, subject to each scene's supported profiles. Atlas and Activity (`#126`, `#452`) use compiler-backed ambient density motion, and the eight non-activity standalone instrument cards (Profile, Streak, Breakdown, Rhythm, Languages, Projects, Cadence, Releases; `#127`, `#474`) compile one bounded ambient texture each. Studio previews request the closed `target=studio` query for indefinite CSS loops, while copied README embeds omit it and stop at 45 seconds. Stale, unavailable, empty, and inactive views stay still; the Delivery evidence card retains compatible load motion, and registered scenes use the motion compiler for their own textures.
 - The source CLI and bundled Node 24 Action support eleven card types: the hosted eight plus static Cadence, Releases, and opt-in Delivery. The ten ordinary types share one public portfolio snapshot; Delivery requires a GitHub token and separate public PR-flow evidence.
-- The current source exports the CSS/SMIL motion compiler, deterministic scene engine, and thirteen registered scenes, including the first Developer Signature, Project constellation, Craft ring, Delivery loop, Contribution city, Reactor, and System weather. All thirteen support the `survey` pack, and Reactor also supports `orbital`, `spectral`, and `terminal`; pack grids render dimmed behind readings.
+- The current source exports the CSS/SMIL motion compiler, deterministic scene engine, and fifteen registered scenes, including the first Developer Signature, Project constellation, Craft ring, Delivery loop, Narrative, Quiet craft, Contribution city, Reactor, and System weather. All fifteen support the `survey` pack, and Reactor also supports `orbital`, `spectral`, and `terminal`; pack grids render dimmed behind readings.
 - [Developer Signature](docs/SIGNATURE_SCENE.md) renders the complete validated synthetic C0 Lens projection through the static generator. It supports `none | ambient`, prints every exact axis reading and the complete coverage/privacy/freshness context, and stays still when stale. Its Gallery evidence is Derived with a separate Stale state. The rebuilt Action delivers the same paired artifacts. Signature has no hosted endpoint or selectable Studio scene. The [CI receipt](docs/SIGNATURE_EVIDENCE.md) records its merged source, 312 geometry cases, 14 playback/control rows and verified delivery.
 - [Stories](docs/STORY_RECORDING.md) play a repository's real Git history as an island that grows: the summit is the first commit, a contour is a step of time, a direction is a place in the file tree and a silence is a cliff. Type the name of any public repository and your own browser reads it from GitHub, with no sign-in and no key, and says so when a long history is only partly read; the link you send shows its island. Ten histories are recorded in full, from CPython's 1990 to this project's 2026; the page can also raise an island from a clone on your own computer, and nothing is uploaded. Every moment from Git opens its source.
 - Dark and light bundles can be rendered from one fetch, with exact artifact validation and SHA-256 manifests.
@@ -97,6 +101,8 @@ Registered scenes use their canonical model as a deterministic visual seed, but 
 | Project constellation | Up to 12 lens repositories as numbered orbital bodies sized by a selectable basis, with exact ledger readings and language colours | static-only `scene-constellation.svg` |
 | Craft ring | Classified commit themes as a nine-segment hatched iris with exact shares, labelled empty roles, and derived coverage/privacy context | static-only `scene-craft-ring.svg` |
 | Delivery loop | Five-station delivery loop with only the merged sample observed, censoring stated, and four unobserved sockets labelled | static-only `scene-delivery-loop.svg` |
+| Narrative | Up to three Developer Lens statements, each printed with its own limitation and a derived label | static-only `scene-narrative.svg` |
+| Quiet craft | Exact test, docs, refactor and chore commit shares as four maintenance bays on one 0 to 1 scale | static-only `scene-quiet-craft.svg` |
 | Cadence | Contribution share by UTC weekday, window-scoped | static-only `cadence.svg` |
 | Releases | Latest published release per curated project, absence stated | static-only `releases.svg` |
 | Delivery | Scoped public PR-flow evidence with unavailable benchmarks stated | static-only `delivery.svg`, `delivery.json` |
@@ -108,9 +114,9 @@ Daily contribution density uses copper at 1–200, gold at 201–700 and violet 
 ## v0.4.0 highlights
 
 - **Truthful last-good resilience.** Eligible public hosted responses may reuse a validated representation for seven days during a supported anonymous-GitHub failure. The response is visibly stale, timestamped, and short-cached. Cold, expired, token-backed, synthetic, or mismatched requests never borrow it.
-- **Contribution fidelity.** GitHub’s Sunday-row dates and exact daily counts are preserved, and an open final UTC day no longer erases a continuing streak. The density display applies the documented absolute count bands.
+- **Contribution fidelity.** GitHub’s Sunday-row dates and supplied intensity levels are preserved, and an open final UTC day no longer erases a continuing streak. The absolute count bands came after this release.
 - **One snapshot, two schemes.** Static dark/light outputs share the same source time and window while keeping independent manifests.
-- **Readability and product clarity.** The Studio distinguishes hosted routes, static cards, source distribution, and optional design explanations.
+- **Readability and product clarity.** The landing page distinguishes hosted routes, static cards, source distribution, and optional design explanations.
 - **Bounded research bridge.** A pinned Developer Lens C0 trial records a baseline/candidate result and unsupported claims without turning research into profile evidence.
 
 ## Try it
@@ -136,7 +142,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. Run the complete local gate with:
+Open the address it prints, normally `http://localhost:5173`. Run the complete local gate with:
 
 ```bash
 npm run check
@@ -198,7 +204,7 @@ Near-term work is evidence-gated:
 
 1. finish proving which SVG motion backend works through GitHub README `<img>` rendering before differentiating the compatibility motion profiles;
 2. extend adoption of the shipped CSS/SMIL compiler while preserving frame-zero and reduced-motion invariants (#126 and remaining card work under #111);
-3. qualify and extend the thirteen registered instruments, maps, signatures and scenes without letting aesthetics imply facts (#111);
+3. qualify and extend the fifteen registered instruments, maps, signatures and scenes without letting aesthetics imply facts (#111);
 4. keep Developer Lens C1 publication blocked on owner decision Q-9; when authorized, accept only product-owned schemas with visible coverage, privacy class, limitations, and freshness or expiry;
 5. accept Lab research findings only through product-owned schemas with pinned provenance, decision vocabulary, limitations, and unsupported claims; do not invent coverage or expiry fields that the finding contract does not define;
 6. keep hosted data public-only, keep usage measurement to the Pulseboard SDK's disclosed categories on the HTML pages only, and never send typed handles, repository names or URLs;
@@ -226,12 +232,12 @@ CommitAtlas does not invent a global developer rank, language proficiency, CI re
 Static config v1 accepts `scenes: []`, `scenePack: "survey"`, and optional
 bounded `identity` text. Defaults preserve existing card artifacts. The registered
 scenes are `evidence-coverage`, `activity-terrain`, `chronograph`, `lifecycle-map`,
-`identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, `delivery-loop`, and `system-weather`. All currently require `scenePack: "survey"`.
+`identity-beacon`, `nebula`, `contribution-city`, `reactor`, `signature`, `constellation`, `craft-ring`, `delivery-loop`, `narrative`, `quiet-craft`, and `system-weather`. All currently require `scenePack: "survey"`.
 The first four accept `none | subtle | ambient`; Identity Beacon accepts
-`none | ambient | cinematic` and requires `identity`; Nebula, Signature, Constellation, Craft ring, and Delivery loop accept `none | ambient`;
+`none | ambient | cinematic` and requires `identity`; Nebula, Signature, Constellation, Craft ring, Delivery loop, Narrative, and Quiet craft accept `none | ambient`;
 Contribution city accepts all four profiles; Reactor accepts `none | subtle | ambient` and also
 renders under `orbital`, `spectral`, and `terminal` packs; System weather accepts `none | subtle | ambient`.
-Signature, Constellation, Craft ring, and Delivery loop require a complete validated C0 projection through a tracked `lens.path`;
+Signature, Constellation, Craft ring, Delivery loop, Narrative, and Quiet craft require a complete validated C0 projection through a tracked `lens.path`;
 Constellation optionally selects its basis with `SceneInputs.lensBasis` (`attention`, `flow`, or
 `continuity`; default `attention`). Missing or expired input yields an explicit unavailable composition.
 C1 input remains rejected under Q-9 No.
@@ -251,6 +257,10 @@ The Signature path is implemented in the shared static/Action source; its
 ```json
 { "scenes": ["evidence-coverage"], "scenePack": "survey" }
 ```
+
+Several scenes can also share one image. `compositions` places registered scenes on a named layout
+(`pair`, `hero-pair`, `quad`, `stack` or `column`) and writes `scene-<composition-id>.svg`; see
+[Scene compositions](docs/STATIC_GENERATOR_PLAN.md#scene-compositions).
 
 Add these fields to an existing complete config. Update any exact consumer
 artifact allowlist with selected `scene-<id>.svg` names and, when `reducedMotion` is enabled,
