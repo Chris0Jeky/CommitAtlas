@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   renderActivityCard, renderAtlasCard, renderContributionBreakdownCard, renderLanguagesCard,
-  renderReleasesCard, renderRhythmCard, renderStreakCard, themes,
+  renderProfileCard, renderReleasesCard, renderRhythmCard, renderStreakCard, themes,
 } from "../dist/index.js";
 
 const window = { from: "2025-12-29", to: "2026-12-28", days: 365 };
@@ -56,6 +56,23 @@ test("the notes at the foot of Breakdown and Rhythm stay inside the panel", () =
 test("the Rhythm trend keeps its comparison at every width", () => {
   const busy = { ...rhythm, trend: { ...trend, recent28Days: 3520, changePercent: -1.1, direction: "down" } };
   for (const width of [480, 720]) assert.match(renderRhythmCard(busy, { width }), />3,520 recent contributions · -1\.1% vs prior 28 ?d(?:ays)?</);
+});
+
+test("the basis label fits its box on the Breakdown card", () => {
+  for (const [basis, label] of [["exact-counts", "EXACT COUNTS"], ["public-profile-percentages", "PUBLIC PROFILE %"]]) {
+    const card = renderContributionBreakdownCard({ ...breakdown, basis });
+    const [, x, width] = card.match(/<rect x="([\d.]+)" y="31" width="([\d.]+)" height="22"/);
+    const [, centre] = card.match(new RegExp(`<text x="([\\d.]+)" y="46"[^>]*>${label}<`));
+    // 0.602 em is the advance of DejaVu Sans Mono and Menlo; the label is tracked out by 0.1 em.
+    const half = label.length * 10 * 0.702 / 2;
+    assert.ok(centre - half >= Number(x) + 4 && Number(centre) + half <= Number(x) + Number(width) - 4, label);
+    assert.equal(Number(x) + Number(width), 720 - 34);
+  }
+});
+
+test("the narrow Profile card prints its five labels whole", () => {
+  const card = renderProfileCard({ name: "A", login: "a", repositories: 1, followers: 1, following: 1, contributions: 1, stars: 1 }, { width: 480 });
+  for (const label of ["Repositories", "Followers", "Following", "Contributions", "Stars"]) assert.ok(card.includes(`>${label}</text>`), label);
 });
 
 const swatches = card => [...card.matchAll(/<rect x="[\d.]+" y="[\d.]+" width="8" height="8" fill="([^"]+)"/g)].map(([, fill]) => fill);
