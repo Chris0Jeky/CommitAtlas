@@ -15,6 +15,10 @@ export type {
   SceneInputs, RenderContext, SceneDefinition, SceneUnavailable, ScenePack, BudgetClass,
   SceneRenderResult, PublicLensProjection, PublicDemoLensContext, SceneLensProjection, PublicDemoCoverage, LensBasis, ResearchFindingProjection, IdentityConfig,
 } from "./scene.js";
+export { renderComposition, validateComposition } from "./composition.js";
+export { COMPOSITION_LAYOUTS, compositionSlotCount } from "./composition-document.js";
+export type { SceneComposition, CompositionSlot, CompositionContext, CompositionRenderResult } from "./composition.js";
+export type { CompositionLayout, CompositionSlotResult } from "./composition-document.js";
 export { MotionPlan } from "./motion/compiler.js";
 export { MOTION_PRIMITIVES } from "./motion/types.js";
 export type { MotionApplication, MotionParameterMap, MotionPlanOptions, MotionBinding, CompiledMotionPlan } from "./motion/types.js";
@@ -24,6 +28,7 @@ export {
   README_MOTION_INTERVAL_MS, ENTRANCE_MIN_DELAY_MS, SUBTLE_MAX_DURATION_MS, MOTION_TIMINGS,
 } from "./motion/profile.js";
 export type { MotionProfile, MotionBackend, MotionTarget, MotionFamily, MotionBudgetClass } from "./motion/profile.js";
+import { estimateTextWidth, fitReleaseTag, fitText, fitTextSize, textClusters } from "./text-fit.js";
 import { cardMotion, measureCardAmbientMotion, type CardMotionKind } from "./card-motion.js";
 import { escapeXml, themes, type SvgTheme, type ThemeName } from "./theme.js";
 import type { MotionProfile, MotionBackend, MotionTarget } from "./motion/profile.js";
@@ -387,6 +392,8 @@ const MAX_DISPLAY_CALENDAR_DAYS = 365;
  * is 24 apostrophes at `&apos;` each: 144 bytes per label.
  */
 const MAX_WINDOW_LABEL_LENGTH = 24;
+/** Accessible names keep a full GitHub display name, repository or tag; visible text is fitted. */
+const MAX_NAME_LENGTH = 64;
 /** Rhythm levels are a five-value enum whose longest member (`relentless`) is 10 characters. */
 const MAX_RHYTHM_LEVEL_LENGTH = 24;
 /** The canonical rhythm basis sentence is 79 characters; the cap leaves room without unbounded growth. */
@@ -423,6 +430,11 @@ export function formatNumber(value: number | undefined, compact = true): string 
     return Number(compactMillions) >= 1_000 ? "1B" : `${compactMillions}M`;
   }
   return `${(number / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B`;
+}
+
+/** `1 day`, `2 days`: the noun follows the number, so a first contribution reads as one. */
+function counted(value: number, noun: string, compact = false, plural = `${noun}s`): string {
+  return `${formatNumber(value, compact)} ${Math.round(finite(value)) === 1 ? noun : plural}`;
 }
 
 function finite(value: number | undefined, fallback = 0): number {
@@ -791,13 +803,17 @@ function finishCardMotion(output: string, motion: ReturnType<typeof cardMotion> 
 
 export function renderProfileCard(data: ProfileCardData, options?: RenderOptions): string {
   const rawLogin = String(data.login ?? "").replace(/^@/, "").trim();
-  const name = truncateText(String(data.name ?? "").trim() || rawLogin || "GitHub user", 30);
+  const fullName = truncateText(String(data.name ?? "").trim() || rawLogin || "GitHub user", MAX_NAME_LENGTH);
   const hasDetails = Boolean(String(data.bio ?? "").trim() || String(data.location ?? "").trim() || data.website);
   const o = optionsFor(
-    options, hasDetails ? 220 : 190, `${name} profile`, `GitHub profile for ${name}.`, 180, 320,
+    options, hasDetails ? 220 : 190, `${fullName} profile`, `GitHub profile for ${fullName}.`, 180, 320,
   ); const t = o.theme; const width = o.width;
-  const login = truncateText(rawLogin, 32);
-  const bio = truncateText(data.bio ?? "", 78);
+  // Everything beside the avatar shares one column, from its right edge to the panel's inner margin.
+  const column = width - 112 - 34;
+  const nameSize = fitTextSize(fullName, column, [24, 21, 18, 16], { weight: 750 });
+  const name = fitText(fullName, column, { size: nameSize, weight: 750 });
+  const login = fitText(rawLogin, column - 13, { size: 13 });
+  const bio = data.bio ? fitText(data.bio, column, { size: 13 }) : "";
   const compact = o.height < 200;
   const bioY = compact && data.location ? 94 : 103;
   const locationY = compact ? 110 : 127;
@@ -810,10 +826,10 @@ export function renderProfileCard(data: ProfileCardData, options?: RenderOptions
   out += panel(16, 16, width - 32, o.height - 32, t);
   out += ambient.fragment;
   out += sourceMarker(data.source, data.dataState, 34, 31, t, "start");
-  out += `<circle cx="64" cy="73" r="31" fill="${t.accent}"/><text x="64" y="82" fill="${t.background}" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="24" font-weight="800" text-anchor="middle">${escapeXml(([...name][0] ?? "?").toUpperCase())}</text>`;
-  out += text(112, 54, name, 24, t.text, 750) + text(112, 77, `@${login}`, 13, t.muted);
+  out += `<circle cx="64" cy="73" r="31" fill="${t.accent}"/><text x="64" y="82" fill="${t.background}" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="24" font-weight="800" text-anchor="middle">${escapeXml((textClusters(name)[0] ?? "?").toUpperCase())}</text>`;
+  out += text(112, 54, name, nameSize, t.text, 750) + text(112, 77, `@${login}`, 13, t.muted);
   if (bio) out += text(112, bioY, bio, 13, t.text);
-  if (data.location) out += text(112, locationY, `⌖ ${truncateText(data.location, 35)}`, 12, t.muted);
+  if (data.location) out += text(112, locationY, `⌖ ${fitText(data.location, column - 20, { size: 12 })}`, 12, t.muted);
   const possibleStats: readonly (readonly [string, number | undefined])[] = [
     ["Repositories", data.repositories], ["Followers", data.followers], ["Following", data.following],
     ["Contributions", data.contributions], ["Stars", data.stars],
@@ -823,10 +839,10 @@ export function renderProfileCard(data: ProfileCardData, options?: RenderOptions
     return value !== undefined && Number.isFinite(value) && value >= 0;
   });
   const statY = o.height - 31; const statWidth = (width - 64) / Math.max(1, stats.length);
+  const labelSize = Math.min(11, ...stats.map(([label]) => fitTextSize(label, statWidth - 6, [11, 10], {})));
   stats.forEach(([label, value], index) => {
     const x = 32 + statWidth * index;
-    const visibleLabel = width < 560 ? truncateText(label, 10) : label;
-    out += text(x, statY - 13, formatNumber(finite(value)), 18, t.text, 750) + text(x, statY + 5, visibleLabel, 11, t.muted);
+    out += text(x, statY - 13, formatNumber(finite(value)), 18, t.text, 750) + text(x, statY + 5, fitText(label, statWidth - 6, { size: labelSize }), labelSize, t.muted);
   });
   if (data.website) out += link("Website ↗", data.website, width - 93, 34, t);
   return finishCardMotion(out + `</g>` + svgEnd(), ambient);
@@ -853,10 +869,10 @@ export function renderStreakCard(data: StreakCardData, options?: RenderOptions):
   const longestKnown = Number.isFinite(data.longest);
   const currentCount = finite(data.current);
   const currentValue = currentKnown ? `${formatNumber(currentCount, false)}${currentOpen ? "+" : ""}` : "unavailable";
-  const longestText = longestKnown ? `${formatNumber(finite(data.longest), false)} days` : "Longest unavailable";
+  const longestText = longestKnown ? counted(finite(data.longest), "day") : "Longest unavailable";
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
   const currentClause = currentKnown
-    ? `Current streak: ${currentOpen ? "at least " : ""}${formatNumber(currentCount, false)} days${currentThrough ? ` through ${currentThrough}` : ""}`
+    ? `Current streak: ${currentOpen ? "at least " : ""}${counted(currentCount, "day")}${currentThrough ? ` through ${currentThrough}` : ""}`
     : "current streak unavailable";
   const longestClause = longestKnown
     ? `Longest observed in the ${windowLabel}: ${longestText}`
@@ -873,17 +889,18 @@ export function renderStreakCard(data: StreakCardData, options?: RenderOptions):
   out += ambient.fragment;
   out += sourceMarker(data.source, data.dataState, width - 34, 31, t);
   out += numeral(34, 48, 1, "CONTRIBUTION STREAK", t);
+  const dayNoun = currentCount === 1 ? "day" : "days";
   const currentLabel = !currentKnown
     ? "current streak unavailable"
     : currentCount <= 0
       ? "no current streak"
-      : throughPriorDay ? `days · through ${currentThrough}`
-        : currentOpen ? "days current · at least" : data.boundary ? "days current" : "days in returned window";
+      : throughPriorDay ? `${dayNoun} · through ${currentThrough}`
+        : currentOpen ? `${dayNoun} current · at least` : data.boundary ? `${dayNoun} current` : `${dayNoun} in returned window`;
   out += text(34, 94, currentValue, 46, t.accent, 800) + text(34, 116, currentLabel, throughPriorDay ? 10 : 12, t.text, 600);
   out += `<line x1="${width / 2}" y1="38" x2="${width / 2}" y2="${o.height - 38}" stroke="${t.border}"/>`;
   out += text(width / 2 + 28, personalBestY, `Longest in ${windowLabel}`, 12, t.muted) + text(width / 2 + 28, longestY, longestText, 24, t.text, 750);
   const totalLabel = Number.isFinite(data.total) ? `Total ${formatNumber(finite(data.total))}` : "Total unavailable";
-  const activeDaysLabel = Number.isFinite(data.activeDays) ? `${formatNumber(finite(data.activeDays))} active days` : "Active days unavailable";
+  const activeDaysLabel = Number.isFinite(data.activeDays) ? counted(finite(data.activeDays), "active day", true) : "Active days unavailable";
   out += text(width / 2 + 28, statusY, `${totalLabel} · ${activeDaysLabel}`, 11, t.muted);
   const historyLabel = width < 560
     ? "Earlier history not observed"
@@ -899,7 +916,7 @@ export function renderActivityCard(data: ActivityCardData, options?: RenderOptio
   const o = optionsFor(options, 220, "Contribution activity", "A compact contribution activity map with text labels for accessible status.", 180, 280);
   const t = o.theme; const width = o.width;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
-  const accessibleDescription = `${metadata.description} ${CONTRIBUTION_DENSITY_DESCRIPTION} Displayed calendar: ${reading.from} to ${reading.to}, ${reading.observed} observed days, at most the latest 365 calendar days. Contributions by date, chronologically: ${reading.description || "unavailable"}`;
+  const accessibleDescription = `${metadata.description} ${CONTRIBUTION_DENSITY_DESCRIPTION} Displayed calendar: ${reading.from} to ${reading.to}, ${counted(reading.observed, "observed day")}, at most the latest 365 calendar days. Contributions by date, chronologically: ${reading.description || "unavailable"}`;
   const grid = calendarGrid(days);
   const columns = grid.columns;
   const gap = 2;
@@ -923,13 +940,13 @@ export function renderActivityCard(data: ActivityCardData, options?: RenderOptio
   const headlineTotal = suppliedTotalUnknown ? Number.NaN
     : data.total !== undefined && !cropped ? data.total
       : reading.total ?? Number.NaN;
-  const contributionsLabel = Number.isFinite(headlineTotal) ? `${formatNumber(headlineTotal)} contributions` : "Total unavailable";
+  const contributionsLabel = Number.isFinite(headlineTotal) ? counted(headlineTotal, "contribution", true) : "Total unavailable";
   out += text(width - 34, 50, contributionsLabel, 12, t.text, 600, "end");
   out += `<g aria-hidden="true">${renderContributionCells(grid.cells.map(({ day, column, row }) => ({ date: day.date, count: day.count, x: start + column * (cell + gap), y: top + row * (cell + 2) })), cell, t, "activity-cell")}</g>`;
   out += ambient.fragment;
   const bottom = top + gridHeight;
   out += mono(start, bottom + 15, `${reading.from} — ${reading.to}`, 9.5, t.muted, 500, "start", 0);
-  out += mono(width - 36, bottom + 15, `${reading.observed} observed days`, 9.5, t.muted, 500, "end", 0);
+  out += mono(width - 36, bottom + 15, counted(reading.observed, "observed day"), 9.5, t.muted, 500, "end", 0);
   out += densityKey(start, bottom + 25, width - 80, t, 9.5);
   return finishDensityCard(out + `</g>` + svgEnd(), ambient);
 }
@@ -978,7 +995,7 @@ export function renderContributionBreakdownCard(
   const windowFrom = windowFromKnown ? truncateText(data.window.from, MAX_WINDOW_LABEL_LENGTH) : "unavailable";
   const windowTo = windowToKnown ? truncateText(data.window.to, MAX_WINDOW_LABEL_LENGTH) : "unavailable";
   const windowDaysKnown = Number.isFinite(data.window.days);
-  const windowDaysText = windowDaysKnown ? `${formatNumber(data.window.days, false)} days` : "window unavailable";
+  const windowDaysText = windowDaysKnown ? counted(data.window.days, "day") : "window unavailable";
   const basisDescription = publicProfileMix
     ? `GitHub public-profile percentages from calendar-year profile views; these are not exact counts and are not scoped to the requested ${windowDaysKnown ? `${formatNumber(data.window.days, false)}-day` : "unavailable"} contribution-calendar window`
     : `exact categorized counts for ${windowFrom} to ${windowTo}, ${windowDaysText}`;
@@ -990,8 +1007,9 @@ export function renderContributionBreakdownCard(
   out += cardCompatibilityStyle(options) + ambient.compiled.style + `<g class="card-enter">`;
   out += panel(16, 16, width - 32, o.height - 32, t);
   out += numeral(34, 48, 1, "CONTRIBUTION BREAKDOWN", t);
-  out += `<rect x="${width - 150}" y="31" width="116" height="22" fill="${t.background}" stroke="${t.border}"/>`;
-  out += mono(width - 92, 46, basisLabel, 10, data.basis === "public-profile-percentages" ? t.warning : t.positive, 600, "middle", 0.1);
+  const basisWidth = Math.ceil(estimateTextWidth(basisLabel, { size: 10, mono: true, tracking: 0.1 })) + 16;
+  out += `<rect x="${width - 34 - basisWidth}" y="31" width="${basisWidth}" height="22" fill="${t.background}" stroke="${t.border}"/>`;
+  out += mono(width - 34 - basisWidth / 2, 46, basisLabel, 10, data.basis === "public-profile-percentages" ? t.warning : t.positive, 600, "middle", 0.1);
   out += sourceMarker(data.source, data.dataState, width - 34, 70, t);
   const scopeLabel = publicProfileMix
     ? width < 480 ? "Profile activity mix · not window-scoped" : "GitHub profile activity mix · not window-scoped"
@@ -1018,11 +1036,11 @@ export function renderContributionBreakdownCard(
     out += mono(width - 34, y + 9, breakdownValue(value, data.basis), 10, t.text, 600, "end", 0.04);
   });
   out += ambient.fragment;
-  out += `<line x1="34" y1="190" x2="${width - 34}" y2="190" stroke="${t.border}"/>`;
+  out += `<line x1="34" y1="181" x2="${width - 34}" y2="181" stroke="${t.border}"/>`;
   const footer = publicProfileMix
     ? width < 600 ? "Annual profile % · not window-scoped" : "Annual profile-view percentages · exact window counts unavailable"
     : width < 520 ? "Exact categorized counts · normalized bars" : "Categorized exact counts · bars normalized to categorized total";
-  out += mono(34, 208, footer, 9.5, t.muted, 500, "start", 0.06);
+  out += mono(34, 196, footer, 9.5, t.muted, 500, "start", 0.06);
   return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
@@ -1030,7 +1048,7 @@ function rhythmTrendLabel(trend: RhythmCardData["trend"]): string {
   if (trend.direction === "unavailable") return "Trend unavailable";
   // formatNumber maps NaN and Infinity to 0. An unknown recent window is not zero contributions.
   const recent = Number.isFinite(trend.recent28Days)
-    ? `${formatNumber(trend.recent28Days, false)} recent contributions`
+    ? counted(trend.recent28Days, "recent contribution")
     : "recent contributions unavailable";
   if (trend.direction === "new") return `${recent} · new activity`;
   if (trend.direction === "flat") return `${recent} · flat vs prior 28 days`;
@@ -1062,11 +1080,11 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
   const level = truncateText(data.rhythm.level, MAX_RHYTHM_LEVEL_LENGTH);
   const basis = truncateText(data.rhythm.basis, MAX_RHYTHM_BASIS_LENGTH);
   const streakKnown = Number.isFinite(data.currentStreak);
-  const current = formatNumber(finite(data.currentStreak), false);
+  const current = counted(finite(data.currentStreak), "day");
   const open = data.currentStreakBoundary === "open";
   const currentThrough = isValidIsoDate(data.currentStreakThrough) ? data.currentStreakThrough : null;
   const throughPriorDay = currentThrough && currentThrough !== data.window.to;
-  const streakText = open ? `at least ${current} days · OPEN` : `${current} days · CLOSED`;
+  const streakText = open ? `at least ${current} · OPEN` : `${current} · CLOSED`;
   const streakBoundedText = open ? "open at the returned-window boundary" : "closed within the returned window";
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
   const densityKnown = Number.isFinite(data.density);
@@ -1080,7 +1098,7 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
   const levelClause = scoreKnown ? `, ${level}` : "";
   const densityClause = densityKnown ? `Density ${densityPercent} percent` : "density unavailable";
   const activeDaysClause = activeDaysKnown
-    ? `${formatNumber(data.activeDays, false)} active days`
+    ? counted(data.activeDays, "active day")
     : "active days unavailable";
   const windowClause = windowDaysKnown
     ? `${formatNumber(data.window.days, false)}-day window`
@@ -1118,7 +1136,13 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
   const trendMax = Math.max(1, ...buckets);
   out += `<line x1="${compact ? 28 : 370}" y1="${compact ? 174 : 65}" x2="${width - 28}" y2="${compact ? 174 : 65}" stroke="${t.border}"/>`;
   out += text(trendX, trendTop, "WEEKLY RHYTHM", 10, t.muted, 700);
-  out += text(trendX, trendTop + 17, truncateText(rhythmTrendLabel(data.trend), compact ? 54 : 50), 10, t.text, 550);
+  const trendLabel = rhythmTrendLabel(data.trend);
+  const trendStyle = { size: 10, weight: 550 };
+  // Shorter wordings, never a number cut in half: the comparison outlives the count beside it.
+  const shortTrend = trendLabel.replace("prior 28 days", "prior 28d");
+  const visibleTrend = [trendLabel, shortTrend, shortTrend.replace(/ contributions?/, ""), shortTrend.split(" · ").at(-1)!]
+    .find(label => estimateTextWidth(label, trendStyle) <= trendWidth) ?? shortTrend;
+  out += text(trendX, trendTop + 17, fitText(visibleTrend, trendWidth, trendStyle), 10, t.text, 550);
   const baseline = compact ? 264 : 166;
   const gap = 4;
   const barWidth = Math.max(4, (trendWidth - Math.max(0, buckets.length - 1) * gap) / Math.max(1, buckets.length));
@@ -1128,13 +1152,14 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
     const x = trendX + index * (barWidth + gap);
     out += `<rect x="${x.toFixed(2)}" y="${(baseline - height).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${height.toFixed(2)}" rx="3" fill="${value > 0 ? t.accent : t.background}"/>`;
   });
-  out += mono(34, o.height - 11, "COMMITATLAS CONSISTENCY · NOT A GITHUB RANK", 9.5, t.muted, 500, "start", 0.06);
+  out += mono(34, o.height - 24, "COMMITATLAS CONSISTENCY · NOT A GITHUB RANK", 9.5, t.muted, 500, "start", 0.06);
   return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
 
 export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOptions): string {
   const o = optionsFor(options, 230, "Languages", "Programming languages used across GitHub repositories.", 190, 320); const t = o.theme; const width = o.width;
   const languages = data.languages.slice(0, 8);
+  const colours = [...t.languagePalette, ...t.languageExtras];
   const hasBytes = data.languages.some((item) => Number.isFinite(item.bytes));
   const hasPercentages = data.languages.some((item) => Number.isFinite(item.percentage));
   const everyByteItem = data.languages.length > 0 && data.languages.every((item) => Number.isFinite(item.bytes));
@@ -1166,18 +1191,27 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     const raw = percentageFor(item);
     if (raw === null) return;
     const segment = barW * Math.max(0, Math.min(100, raw)) / 100;
-    if (segment > 0) { out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${segment.toFixed(2)}" height="${barH}" fill="${safeColor(item.color, t.languagePalette[index % t.languagePalette.length])}"/>`; cursor += segment; }
+    if (segment > 0) { out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${segment.toFixed(2)}" height="${barH}" fill="${safeColor(item.color, colours[index]!)}"/>`; cursor += segment; }
   });
   out += ambient.fragment;
-  languages.forEach((item, index) => {
-    const raw = percentageFor(item);
-    const x = 34 + (index % 2) * (barW / 2); const y = 111 + Math.floor(index / 2) * 25;
-    const color = safeColor(item.color, t.languagePalette[index % t.languagePalette.length]);
-    const label = item.name ?? item.language ?? "Unknown language";
-    const share = raw === null ? "Languages unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
+  // The bar stops short of the edge when the caller sent only its largest languages. Say so, if
+  // there is a reading to compare with and a row left inside the panel.
+  const shares = languages.map(percentageFor);
+  const listed = shares.every((share): share is number => share !== null) ? shares.reduce((sum, share) => sum + share, 0) : 0;
+  const rowY = (index: number) => 111 + Math.floor(index / 2) * 25;
+  const saysRest = listed > 0 && 100 - listed >= 0.5 && languages.length < 8 && rowY(languages.length) <= o.height - 16 - 8;
+  const rows: readonly { readonly label: string; readonly raw: number | null; readonly color: string }[] = [
+    ...languages.map((item, index) => ({ label: item.name ?? item.language ?? "Unknown language", raw: shares[index]!, color: safeColor(item.color, colours[index]!) })),
+    ...(saysRest ? [{ label: "Not shown", raw: 100 - listed, color: t.track }] : []),
+  ];
+  if (saysRest) out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${(barX + barW - cursor).toFixed(2)}" height="${barH}" fill="${t.track}"/>`;
+  rows.forEach(({ label, raw, color }, index) => {
+    const x = 34 + (index % 2) * (barW / 2); const y = rowY(index);
+    const share = raw === null ? "unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
+    const labelWidth = barW / 2 - 10 - 16 - 8 - estimateTextWidth(share, { size: 10, mono: true, tracking: 0.04 });
     // Square swatch, not a disc: it matches the density cell so the two surfaces read as one
     // system, and a square survives at the sizes a README actually renders at.
-    out += `<rect x="${x + 1}" y="${y - 8}" width="8" height="8" fill="${color}"/>` + text(x + 16, y, truncateText(label, 19), 11.5, t.text, 600) + mono(x + barW / 2 - 10, y, share, 10, t.muted, 500, "end", 0.04);
+    out += `<rect x="${x + 1}" y="${y - 8}" width="8" height="8" fill="${color}"/>` + text(x + 16, y, fitText(label, labelWidth, { size: 11.5, weight: 600 }), 11.5, t.text, 600) + mono(x + barW / 2 - 10, y, share, 10, t.muted, 500, "end", 0.04);
   });
   return finishCardMotion(out + `</g>` + svgEnd(), ambient);
 }
@@ -1200,16 +1234,17 @@ export function renderProjectBoard(data: ProjectBoardData, options?: RenderOptio
   if (projects.length < totalProjects) out += text(width - 24, 34, `${projects.length} of ${totalProjects} shown`, 11, t.muted, 500, "end");
   projects.forEach((project, index) => {
     const col = index % columns; const row = Math.floor(index / columns); const x = 24 + col * (cardWidth + 12); const y = 50 + row * 90;
-    const ciColor = statusColor(project.ci, t); const projectName = truncateText(project.name, 25);
+    const ciColor = statusColor(project.ci, t); const projectName = fitText(project.name, cardWidth - 14 - 34, { size: 15, weight: 700 });
     const ciState = ["passing", "failing", "pending", "stale", "unavailable", "unconfigured"].includes(project.ci) ? project.ci : "unknown";
     out += `<g data-ci-state="${ciState}">`;
     out += panel(x, y, cardWidth, 78, t);
     out += text(x + 14, y + 23, projectName, 15, t.text, 700);
     out += text(x + 14, y + 43, `${lifecycleLabel(project.lifecycle)} · CI ${statusLabel(project.ci)}`, 11, t.muted, 550);
     out += `<circle cx="${x + cardWidth - 19}" cy="${y + 20}" r="5" fill="${ciColor}"/>`;
-    if (project.version) out += text(x + 14, y + 64, truncateText(project.version, 15), 11, t.muted);
     // A zero-star chip is noise, not signal — the corner stays empty until there is a count worth showing.
-    if (Number.isFinite(project.stars) && (project.stars as number) > 0) out += text(x + cardWidth - 14, y + 64, `★ ${formatNumber(finite(project.stars))}`, 11, t.muted, 500, "end");
+    const stars = Number.isFinite(project.stars) && (project.stars as number) > 0 ? `★ ${formatNumber(finite(project.stars))}` : "";
+    if (project.version) out += text(x + 14, y + 64, fitReleaseTag(project.version, cardWidth - 28 - (stars ? 12 + estimateTextWidth(stars, { size: 11 }) : 0), { size: 11 }), 11, t.muted);
+    if (stars) out += text(x + cardWidth - 14, y + 64, stars, 11, t.muted, 500, "end");
     out += `</g>`;
   });
   out += ambient.fragment;
@@ -1330,7 +1365,7 @@ export function renderCadenceCard(data: CadenceCardData, options?: RenderOptions
     out += mono(x + barWidth / 2, baseline - barHeight - 7, `${share.toFixed(1).replace(/\.0$/, "")}%`, 10, isBusiest ? t.text : t.muted, 550, "middle", 0.04);
     out += mono(x + barWidth / 2, baseline + 16, WEEKDAY_LABELS[index], 10, t.muted, 550, "middle");
   });
-  const totalLabel = totalOverflowed ? "NORMALIZED FINITE COUNTS" : `${formatNumber(total)} CONTRIBUTIONS`;
+  const totalLabel = totalOverflowed ? "NORMALIZED FINITE COUNTS" : counted(total, "CONTRIBUTION", true, "CONTRIBUTIONS");
   const footerLabel = width < 560
     ? `SHARE OF ${totalLabel} · UTC · WINDOW-SCOPED`
     : `SHARE OF ${totalLabel} · UTC DAY BOUNDARIES · WINDOW-SCOPED`;
@@ -1380,20 +1415,20 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
   const o = optionsFor(options, rowsHeight, "Latest releases", "The most recent published release per curated project, newest first.", rowsHeight, 420); const t = o.theme; const width = o.width;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
   const absenceSentence = absentCount > 0
-    ? ` ${absentCount} of ${observed} observed curated projects have no published release observed.`
+    ? ` ${absentCount} of ${counted(observed!, "observed curated project")} ${absentCount === 1 ? "has" : "have"} no published release observed.`
     : "";
   const unavailableSentence = unavailableCount > 0 && total !== null
-    ? ` Release evidence was unavailable for ${unavailableCount} of ${total} curated projects.`
+    ? ` Release evidence was unavailable for ${unavailableCount} of ${counted(total, "curated project")}.`
     : "";
   const emptySentence = unavailableCount > 0 && observed === 0
-    ? `Release evidence was unavailable for all ${total} curated projects.`
+    ? `Release evidence was unavailable for ${total === 1 ? "the one curated project" : `all ${total} curated projects`}.`
     : unavailableCount > 0
-      ? `No published releases were observed for ${observed ?? valid.length} observed curated projects.${unavailableSentence}`
+      ? `No published releases were observed for ${counted(observed ?? valid.length, "observed curated project")}.${unavailableSentence}`
       : observed !== null
-        ? `No published releases were observed for ${observed} observed curated projects.`
+        ? `No published releases were observed for ${counted(observed, "observed curated project")}.`
         : "No published releases observed for the curated projects.";
   const accessibleDescription = releases.length
-    ? `${metadata.description} ${releases.map((release) => `${truncateText(release.project, 25)} ${truncateText(release.tag, 18)} on ${release.publishedAt.slice(0, 10)}`).join("; ")}.${absenceSentence}${unavailableSentence}`
+    ? `${metadata.description} ${releases.map((release) => `${truncateText(release.project, MAX_NAME_LENGTH)} ${truncateText(release.tag, MAX_NAME_LENGTH)} on ${release.publishedAt.slice(0, 10)}`).join("; ")}.${absenceSentence}${unavailableSentence}`
     : `${metadata.description} ${emptySentence}`;
   const ambient = releases.length === 0 ? undefined : standaloneCardMotion("releases", width, o.height, t,
     [releases.map((release) => [release.project, release.tag, release.publishedAt]), data.projectsObserved ?? null, data.projectsUnavailable ?? null],
@@ -1408,14 +1443,14 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
       const allUnavailable = observed === 0;
       out += text(34, 88, allUnavailable ? "Release evidence unavailable" : "No published releases in observed projects", 13, t.muted, 550);
       out += text(34, 112, allUnavailable
-        ? `${unavailableCount} of ${total} curated projects were not observed`
-        : `${unavailableCount} of ${total} release lookups unavailable`, 11, t.muted, 500);
+        ? `${unavailableCount} of ${counted(total!, "curated project")} ${unavailableCount === 1 ? "was" : "were"} not observed`
+        : `${unavailableCount} of ${counted(total!, "release lookup")} unavailable`, 11, t.muted, 500);
     } else {
       out += text(34, 92, "No published releases observed for the curated projects", 13, t.muted, 550);
     }
     const footer = [
-      absentCount > 0 ? `${absentCount} OF ${observed} OBSERVED PROJECTS HAVE NO PUBLISHED RELEASE` : null,
-      unavailableCount > 0 ? `${unavailableCount} OF ${total} RELEASE LOOKUPS UNAVAILABLE` : null,
+      absentCount > 0 ? `${absentCount} OF ${counted(observed!, "OBSERVED PROJECT", false, "OBSERVED PROJECTS")} ${absentCount === 1 ? "HAS" : "HAVE"} NO PUBLISHED RELEASE` : null,
+      unavailableCount > 0 ? `${unavailableCount} OF ${counted(total!, "RELEASE LOOKUP", false, "RELEASE LOOKUPS")} UNAVAILABLE` : null,
     ].filter((part): part is string => part !== null).join(" · ");
     if (footer) out += mono(34, o.height - 28, width < 560 ? truncateText(footer, 54) : footer, 9.5, t.muted, 550, "start", 0.08);
     return finishCardMotion(out + `</g>` + svgEnd(), ambient);
@@ -1425,13 +1460,18 @@ export function renderReleasesCard(data: ReleasesCardData, options?: RenderOptio
     const y = 88 + index * 34;
     if (index > 0) out += `<line x1="34" y1="${y - 22}" x2="${width - 34}" y2="${y - 22}" stroke="${t.border}"/>`;
     out += mono(34, y, release.publishedAt.slice(0, 10), 10, t.muted, 500, "start", 0.04);
-    out += text(128, y, truncateText(release.project, width < 560 ? 16 : 30), 13.5, t.text, 700);
-    out += mono(width - 34, y, truncateText(release.tag, width < 560 ? 12 : 18), 11, t.accent, 600, "end", 0.04);
+    // The project gets what it needs down to about half the row; the tag takes the rest.
+    const room = width - 34 - 128 - 16;
+    const nameStyle = { size: 13.5, weight: 700 };
+    const tagStyle = { size: 11, mono: true, tracking: 0.04 };
+    const tag = fitReleaseTag(release.tag, Math.max(room * 0.45, room - estimateTextWidth(release.project, nameStyle)), tagStyle);
+    out += text(128, y, fitText(release.project, room - estimateTextWidth(tag, tagStyle), nameStyle), 13.5, t.text, 700);
+    out += mono(width - 34, y, tag, 11, t.accent, 600, "end", 0.04);
   });
   if (ambient) out += ambient.fragment;
   const footer = [
-    absentCount > 0 ? `${absentCount} OF ${observed} OBSERVED PROJECTS HAVE NO PUBLISHED RELEASE` : null,
-    unavailableCount > 0 ? `${unavailableCount} OF ${total} RELEASE LOOKUPS UNAVAILABLE` : null,
+    absentCount > 0 ? `${absentCount} OF ${counted(observed!, "OBSERVED PROJECT", false, "OBSERVED PROJECTS")} ${absentCount === 1 ? "HAS" : "HAVE"} NO PUBLISHED RELEASE` : null,
+    unavailableCount > 0 ? `${unavailableCount} OF ${counted(total!, "RELEASE LOOKUP", false, "RELEASE LOOKUPS")} UNAVAILABLE` : null,
   ].filter((part): part is string => part !== null).join(" · ");
   if (footer) out += mono(34, o.height - 28, width < 560 ? truncateText(footer, 54) : footer, 9.5, t.muted, 550, "start", 0.08);
   return finishCardMotion(out + `</g>` + svgEnd(), ambient);
@@ -1925,8 +1965,6 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const canMove = densityCardMotionEnabled(data, days);
   const atlasMotionTarget = motionTargetFor(options);
   const ambient = densityMotion({ kind: "atlas", namespace: calendarNamespace("atlas", days, width, t, options), backend: atlasMotionTarget.backend, target: atlasMotionTarget.target, columns, pitch: cell + columnGap, left: heatmapLeft, top: heatmapTop, height: 7 * (cell + 2) - 2, width: heatmapActualWidth, frameWidth: width, ink: t.chrome }, options?.motion === "ambient" && canMove);
-  const name = truncateText(data.profile.name || data.profile.login || "GitHub user", narrow ? 22 : 30);
-  const login = truncateText(String(data.profile.login ?? "").replace(/^@/, ""), 32);
   const effectiveState = effectiveDataState(data.source, data.dataState);
   const sourceLabel = effectiveState === "synthetic-demo" ? "SYNTHETIC PREVIEW"
     : effectiveState === "partial" ? "PARTIAL SNAPSHOT"
@@ -1948,17 +1986,26 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   // formatNumber maps a missing length to 0. The header and the description share this gate.
   const windowDaysKnown = Number.isFinite(data.window.days);
   const windowDays = windowDaysKnown ? formatNumber(data.window.days, false) : "";
-  const windowSpan = windowDaysKnown ? `${windowDays} days` : "an unavailable window";
+  const windowSpan = windowDaysKnown ? counted(data.window.days, "day") : "an unavailable window";
+  const windowHeader = windowDaysKnown
+    ? windowFromKnown && windowToKnown ? `OBSERVED HISTORY · ${windowDays}D` : "OBSERVED HISTORY · dates unavailable"
+    : windowToKnown ? `unavailable · ${windowTo}` : "unavailable";
+  // The name shares its row with the source label, and the login with the observed window.
+  const headerRoom = (label: string, weight: number) => width - 22 - 56 - 14 - estimateTextWidth(label, { size: 9, weight });
+  const fullName = truncateText(data.profile.name || data.profile.login || "GitHub user", MAX_NAME_LENGTH);
+  const nameSize = fitTextSize(fullName, headerRoom(sourceLabel, 700), [18, 16, 14], { weight: 760 });
+  const name = fitText(fullName, headerRoom(sourceLabel, 700), { size: nameSize, weight: 760 });
+  const login = fitText(String(data.profile.login ?? "").replace(/^@/, ""), headerRoom(windowHeader, 550) - 11, { size: 10, weight: 550 });
   const rhythmLevel = truncateText(data.rhythm.level, MAX_RHYTHM_LEVEL_LENGTH);
   const currentStreakThrough = isValidIsoDate(data.currentStreakThrough) ? data.currentStreakThrough : null;
   const currentStreakLabel = currentStreakThrough && currentStreakThrough !== data.window.to
     ? `Streak to ${currentStreakThrough.slice(5)}`
     : "Current streak";
   const contributionText = Number.isFinite(data.total)
-    ? `${formatNumber(data.total, false)} contributions`
+    ? counted(data.total, "contribution")
     : "Total unavailable";
   const activeDayText = Number.isFinite(data.activeDays)
-    ? `${formatNumber(data.activeDays, false)} active days`
+    ? counted(data.activeDays, "active day")
     : "Active days unavailable";
   const densityText = Number.isFinite(data.density)
     ? `${finite(data.density).toFixed(1).replace(/\.0$/, "")}% density`
@@ -1969,8 +2016,11 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const longestStreakText = Number.isFinite(data.longestStreak)
     ? `${formatNumber(data.longestStreak, false)} day longest streak in the observed history`
     : "longest streak unavailable";
-  const calendarSummary = calendar.total === null ? "Calendar summary unavailable" : `${formatNumber(calendar.total, false)} contributions, ${calendar.active} active days, ${calendar.density!.toFixed(1)}% active-day density, ${calendar.average!.toFixed(1)} average per observed day, peak ${formatNumber(calendar.peak!.count, false)} on ${calendar.peak!.date}`;
-  const accessibleDescription = `${o.description} Observed history ${windowFrom} to ${windowTo}: ${contributionText} across ${windowSpan}; ${activeDayText}; ${densityText}; ${currentStreakText} and ${longestStreakText}. Earlier streak history is not observed. ${breakdownQualifier}: ${atlasBreakdownValue(data.breakdown.commits, data.breakdownBasis)} commits, ${atlasBreakdownValue(data.breakdown.pullRequests, data.breakdownBasis)} pull requests, ${atlasBreakdownValue(data.breakdown.reviews, data.breakdownBasis)} reviews, and ${atlasBreakdownValue(data.breakdown.issues, data.breakdownBasis)} issues. Rhythm is a CommitAtlas consistency score, not a GitHub rank. Displayed calendar ${calendar.from} to ${calendar.to}, ${calendar.observed} observed days, at most the latest 365 calendar days: ${calendarSummary}. ${CONTRIBUTION_DENSITY_DESCRIPTION} Contributions by month, with exact day=count readings: ${calendar.compactDescription || "unavailable"}`;
+  const calendarSummary = calendar.total === null ? "Calendar summary unavailable" : `${counted(calendar.total, "contribution")}, ${counted(calendar.active!, "active day")}, ${calendar.density!.toFixed(1)}% active-day density, ${calendar.average!.toFixed(1)} average per observed day, peak ${formatNumber(calendar.peak!.count, false)} on ${calendar.peak!.date}`;
+  const contributionType = (value: number, noun: string) => data.breakdownBasis === "exact-counts" && Number.isFinite(value)
+    ? counted(value, noun, true)
+    : `${atlasBreakdownValue(value, data.breakdownBasis)} ${noun}s`;
+  const accessibleDescription = `${o.description} Observed history ${windowFrom} to ${windowTo}: ${contributionText} across ${windowSpan}; ${activeDayText}; ${densityText}; ${currentStreakText} and ${longestStreakText}. Earlier streak history is not observed. ${breakdownQualifier}: ${contributionType(data.breakdown.commits, "commit")}, ${contributionType(data.breakdown.pullRequests, "pull request")}, ${contributionType(data.breakdown.reviews, "review")}, and ${contributionType(data.breakdown.issues, "issue")}. Rhythm is a CommitAtlas consistency score, not a GitHub rank. Displayed calendar ${calendar.from} to ${calendar.to}, ${counted(calendar.observed, "observed day")}, at most the latest 365 calendar days: ${calendarSummary}. ${CONTRIBUTION_DENSITY_DESCRIPTION} Contributions by month, with exact day=count readings: ${calendar.compactDescription || "unavailable"}`;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
   const stateLead = sourceDescriptionLead(effectiveState);
   const accessibleWithState = stateLead ? `${stateLead} ${accessibleDescription}` : accessibleDescription;
@@ -1978,17 +2028,14 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   out += (options?.motion === "ambient" || !canMove ? "" : atlasMotionStyle(options?.motion)) + ambient.compiled.style;
   out += `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="17" stroke="${t.border}"/>`;
   out += `<g class="atlas-enter"><circle cx="30" cy="32" r="16" fill="${t.accent}"/>`;
-  out += text(30, 38, ([...name][0] ?? "?").toUpperCase(), 16, t.background, 800, "middle");
-  out += text(56, 29, name, 18, t.text, 760) + text(56, 47, `@${login}`, 10, t.muted, 550);
+  out += text(30, 38, (textClusters(name)[0] ?? "?").toUpperCase(), 16, t.background, 800, "middle");
+  out += text(56, 29, name, nameSize, t.text, 760) + text(56, 47, `@${login}`, 10, t.muted, 550);
   const sourceColor = effectiveState === "synthetic-demo" || effectiveState === "partial" || effectiveState === "stale"
     ? t.warning
     : effectiveState === "unavailable"
       ? t.muted
       : data.source === "public-github" || data.source === "public-profile" ? t.positive : t.muted;
   out += text(width - 22, 28, sourceLabel, 9, sourceColor, 700, "end");
-  const windowHeader = windowDaysKnown
-    ? windowFromKnown && windowToKnown ? `OBSERVED HISTORY · ${windowDays}D` : "OBSERVED HISTORY · dates unavailable"
-    : windowToKnown ? `unavailable · ${windowTo}` : "unavailable";
   out += text(width - 22, 45, windowHeader, 9, t.muted, 550, "end");
   out += `</g><line x1="22" y1="62" x2="${width - 22}" y2="62" stroke="${t.border}"/>`;
 
@@ -2088,21 +2135,23 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
   const detailX = narrow ? 24 : Math.floor(width * .60);
   const detailY = narrow ? footerTop + 78 : footerTop;
   const languages = (data.languages ?? []).slice(0, 3);
+  const languageLines = Array.from({ length: 24 }, (_, step) => 160 - step * 5).map(room => languages.map((language) => {
+    const name = fitText(truncateText(language.name ?? language.language ?? "Other", 40), room, { size: 9, weight: 550 });
+    const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
+    return `${name} ${share}`;
+  }).join(" · "));
+  const languageLine = languageLines.find(line => estimateTextWidth(line, { size: 9, weight: 550 }) <= width - 22 - detailX) ?? languageLines.at(-1)!;
   out += text(detailX, detailY + 2, "PORTFOLIO SIGNALS", 10, t.muted, 700);
   out += languages.length > 0
-    ? text(detailX, detailY + 21, languages.map((language) => {
-        const name = truncateText(language.name ?? language.language ?? "Other", 10);
-        const share = Number.isFinite(language.percentage) ? `${finite(language.percentage).toFixed(0)}%` : "unavailable";
-        return `${name} ${share}`;
-      }).join(" · "), 9, t.text, 550)
+    ? text(detailX, detailY + 21, languageLine, 9, t.text, 550)
     : text(detailX, detailY + 21, "Languages unavailable", 9, t.muted, 550);
   const repositorySignal = Number.isFinite(data.profile.repositories)
-    ? `${formatNumber(data.profile.repositories, false)} repos`
+    ? counted(data.profile.repositories as number, "repo")
     : "repos unavailable";
   const followerSignal = Number.isFinite(data.profile.followers)
-    ? `${formatNumber(data.profile.followers)} followers`
+    ? counted(data.profile.followers as number, "follower", true)
     : "followers unavailable";
-  const profileSignal = `${repositorySignal} · ${followerSignal}${Number.isFinite(data.profile.stars) ? ` · ${formatNumber(data.profile.stars)} stars` : " · stars unavailable"}`;
+  const profileSignal = `${repositorySignal} · ${followerSignal}${Number.isFinite(data.profile.stars) ? ` · ${counted(data.profile.stars as number, "star", true)}` : " · stars unavailable"}`;
   out += text(detailX, detailY + 37, profileSignal, 9, t.text, 550);
   const projectCounts = data.projects;
   // A non-finite or negative count is an unknown project signal. Never render it as a real tally,
