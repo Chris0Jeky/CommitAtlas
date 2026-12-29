@@ -496,6 +496,7 @@ button, input, select, textarea { font: inherit; }
 .workflow-boundary p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
 .workflow-boundary strong { color: var(--ink); font-weight: 650; }
 .workflow-boundary em { color: var(--hinge-ink); font-style: normal; font-weight: 650; }
+.workflow-map-compact .workflow-boundary { grid-template-columns: minmax(0, 1fr); }
 .workflow-boundary-note { padding-left: 20px; border-left: 1px solid var(--hairline); }
 
 /* Body copy and controls carry meaning; reserve the 8–10px mono treatment for metadata. */
@@ -1136,6 +1137,9 @@ button, input, select, textarea { font: inherit; }
 .segmented-field span { min-height: 58px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2%, transparent); }
 .segmented-field strong { font-size: 11px; font-weight: 620; }
 .segmented-field small { color: var(--muted); font-size: 9px; }
+.segmented-field label:has(input:disabled), .segmented-field input:disabled { cursor: not-allowed; }
+.segmented-field input:disabled + span { border-style: dashed; }
+.segmented-field input:disabled + span strong { color: var(--muted); }
 .segmented-field input:checked + span { border-color: color-mix(in srgb, var(--chrome) 65%, transparent); background: color-mix(in srgb, var(--chrome) 8%, transparent); }
 .segmented-field input:focus-visible + span, .card-picker input:focus-visible + span { outline: 2px solid var(--cool-ink); outline-offset: 2px; }
 .preview-tools { display: flex; flex-wrap: wrap; gap: 7px; margin: 24px 0 0; padding: 16px 0; border: 0; border-block: 1px solid var(--hairline); }

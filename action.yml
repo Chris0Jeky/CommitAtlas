@@ -26,6 +26,8 @@ inputs:
     required: false
 
 outputs:
+  failure-code:
+    description: Classified GitHub failure such as github_unavailable, github_timeout or github_rate_limited when generation failed on a GitHub response; empty otherwise.
   scenes:
     description: JSON array of generated scene paths across the primary and paired themes, relative to the repository root.
   scene-stills:
