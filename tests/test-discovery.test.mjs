@@ -1,22 +1,29 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { posix } from "node:path";
+import { isAbsolute, posix, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
-
-// Suites run by a config file rather than an npm script argument.
-const RUN_ELSEWHERE = new Map([
-  ["packages/core/core.test.ts", "packages/core/vitest.config.ts include"],
-  ["packages/core/lens.test.ts", "packages/core/vitest.config.ts include"],
-  ["packages/core/story-build.test.ts", "packages/core/vitest.config.ts include"],
-  ["packages/core/story-declared.test.ts", "packages/core/vitest.config.ts include"],
-  ["packages/core/story-history.test.ts", "packages/core/vitest.config.ts include"],
-  ["packages/core/story-snapshots.test.ts", "packages/core/vitest.config.ts include"],
-]);
 
 const root = new URL("..", import.meta.url);
 const tracked = (pattern) =>
   execFileSync("git", ["ls-files", "-z", "--", pattern], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+const testFile = /\.test\.[cm]?[jt]sx?$/;
+
+// Collect files with the installed, lockfile-pinned runner. --filesOnly does
+// not execute test bodies and honours include/exclude, config and filters.
+// Only model the options used here; unknown flags must be handled explicitly.
+function collectVitestFiles(dir, args, env) {
+  const files = JSON.parse(execFileSync(process.execPath, [
+    fileURLToPath(new URL("node_modules/vitest/vitest.mjs", root)),
+    "list", "--filesOnly", "--json", ...args,
+  ], { cwd: new URL(`${dir}/`, root), env: { ...process.env, ...env }, encoding: "utf8", timeout: 30_000 }));
+  return files.map(({ file }) => {
+    const repoRelative = relative(fileURLToPath(root), file);
+    assert.ok(repoRelative && repoRelative !== ".." && !isAbsolute(repoRelative) && !repoRelative.startsWith(`..${sep}`));
+    return repoRelative.split(sep).join("/");
+  });
+}
 
 // Tokenize quoted words before splitting the shell operators used in package scripts.
 function scriptSegments(script) {
@@ -31,11 +38,11 @@ function scriptSegments(script) {
 
 // Model explicit test runners and npm invocations, not arbitrary shell execution.
 // Keys are repository-relative package directories; values are their scripts objects.
-export function collectReachableTests(packages) {
+export function collectReachableTests(packages, listVitestFiles = collectVitestFiles) {
   const referenced = new Set();
   const visited = new Set();
-  const visit = (dir, script) => {
-    const key = `${dir}:${script}`;
+  const visit = (dir, script, inheritedEnv = {}) => {
+    const key = JSON.stringify([dir, script, Object.entries(inheritedEnv).sort(([a], [b]) => a.localeCompare(b))]);
     if (visited.has(key)) return;
     const scripts = packages.get(dir);
     if (!scripts || !Object.hasOwn(scripts, script)) {
@@ -45,15 +52,28 @@ export function collectReachableTests(packages) {
     for (const { operator, tokens } of scriptSegments(scripts[script])) {
       // A fallback alone cannot prove that a suite runs on the successful path.
       if (operator === "||") continue;
+      const env = { ...inheritedEnv };
       while (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[0] ?? "") || tokens[0] === "cross-env") {
-        tokens.shift();
+        const token = tokens.shift();
+        if (token !== "cross-env") {
+          const equals = token.indexOf("=");
+          env[token.slice(0, equals)] = token.slice(equals + 1);
+        }
       }
-      const isRunner = (["node", "tsx"].includes(tokens[0]) && tokens[1] === "--test")
-        || tokens[0] === "vitest";
-      if (isRunner) {
-        for (const file of tokens.slice(1).filter((token) => /\.test\.[cm]?[jt]sx?$/.test(token))) {
+      if (["node", "tsx"].includes(tokens[0]) && tokens[1] === "--test") {
+        for (const file of tokens.slice(1).filter((token) => testFile.test(token))) {
           referenced.add(posix.join(dir, file));
         }
+      }
+      if (tokens[0] === "vitest") {
+        const args = tokens.slice(tokens[1] === "run" ? 2 : 1);
+        for (let i = 0; i < args.length; i += 1) {
+          if (["-c", "--config"].includes(args[i]) && args[i + 1] && !args[i + 1].startsWith("-")) i += 1;
+          else if (!testFile.test(args[i]) || args[i].startsWith("-")) {
+            throw new Error(`Unsupported Vitest selection argument: ${args[i]}`);
+          }
+        }
+        for (const file of listVitestFiles(dir, args, env)) referenced.add(file);
       }
       // npm's forwarded arguments are not proof that the target script uses them.
       if (tokens[0] !== "npm") continue;
@@ -64,8 +84,8 @@ export function collectReachableTests(packages) {
         targetDir = posix.join(dir, tokens[index + 1]);
         index += 2;
       }
-      if (tokens[index] === "run") visit(targetDir, tokens[index + 1]);
-      else if (prefixed || tokens[index] === "test") visit(targetDir, tokens[index]);
+      if (tokens[index] === "run") visit(targetDir, tokens[index + 1], env);
+      else if (prefixed || tokens[index] === "test") visit(targetDir, tokens[index], env);
     }
   };
   visit(".", "check");
@@ -82,6 +102,35 @@ test("discovery follows transitive npm run, npm test and && chains", () => {
   assert.deepEqual(collectReachableTests(packages), new Set([
     "tests/nested.test.ts", "tests/alias.test.mjs", "tests/direct.test.mjs",
   ]));
+});
+
+test("configured Vitest collection proves the files actually reached, not the names in the command", () => {
+  const packages = new Map([
+    [".", { check: "cross-env MODE=ci npm --prefix packages/core run suite" }],
+    ["packages/core", { suite: "vitest run --config vitest.config.ts" }],
+  ]);
+  const list = (dir, args, env) => {
+    assert.equal(dir, "packages/core");
+    assert.deepEqual(args, ["--config", "vitest.config.ts"]);
+    assert.deepEqual(env, { MODE: "ci" });
+    return ["packages/core/collected.test.ts"];
+  };
+  assert.deepEqual(collectReachableTests(packages, list), new Set(["packages/core/collected.test.ts"]));
+});
+
+test("a Vitest filter alone is not evidence when the native collector returns no files", () => {
+  const packages = new Map([[".", { check: "vitest run tests/excluded.test.ts" }]]);
+  assert.deepEqual(collectReachableTests(packages, () => []), new Set());
+});
+
+test("only reachable Vitest invocations contribute their native collection; unknown options fail", () => {
+  const packages = new Map([[".", {
+    check: "node noop.mjs || npm run suite",
+    suite: "vitest run --config vitest.config.ts",
+  }]]);
+  assert.deepEqual(collectReachableTests(packages, () => assert.fail("fallback must not be collected")), new Set());
+  packages.get(".").check = "vitest run --dir tests";
+  assert.throws(() => collectReachableTests(packages), /Unsupported Vitest selection argument/);
 });
 
 for (const [label, check, expected] of [
@@ -117,7 +166,12 @@ for (const runner of ["node --test", "tsx --test", "vitest", "vitest run"]) {
     const packages = new Map([[".", {
       check: `MODE=test cross-env LABEL='a&&b; c||d' ${runner} tests/suite.test.ts`,
     }]]);
-    assert.deepEqual(collectReachableTests(packages), new Set(["tests/suite.test.ts"]));
+    assert.deepEqual(collectReachableTests(packages, (dir, args, env) => {
+      assert.equal(dir, ".");
+      assert.deepEqual(args, ["tests/suite.test.ts"]);
+      assert.deepEqual(env, { MODE: "test", LABEL: "a&&b; c||d" });
+      return ["tests/suite.test.ts"];
+    }), new Set(["tests/suite.test.ts"]));
   });
 }
 
@@ -172,8 +226,8 @@ test("every tracked test file is reachable from npm run check", () => {
     packages.set(posix.dirname(manifest), scripts);
   }
   const referenced = collectReachableTests(packages);
-  const tests = tracked("*.test.*").filter((path) => /\.test\.[cm]?[jt]sx?$/.test(path));
+  const tests = tracked("*.test.*").filter((path) => testFile.test(path));
   assert.ok(tests.length > 50, `expected the repository's test files, found ${tests.length}`);
-  const missing = tests.filter((path) => !referenced.has(path) && !RUN_ELSEWHERE.has(path));
+  const missing = tests.filter((path) => !referenced.has(path));
   assert.deepEqual(missing, [], "test files not reachable from npm run check");
 });

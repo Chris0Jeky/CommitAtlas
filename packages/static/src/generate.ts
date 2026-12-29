@@ -275,10 +275,12 @@ async function fetchStaticPortfolio(
   fetchImpl?: typeof fetch,
   currentDay: "closed" | "open" = "closed",
 ): Promise<PortfolioSnapshot> {
-  // A static refresh is a background job: allow the observed ~10s calendar
-  // backend failure, its Retry-After delay and one recovery request. Hosted
-  // request clients retain their shorter default budget.
-  const client = new GitHubClient({ fetchImpl, now: () => now, deadlineMs: 30_000 });
+  // A static refresh is a background job, so it can wait for GitHub. Seen on 2026-12-28 for a busy year:
+  // two requests cut off after about 10 s each and the third answered at once; and one cut off after 10 s,
+  // then the same 502 repeated instantly for 12 s before the calendar came. Twelve requests with growing
+  // pauses keep asking for two to four minutes either way.
+  // Hosted request clients retain their shorter default budget and single retry.
+  const client = new GitHubClient({ fetchImpl, now: () => now, deadlineMs: 240_000, calendarAttempts: 12 });
   const repositories = config.projects.map((project) => project.repo.split("/")[1]!);
   const lifecycles = new Map<string, ProjectLifecycle>();
   const workflows = new Map<string, ProjectWorkflow>();
