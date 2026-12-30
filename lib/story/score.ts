@@ -214,21 +214,54 @@ export function storyDateMarks(recording: StoryRecording, room: { readonly from:
   return marks.filter((_, index) => index % every === 0);
 }
 
+interface CommitIndex {
+  readonly totals: number[];
+  readonly occupied: Uint8Array;
+  readonly milestones: { ring: number; least: number }[];
+}
+// Recordings are immutable. Keep the index with that exact object, not a repo/head key:
+// two partial recordings of the same head can carry different evidence.
+const commitIndexes = new WeakMap<StoryRecording, CommitIndex>();
+
+function commitIndex(recording: StoryRecording): CommitIndex {
+  const cached = commitIndexes.get(recording);
+  if (cached) return cached;
+  const totals = [0], occupied = new Uint8Array(recording.rings.length);
+  for (const [i, ring] of recording.rings.entries()) {
+    const commits = ring.commits;
+    totals.push(totals[i]! + commits);
+    occupied[i] = commits > 0 ? 1 : 0;
+  }
+  const milestones = recording.moments.flatMap(moment => {
+    const least = moment.mark === "first" ? 1 : moment.mark === "count" ? Number(/^count-(\d+)$/u.exec(moment.id)?.[1] ?? 0) : 0;
+    return least > 0 ? [{ ring: storyRingAt(recording, moment.date), least }] : [];
+  }).sort((a, b) => a.ring - b.ring);
+  for (let i = 1; i < milestones.length; i++) {
+    milestones[i]!.least = Math.max(milestones[i - 1]!.least, milestones[i]!.least);
+  }
+  const index = { totals, occupied, milestones };
+  commitIndexes.set(recording, index);
+  return index;
+}
+
 /**
  * Commits by this ring. A step's commits count once it is over, never spread across it, so inside a
  * step the number is the least it can be: the finished steps, or the first or hundredth commit
  * where that one has been passed.
  */
 export function storyCommitsBy(recording: StoryRecording, ring: number): { least: number; exact: boolean } {
-  let known = 0;
-  for (let index = 0; index < Math.floor(ring); index += 1) known += recording.rings[index]!.commits;
-  let least = known;
-  for (const moment of recording.moments) {
-    if (storyRingAt(recording, moment.date) > ring + 1e-6) continue;
-    if (moment.mark === "first") least = Math.max(least, 1);
-    if (moment.mark === "count") least = Math.max(least, Number(/^count-(\d+)$/u.exec(moment.id)?.[1] ?? 0));
+  const { totals, milestones, occupied } = commitIndex(recording);
+  const complete = Math.floor(ring);
+  const known = complete > 0 ? totals[complete] : 0;
+  if (known === undefined) throw new RangeError("Ring beyond this recording");
+  let lo = 0, hi = milestones.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (milestones[mid]!.ring > ring + 1e-6) hi = mid;
+    else lo = mid + 1;
   }
-  const inside = ring % 1 > 0 && (recording.rings[Math.floor(ring)]?.commits ?? 0) > 0;
+  const least = Math.max(known, lo ? milestones[lo - 1]!.least : 0);
+  const inside = ring % 1 > 0 && occupied[complete] === 1;
   return { least, exact: !inside && least === known };
 }
 
