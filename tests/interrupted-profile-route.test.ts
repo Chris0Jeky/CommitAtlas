@@ -85,7 +85,7 @@ test("without a saved card an unfinished list is an error that can be tried agai
   });
 });
 
-test("an account with more repositories than one request reads stays a lasting refusal", async (context) => {
+test("an account with 500 repositories or more stays a lasting refusal", async (context) => {
   await withWorkerEnv({ GITHUB_TOKEN: "" }, async () => {
     for (const repositories of [500, 501]) {
       github(context, repositories, { later: false });

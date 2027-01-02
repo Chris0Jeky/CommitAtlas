@@ -309,7 +309,7 @@ test("truncated profile repositories never render partial stars or language dist
     freshness,
   };
   assert.equal("stars" in toProfileCard(truncated), false);
-  // A list of this size fits in one request, so it was cut off and can be whole again; one past 500 never is.
+  // A list under 500 fits in one profile read, so it was cut off and can be whole again; from 500 on it cannot be known to be.
   for (const [publicRepositories, code] of [[101, "github_unavailable"], [499, "github_unavailable"], [500, "invalid_response"], [501, "invalid_response"]] as const) {
     assert.throws(
       () => toLanguagesCard({ ...truncated, publicRepositories }),

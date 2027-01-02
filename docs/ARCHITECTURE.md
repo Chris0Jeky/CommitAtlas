@@ -101,7 +101,7 @@ The typed `GitHubApiError.code` union is the shared client contract; Studio disp
 | `github_auth_required` | 502 | GitHub returned 401 or a GraphQL authentication-required error. This concerns server credentials, not the visitor. |
 | `github_forbidden` | 502 | GitHub returned a non-rate-limit 403 or a GraphQL permission error. |
 | `github_rate_limited` | 429 | A primary or secondary quota refusal, including GraphQL payload errors; validated retry guidance is provided. |
-| `github_unavailable` | 502 | An upstream 5xx, immediate network/read failure, or unclassified GraphQL failure. It does not imply a deadline expired. |
+| `github_unavailable` | 502 | An upstream 5xx, immediate network/read failure, unclassified GraphQL failure, or a repository list that came back unfinished. It does not imply a deadline expired. |
 | `github_not_found` | 404 | No matching public resource; private and missing resources remain indistinguishable. |
 
 Credential preflight HTTP failures use the same classification. A successful preflight that lacks
@@ -119,9 +119,9 @@ repository, lifecycle, and workflow choices cannot collide or leak across respon
 requests, token-backed requests, invalid input, not-found answers, and malformed upstream data are
 never written or served from this layer.
 
-An anonymous profile read covers at most 500 repositories. When a shorter list comes back unfinished, the
-Languages card answers `github_unavailable`, so a saved card can stand in; past 500 the list is never whole
-and the answer stays `invalid_response`.
+A profile read takes at most five pages of 100 repositories, and a full fifth page cannot be told from a cut-off
+one. So with fewer than 500 repositories an unfinished list makes the Languages card answer
+`github_unavailable`, and a saved card can stand in; from 500 on the answer stays `invalid_response`.
 
 Entries expire seven days after storage or the latest matching validation. When anonymous GitHub
 later produces `github_rate_limited`, `github_timeout`, `github_auth_required`, `github_forbidden`,
