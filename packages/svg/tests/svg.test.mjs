@@ -39,7 +39,7 @@ function assertSafeSvg(output, { allowStyle = false, budget = 30_000 } = {}) {
     assert.ok(ids.every(id => /^ca-\d+-[A-Za-z][A-Za-z0-9_-]*-\d+-(?:atlas|activity)-density-/u.test(id)));
   } else if (output.includes('data-card-motion="')) {
     assert.equal(new Set(ids).size, ids.length);
-    assert.ok(ids.every(id => /^ca-\d+-[A-Za-z][A-Za-z0-9_-]*-\d+-card-[a-z]+-(?:element-(?:beam|lamp\d+|marker|scanner|halo|glint|pointer|latest)(?:-fill)?|animation-\d+(?:-origin)?)$/u.test(id)), ids.join(","));
+    assert.ok(ids.every(id => /^ca-\d+-[A-Za-z][A-Za-z0-9_-]*-\d+-card-[a-z]+-(?:element-(?:beam|lamp\d+|marker|scanner|halo|glint|pointer\d|latest)(?:-fill)?|animation-\d+(?:-origin)?)$/u.test(id)), ids.join(","));
   } else assert.equal(ids.length, 0);
   assert.match(output, /viewBox="0 0 \d+ \d+"/);
   assert.match(output, /<\/svg>$/);
@@ -81,7 +81,7 @@ test("renderer defaults are specific and dimensions stay within safe bounds", ()
   assert.match(profile, /<title>Ada profile<\/title><desc>GitHub profile for Ada\.<\/desc>/);
   assert.match(streak, /<title>Contribution streak<\/title><desc>Current and longest GitHub contribution streaks in the returned window\.<\/desc>/);
   assert.match(activity, /<title>Contribution activity<\/title><desc>A compact contribution activity map/);
-  assert.match(languages, /<title>Languages<\/title><desc>Programming languages used across GitHub repositories\.<\/desc>/);
+  assert.match(languages, /<title>Languages<\/title><desc>Programming languages used across GitHub repositories\. No languages observed\.<\/desc>/);
   assert.match(board, /<title>Project signals<\/title><desc>Project lifecycle and CI signals/);
   const constrained = renderStreakCard({ current: 1, longest: 2 }, {
     width: 1, height: 1, title: "T".repeat(200), description: "D".repeat(300),
@@ -640,7 +640,7 @@ test("rhythm card shows bounded streak semantics and honest trend states", () =>
     currentStreak: 3,
     currentStreakThrough: "2026-03-30",
   });
-  assert.match(throughYesterday, /Current streak observed through 2026-03-30/);
+  assert.match(throughYesterday, />Streak observed through 2026-03-30</);
   assert.match(throughYesterday, /Current streak: at least 3 days · OPEN through 2026-03-30/);
 });
 
@@ -1489,7 +1489,8 @@ test("atlas card prints Languages unavailable when no languages are present", ()
   assert.match(missing, />Languages unavailable<\/text>/);
   const empty = renderAtlasCard(atlasFixture({ ...fixed, languages: [] }), { motion: "none" });
   assertSafeSvg(empty);
-  assert.match(empty, />Languages unavailable<\/text>/);
+  // An account with no languages was read; only a missing list is unavailable.
+  assert.match(empty, />No languages observed<\/text>/);
   const present = renderAtlasCard(
     atlasFixture({ ...fixed, languages: [{ name: "TypeScript", percentage: 55 }] }),
     { motion: "none" },

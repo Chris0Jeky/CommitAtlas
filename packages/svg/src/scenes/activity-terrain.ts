@@ -1,5 +1,6 @@
 import type { PortfolioSnapshot } from '@commit-atlas/github';
 import { escapeXml, themes, truncateText } from '../index.js';
+import { countOf, estimateTextWidth, fitRelease, groupedCount } from '../text-fit.js';
 import type { SvgTheme } from '../index.js';
 import { compileSceneMotion, sceneClassName, sceneElementId, sceneUnavailable } from '../scene.js';
 import type { MotionApplication } from '../motion/types.js';
@@ -8,7 +9,7 @@ import { badge, frame } from '../primitives/index.js';
 import { coordinate } from '../primitives/common.js';
 import { terrain } from '../primitives/geometric.js';
 
-interface Peak { readonly index: number; readonly label: string }
+interface Peak { readonly index: number; readonly project: string; readonly label: string; readonly date: string }
 interface TerrainModel {
   readonly weeks: readonly number[];
   readonly total: number;
@@ -133,8 +134,9 @@ function buildTerrain(snapshot: PortfolioSnapshot): TerrainModel | SceneUnavaila
         // The inclusive final date ends at the next UTC midnight, which is excluded.
         if (published < from || published >= to + DAY) continue;
         const index = Math.floor((published - gridStart) / DAY / 7);
-        const label = truncateText(xmlChars(project.release.tag).replace(/\s+/gu, ' ').trim(), 40) || 'release';
-        peaks.push({ index, label });
+        const label = truncateText(xmlChars(project.release.tag).replace(/\s+/gu, ' ').trim(), 100) || 'release';
+        const name = typeof project.name === 'string' ? truncateText(xmlChars(project.name.slice(0, 200)).replace(/\s+/gu, ' ').trim(), 100) : '';
+        peaks.push({ index, project: name, label, date: new Date(published).toISOString().slice(0, 10) });
       }
     }
   }
@@ -152,10 +154,10 @@ function buildTerrain(snapshot: PortfolioSnapshot): TerrainModel | SceneUnavaila
 function accessibility(model: TerrainModel): { title: string; description: string } {
   return {
     title: 'Activity terrain',
-    description: `${model.synthetic ? 'SYNTHETIC PREVIEW. ' : 'PUBLIC SNAPSHOT. '}TOTAL ${model.total}. PEAK WEEK ${model.peak}. QUIET RUN ${model.quiet} WEEKS. CURRENT STREAK ${model.streak}${model.streakOpen ? '+ (open boundary)' : ''} DAYS. ` +
+    description: `${model.synthetic ? 'SYNTHETIC PREVIEW. ' : 'PUBLIC SNAPSHOT. '}TOTAL ${groupedCount(model.total)}. PEAK WEEK ${groupedCount(model.peak)}. QUIET RUN ${countOf(model.quiet, 'WEEK')}. CURRENT STREAK ${model.streakOpen ? `${model.streak}+ (open boundary) DAYS` : countOf(model.streak, 'DAY')}. ` +
       `UTC window ${model.from} to ${model.to}. Source ${model.source}; captured ${model.generatedAt}. ` +
       `${model.zero ? 'NO OBSERVED ACTIVITY IN WINDOW. ' : ''}${model.releaseScope}. RELEASE SIGNAL BLOCKED ${model.blocked}. ` +
-      `${model.peaks.map(peak => `Release ${peak.label}, week column ${peak.index + 1}.`).join(' ')} ` +
+      `${model.peaks.map(peak => `Release ${peak.project ? `${peak.project} ` : ''}${peak.label} on ${peak.date}, week column ${peak.index + 1}.`).join(' ')} ` +
       'Weekly elevation follows Sunday-column sums. Boundary weeks may be partial. The stationary streak ridge spans current streak divided by declared window days; printed days remain exact. Release peaks are independent published-release markers, retained on a flat basin. Only the latest release per configured project is observed; this is not complete release history. Shaded elevation bands, grid guides and the survey line are decorative.',
   };
 }
@@ -215,18 +217,22 @@ function renderTerrain(model: TerrainModel, context: RenderContext, a: { title: 
   const decoration = terrainElevation(model, theme, plotWidth, plotHeight);
   output += `<g transform="translate(24 ${plotY})"><g aria-hidden="true">${decoration}</g>${terrain(context, { width: plotWidth, height: plotHeight, series: model.weeks, label: 'Activity terrain' })}</g>`;
   // Release markers carry evidence, never motion or terrain elevation. Same-week releases keep separate rows.
-  const slots = new Map<number, number>();
+  // A number keeps clear of its neighbours too: on a two-year window one week is six pixels wide.
+  const taken: { left: number; right: number; slot: number }[] = [];
   model.peaks.forEach((peak, index) => {
     const x = 24 + (model.weeks.length === 1 ? plotWidth / 2 : 8 + peak.index / (model.weeks.length - 1) * (plotWidth - 16));
-    const slot = slots.get(peak.index) ?? 0;
-    slots.set(peak.index, slot + 1);
+    const before = x > width - 56;
+    const left = before ? x - 20 : x - 7, right = before ? x + 7 : x + 16;
+    let slot = 0;
+    while (taken.some(other => other.slot === slot && left < other.right && right > other.left)) slot += 1;
+    taken.push({ left, right, slot });
     const y = plotY + plotHeight - 42 - slot * 18;
-    output += `<path d="M${x} ${y - 5}l5 5 -5 5 -5 -5Z" fill="${theme.background}" stroke="${theme.chrome}"><title>${escapeXml(peak.label)}</title></path>`;
-    output += text(x > width - 56 ? x - 18 : x + 8, y + 4, String(index + 1), theme.text, 10);
+    output += `<path d="M${x} ${y - 5}l5 5 -5 5 -5 -5Z" fill="${theme.background}" stroke="${theme.chrome}"><title>${escapeXml(`${peak.project} ${peak.label}`.trim())}</title></path>`;
+    output += text(before ? x - 18 : x + 8, y + 4, String(index + 1), theme.text, 10);
   });
   const readings = [
-    ['TOTAL', `${model.total} CONTRIBUTIONS`], ['PEAK WEEK', `${model.peak} CONTRIBUTIONS`],
-    ['QUIET RUN', `${model.quiet} WEEKS`], ['CURRENT STREAK', `${model.streak}${model.streakOpen ? '+' : ''} DAYS`],
+    ['TOTAL', countOf(model.total, 'CONTRIBUTION')], ['PEAK WEEK', countOf(model.peak, 'CONTRIBUTION')],
+    ['QUIET RUN', countOf(model.quiet, 'WEEK')], ['CURRENT STREAK', model.streakOpen ? `${model.streak}+ DAYS` : countOf(model.streak, 'DAY')],
   ];
   readings.forEach(([label, value], index) => {
     const x = 24 + index % 2 * (width - 48) / 2;
@@ -242,9 +248,10 @@ function renderTerrain(model: TerrainModel, context: RenderContext, a: { title: 
   output += text(24, 518, model.releaseScope, theme.muted, 10);
   if (!model.peaks.length) output += text(24, 540, 'NO VERIFIED RELEASE MARKERS IN WINDOW', theme.muted, 11);
   model.peaks.forEach((peak, index) => {
-    // Conservative width bound also covers wide Unicode labels in the compact layout.
-    const label = truncateText(peak.label, context.layout === 'compact' ? 22 : 38);
-    output += text(24, 540 + index * 20, `${index + 1}. WEEK ${peak.index + 1}: ${label}`, theme.text, 11);
+    const style = { size: 11, mono: true };
+    const number = `${index + 1}. `, date = ` · ${peak.date}`;
+    const room = width - 48 - estimateTextWidth(number + date, style);
+    output += text(24, 540 + index * 20, `${number}${fitRelease(peak.project, peak.label, room, style)}${date}`, theme.text, 11);
   });
   const footer = 540 + releaseRows * 20;
   output += text(24, footer + 14, `RELEASE SIGNAL BLOCKED ${model.blocked}`, model.blocked ? theme.text : theme.muted, 11);

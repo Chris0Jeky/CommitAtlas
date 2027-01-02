@@ -467,7 +467,7 @@ test('absent Lens and legacy common contexts keep exact existing rows and render
   legacy.lens = svg.createPublicDemoLensContext({ dataClass: 'C0', scope: 'public-demo',
     coverage: { complete: 1, partial: 0, unavailable: 0, total: 1, warnings: ['Legacy warning text'] }, privacyNote: 'Invented context only.' });
   assert.deepEqual(model(absent).rows.map(row => row.id), ROWS);
-  assert.equal(createHash('sha256').update(render(absent).svg).digest('hex'), 'e42a0c0c7f68d51f09b04ee3af9febab8691232f304b142f5f144d691bb0a25e');
+  assert.equal(createHash('sha256').update(render(absent).svg).digest('hex'), 'a3c344e1008d5be5031e339e2ae83972a22526dc412a56de6629068cc6aa435e');
   assert.deepEqual(model(legacy), model(absent));
   for (const layout of ['wide', 'compact']) for (const theme of Object.keys(svg.themes)) {
     assert.equal(render(legacy, { theme, layout }).svg, render(absent, { theme, layout }).svg);

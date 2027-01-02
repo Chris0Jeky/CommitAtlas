@@ -38,7 +38,7 @@ test("a non-finite rhythm score is unavailable instead of 0/100", () => {
     const output = render({ ...base, rhythm: { ...base.rhythm, score } });
     assert.match(output, />unavailable<\/text>/);
     assert.match(description(output), /score is unavailable/);
-    assert.match(output, /stroke-dasharray="0\.00 /);
+    assert.doesNotMatch(output, /stroke-linecap="round"/, "an unknown score draws no arc");
     assert.doesNotMatch(output, />0<\/text>/);
     assert.doesNotMatch(output, /0 out of 100/);
     assert.doesNotMatch(output, /NaN|Infinity/);
@@ -66,7 +66,7 @@ test("a non-finite active-day count is unavailable instead of 0 active days", ()
 test("a non-finite window is unavailable instead of a 0-day window", () => {
   for (const days of nonFinite) {
     const output = render({ ...base, window: { ...base.window, days } });
-    assert.match(output, />window unavailable · current 5 days · CLOSED<\/text>/);
+    assert.match(output, />window unavailable<\/text>/);
     assert.doesNotMatch(output, /(?<!\d)0-day window/);
     assert.doesNotMatch(output, /NaN|Infinity/);
   }
@@ -75,7 +75,7 @@ test("a non-finite window is unavailable instead of a 0-day window", () => {
 test("a non-finite current streak is unavailable instead of 0 days", () => {
   for (const currentStreak of nonFinite) {
     const output = render({ ...base, currentStreak });
-    assert.match(output, />84-day window · current streak unavailable<\/text>/);
+    assert.match(output, />Current streak unavailable<\/text>/);
     assert.match(description(output), /current streak unavailable/);
     assert.doesNotMatch(output, /(?<!\d)0 days/);
     assert.doesNotMatch(output, /NaN|Infinity/);
@@ -104,7 +104,7 @@ test("a measured zero rhythm stays a measured zero", () => {
   assert.match(output, />0<\/text>/);
   assert.match(output, />\/ 100<\/text>/);
   assert.match(output, />0% density · 0 active days<\/text>/);
-  assert.match(output, />0-day window · current 0 days · CLOSED<\/text>/);
+  assert.match(output, />Current streak 0 days · CLOSED<\/text>/);
   assert.match(output, /0 recent contributions/);
   assert.doesNotMatch(output, /score is unavailable|density unavailable|active days unavailable|window unavailable|current streak unavailable|recent contributions unavailable/);
   assert.doesNotMatch(output, /NaN|Infinity/);

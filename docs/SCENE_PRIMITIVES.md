@@ -54,7 +54,7 @@ single border, DERIVED with a half-filled dot and double border, HYPOTHESIS with
 an empty dashed dot and dashed border. All three use the same neutral ink, so
 neither colour nor animation is required to distinguish the rungs.
 
-`coverageBar` accepts complete or partial observations with integer counts
+`coverageBar` is 240 to 720 pixels wide and accepts complete or partial observations with integer counts
 `0 <= observed <= total <= 1,000,000` and `total >= 1`. Complete requires equal
 counts; partial requires fewer observations. Unavailable and not-observed states
 must contain no counts. Unavailable uses a static NO SIGNAL plate and flatline;

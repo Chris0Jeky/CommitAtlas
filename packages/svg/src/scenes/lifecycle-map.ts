@@ -1,7 +1,8 @@
 import type { PortfolioSnapshot, ProjectSnapshot } from "@commit-atlas/github";
-import { escapeXml, themes } from "../index.js";
+import { escapeXml, themes, truncateText } from "../index.js";
 import { compileSceneMotion, sceneClassName, sceneElementId, sceneUnavailable } from "../scene.js";
 import { sceneSafeText } from "../scene-svg.js";
+import { estimateTextWidth, fitReleaseTag, fitText, isolated } from "../text-fit.js";
 import type { MotionApplication } from "../motion/types.js";
 import type { RenderContext, SceneDefinition, SceneInputs, SceneUnavailable } from "../scene.js";
 import { evidenceLabel, frame } from "../primitives/index.js";
@@ -81,7 +82,9 @@ function releaseSignal(project: ProjectSnapshot, observedAt: number, state: Life
   if (state === "stale") return { ...blocked, release: "stale" };
   if (project.releaseState === "none") return { ...blocked, release: "none" };
   const published = instant(project.release?.publishedAt);
-  const tag = boundedText(project.release?.tag, 100);
+  // The GitHub client takes tags of up to 200 characters. A long one is shortened; it is still a release.
+  const fullTag = boundedText(project.release?.tag, 200);
+  const tag = fullTag === null ? null : truncateText(fullTag, 100);
   if (published === null || published > observedAt || !tag) return blocked;
   return { release: "published", tag, releasedAt: new Date(published).toISOString().slice(0, 10) };
 }
@@ -122,11 +125,11 @@ function accessibility(model: LifecycleModel): { title: string; description: str
       " Stations 1 planned, 2 active, 3 maintenance, 4 paused, 5 archived. Positions are owner declarations, not inferred maturity. Each row has one station marker. CI words and shapes distinguish passing, failing, pending, stale, unconfigured and unavailable. Only pending CI pulses; unavailable signals stay unlit. Releases show the latest published release per project, not complete history. Visible labels may be shortened.",
   };
 }
-function short(value: string, maximum: number): string {
-  const points = [...value]; return points.length <= maximum ? value : `${points.slice(0, maximum - 1).join("")}…`;
+function fitted(value: string, x: number, y: number, ink: string, size: number): string {
+  return `<text x="${x}" y="${y}" fill="${ink}" font-family="${MONO}" font-size="${size}">${escapeXml(value)}</text>`;
 }
 function text(value: string, x: number, y: number, width: number, ink: string, size = 12): string {
-  return `<text x="${x}" y="${y}" fill="${ink}" font-family="${MONO}" font-size="${size}">${escapeXml(short(value, Math.max(1, Math.floor(width / size))))}</text>`;
+  return fitted(fitText(value, width, { size, mono: true }), x, y, ink, size);
 }
 function grid(width: number): { left: number; right: number } { return { left: width === 480 ? 294 : 410, right: width - 40 }; }
 function stationX(station: Station, width: number): number {
@@ -180,7 +183,10 @@ function renderLifecycle(model: LifecycleModel, context: RenderContext, a: { tit
     out += `<circle cx="${x}" cy="${y + 18}" r="4" fill="${theme.text}"/>`;
     out += wrap(`lamp${index}`, lamp(marker.lamp, theme, 32, y + 53));
     out += text(`CI ${marker.lamp.toUpperCase()} · ${marker.workflow ?? (marker.lamp === "unconfigured" ? "no workflow" : "workflow unavailable")}`, 48, y + 57, width - 72, theme.text, 11);
-    out += text(marker.release === "published" ? `RELEASE ${short(marker.tag!, 16)} · ${marker.releasedAt}` : releaseReading(marker), 24, y + 77, width - 48, theme.muted, 11);
+    const style = { size: 11, mono: true }, date = ` · ${marker.releasedAt}`;
+    out += marker.release === "published"
+      ? fitted(`RELEASE ${isolated(fitReleaseTag(marker.tag, width - 48 - estimateTextWidth(`RELEASE ${date}`, style), style))}${date}`, 24, y + 77, theme.muted, 11)
+      : text(releaseReading(marker), 24, y + 77, width - 48, theme.muted, 11);
   });
   const footer = ROW_TOP + model.markers.length * ROW_HEIGHT;
   out += text("1 planned · 2 active · 3 maintenance", 24, footer + 10, width - 48, theme.muted, 11);

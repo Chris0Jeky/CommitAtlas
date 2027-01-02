@@ -21,17 +21,20 @@ export interface CardMotionGeometry {
   readonly edge: string;
   /** Sorted zero-based project tile indices; only `projects` uses this field. */
   readonly pending?: readonly number[];
+  /** Sorted zero-based weekday indices that share the largest total; only `cadence` uses this field. */
+  readonly busiest?: readonly number[];
 }
 
 const IDENTITY = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/u;
 const COLOR = /^#[0-9a-f]{6}$/iu;
 const PROJECT_STATES = /^(?:[0-5](?:,[0-5])*)$/u;
+const WEEKDAYS = /^(?:[0-6](?:,[0-6])*)$/u;
 
 function sceneId(kind: CardMotionKind): string {
   return `card-${kind}`;
 }
 
-function validate(geometry: CardMotionGeometry): { pending: readonly number[] } {
+function validate(geometry: CardMotionGeometry): { pending: readonly number[]; busiest: readonly number[] } {
   if (!CARD_MOTION_KINDS.includes(geometry.kind)) throw new Error("Invalid card motion kind");
   if (typeof geometry.namespace !== "string" || !IDENTITY.test(geometry.namespace)) throw new Error("Invalid card motion namespace");
   if (geometry.backend !== "css" && geometry.backend !== "smil") throw new Error("Invalid card motion backend");
@@ -49,7 +52,19 @@ function validate(geometry: CardMotionGeometry): { pending: readonly number[] } 
       }
     }
   }
-  return { pending };
+  const busiest = geometry.busiest ?? [];
+  if (geometry.kind !== "cadence" && busiest.length > 0) throw new Error("Unexpected busiest days on card motion");
+  busiest.forEach((value, index) => {
+    if (!Number.isInteger(value) || value < 0 || value > 6 || (index > 0 && value <= busiest[index - 1]!)) {
+      throw new Error("Invalid busiest days on card motion");
+    }
+  });
+  return { pending, busiest };
+}
+
+function cadencePointer(width: number, day: number) {
+  const barWidth = (width - 68 - 14 * 6) / 7;
+  return { cx: 34 + day * (barWidth + 14) + barWidth / 2, cy: 64 };
 }
 
 function breakdownGeometry(width: number) {
@@ -75,7 +90,7 @@ function projectsGeometry(width: number, index: number) {
   };
 }
 
-function addApplications(plan: MotionPlan, geometry: CardMotionGeometry, pending: readonly number[]): void {
+function addApplications(plan: MotionPlan, geometry: CardMotionGeometry, pending: readonly number[], busiest: readonly number[]): void {
   const g = geometry;
   if (g.kind === "profile") {
     plan.add({ primitive: "sweep", target: "beam", decorative: true, params: { x: Math.max(0, g.width - 100) } });
@@ -96,8 +111,10 @@ function addApplications(plan: MotionPlan, geometry: CardMotionGeometry, pending
       });
     }
   } else if (g.kind === "cadence") {
-    const barWidth = (g.width - 68 - 14 * 6) / 7;
-    plan.add({ primitive: "scan", target: "pointer", decorative: true, params: { x: (barWidth + 14) * 6, steps: 6 } });
+    // A mark over a day says something about that day, so it stands on the busiest and never travels.
+    for (const day of busiest) {
+      plan.add({ primitive: "breathe", target: `pointer${day}`, decorative: true, loopGroup: "busiest", params: cadencePointer(g.width, day) });
+    }
   } else {
     plan.add({ primitive: "breathe", target: "latest", decorative: true, params: { cx: 114, cy: 84 } });
   }
@@ -170,9 +187,8 @@ function targetShapes(geometry: CardMotionGeometry, target: string, bindingId: s
     return `<circle cx="${n(cx)}" cy="${n(cy)}" r="8.5" fill="none" stroke="${ink}" stroke-width="1" stroke-dasharray="2 2" opacity="0.85"/>`;
   }
   if (kind === "cadence") {
-    const barWidth = (width - 68 - 14 * 6) / 7;
-    const cx = 34 + barWidth / 2;
-    return `<path d="M${n(cx)} 68l3.5 6h-7z" fill="${ink}" opacity="0.85"/>`;
+    const { cx, cy } = cadencePointer(width, Number(target.slice(7)));
+    return `<path d="M${n(cx)} ${n(cy + 3)}l3.5 -6h-7z" fill="${ink}" opacity="0.85"/>`;
   }
   return `<path d="M114 79l5 5-5 5-5-5z" fill="none" stroke="${ink}" stroke-width="1" opacity="0.9"/><circle cx="114" cy="84" r="1.5" fill="${ink}"/>`;
 }
@@ -183,7 +199,7 @@ export function cardMotion(geometry: CardMotionGeometry, active: boolean): {
   readonly compiled: CompiledMotionPlan;
   readonly plan: MotionPlan;
 } {
-  const { pending } = validate(geometry);
+  const { pending, busiest } = validate(geometry);
   const target = geometry.target ?? "github-readme";
   const plan = new MotionPlan({
     instanceNamespace: geometry.namespace,
@@ -193,12 +209,13 @@ export function cardMotion(geometry: CardMotionGeometry, active: boolean): {
     target,
     backend: geometry.backend,
   });
-  addApplications(plan, geometry, pending);
+  addApplications(plan, geometry, pending, busiest);
   const compiled = plan.compile();
   let fragment = `<g data-card-motion="${geometry.kind}" data-motion-namespace="${geometry.namespace}" data-motion-backend="${geometry.backend}"` +
     (target !== "github-readme" ? ` data-motion-target="${target}"` : "") +
     ` data-motion-width="${geometry.width}" data-motion-height="${geometry.height}" data-motion-ink="${geometry.ink}" data-motion-edge="${geometry.edge}"` +
-    (geometry.kind === "projects" && pending.length > 0 ? ` data-motion-pending="${pending.join(",")}"` : "") + ">";
+    (geometry.kind === "projects" && pending.length > 0 ? ` data-motion-pending="${pending.join(",")}"` : "") +
+    (geometry.kind === "cadence" ? ` data-motion-busiest="${busiest.join(",")}"` : "") + ">";
   fragment += staticShapes(geometry);
   for (const binding of compiled.bindings) {
     fragment += `<g id="${binding.id}" class="${binding.className}" aria-hidden="true">${binding.children}${targetShapes(geometry, binding.target, binding.id)}</g>`;
@@ -251,13 +268,19 @@ export function measureCardAmbientMotion(document: SceneXmlDocument, kind: strin
       pending = rawPending.split(",").map(Number);
     }
   } else if (attrs["data-motion-pending"] !== undefined) throw new Error("Unsupported card motion pending targets");
+  let busiest: number[] | undefined;
+  const rawBusiest = attrs["data-motion-busiest"];
+  if (kind === "cadence") {
+    if (rawBusiest === undefined || (rawBusiest !== "" && !WEEKDAYS.test(rawBusiest))) throw new Error("Unsupported card motion busiest days");
+    busiest = rawBusiest === "" ? [] : rawBusiest.split(",").map(Number);
+  } else if (rawBusiest !== undefined) throw new Error("Unsupported card motion busiest days");
   const styles = document.nodes.filter(node => node.name === "style");
   const animations = document.nodes.filter(node => /^(?:animate|set)/u.test(node.name));
   const sid = sceneId(kind as CardMotionKind);
   const prefix = `ca-${namespace.length}-${namespace}-${sid.length}-${sid}-`;
   const hasCompilerStyle = styles.some(node => node.raw.includes(prefix));
   const active = animations.length > 0 || hasCompilerStyle;
-  const rebuilt = cardMotion({ kind: kind as CardMotionKind, namespace, backend, target, width, height, ink, edge, ...(pending ? { pending } : {}) }, active);
+  const rebuilt = cardMotion({ kind: kind as CardMotionKind, namespace, backend, target, width, height, ink, edge, ...(pending ? { pending } : {}), ...(busiest ? { busiest } : {}) }, active);
   if (container.raw !== rebuilt.fragment) throw new Error("Unsupported card motion contract or wrapper");
   if (active) {
     if (styles.length !== (rebuilt.compiled.style ? 1 : 0) || styles.some(node => node.raw !== rebuilt.compiled.style)) {

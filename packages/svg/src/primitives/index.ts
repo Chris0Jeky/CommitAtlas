@@ -164,7 +164,7 @@ export function evidenceLabel(context: PrimitiveContext, rung: EvidenceRung, opt
 
 /** Observed coverage is a fraction, not a health score. Unknown coverage never gets signal ink. */
 export function coverageBar(context: PrimitiveContext, coverage: CoverageState, options: CoverageOptions = {}): string {
-  const theme = palette(context), width = number(options.width ?? 280, 240, 640, "dimension");
+  const theme = palette(context), width = number(options.width ?? 280, 240, 720, "dimension");
   if (!coverage || typeof coverage !== "object" || Array.isArray(coverage)) throw new Error("invalid coverage state");
   const known = coverage.state === "complete" || coverage.state === "partial";
   if (!known && coverage.state !== "unavailable" && coverage.state !== "not-observed") throw new Error("invalid coverage state");

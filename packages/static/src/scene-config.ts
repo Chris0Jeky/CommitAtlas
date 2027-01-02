@@ -1,8 +1,12 @@
-import { createIdentityConfig, getScene, type IdentityConfig, type SceneDefinition, type ScenePack } from "@commit-atlas/svg";
+import {
+  createIdentityConfig, getScene, validateComposition,
+  type IdentityConfig, type SceneComposition, type SceneDefinition, type ScenePack,
+} from "@commit-atlas/svg";
 import type { StaticConfig } from "./config.js";
 
 export const STATIC_SCENE_PACKS = ["orbital", "survey", "spectral", "terminal"] as const;
 export const MAX_STATIC_SCENES = 32;
+export const MAX_STATIC_COMPOSITIONS = 8;
 export type SceneArtifactName = `scene-${string}.svg`;
 export type SceneStillArtifactName = `scene-${string}.still.svg`;
 
@@ -59,4 +63,27 @@ export function staticSceneOptions(config: Pick<StaticConfig, "scenes" | "sceneP
   }
   const identity = config.identity === undefined ? undefined : createIdentityConfig(config.identity);
   return { definitions: Object.freeze(definitions), pack, ...(identity ? { identity } : {}) };
+}
+
+/** Every slot forced to its still image, for the `scene-<id>.still.svg` twin. */
+export function stillComposition(composition: SceneComposition): SceneComposition {
+  return { ...composition, slots: composition.slots.map(slot => ({ ...slot, motion: "none" })) };
+}
+/** Compositions share the `scene-<id>.svg` names, so their ids are kept apart from scenes and each other. */
+export function staticCompositions(config: Pick<StaticConfig, "compositions" | "scenePack" | "motion" | "reducedMotion"> & { readonly identity?: unknown }): readonly SceneComposition[] {
+  const list: unknown = config.compositions === undefined ? [] : config.compositions;
+  if (!Array.isArray(list) || list.length > MAX_STATIC_COMPOSITIONS) throw new Error("invalid static compositions list");
+  const defaults = { motion: config.motion, pack: config.scenePack ?? "survey" } as const;
+  const seen = new Set<string>();
+  return Object.freeze((structuredClone(list) as SceneComposition[]).map(composition => {
+    if (!composition || typeof composition !== "object") throw new Error("invalid static composition");
+    validateComposition(composition, defaults);
+    if (config.reducedMotion === true) validateComposition(stillComposition(composition), defaults);
+    if (seen.has(composition.id)) throw new Error(`static compositions must not repeat an id: ${composition.id}`);
+    seen.add(composition.id);
+    if (config.identity === undefined && composition.slots.some(slot => slot.scene === "identity-beacon")) {
+      throw new Error(`composition ${composition.id}: identity-beacon requires a static identity`);
+    }
+    return composition;
+  }));
 }

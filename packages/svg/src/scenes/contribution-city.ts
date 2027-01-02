@@ -8,7 +8,9 @@ import type { MotionApplication } from "../motion/types.js";
 import { frame } from "../primitives/index.js";
 import { coordinate } from "../primitives/common.js";
 import { seededRandom, stableHash } from "../seed.js";
+import { estimateTextWidth, fitNameLines } from "../text-fit.js";
 import { sceneSafeText } from "../scene-svg.js";
+import { sceneTextBlock } from "../scene-text.js";
 
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const STALE_MS = 72 * 3_600_000;
@@ -196,10 +198,6 @@ function accessibility(model: CityModel): { title: string; description: string }
       "No count, rate, ranking, or per-repository statistic is printed.",
   };
 }
-function shortName(value: string, maximum: number): string {
-  const points = [...value];
-  return points.length <= maximum ? value : `${points.slice(0, Math.max(1, maximum - 1)).join("")}…`;
-}
 function text(x: number, y: number, value: string, ink: string, size: number, anchor = "start"): string {
   return `<text x="${coordinate(x)}" y="${coordinate(y)}" fill="${ink}" font-family="${MONO}" font-size="${size}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${escapeXml(value)}</text>`;
 }
@@ -329,15 +327,20 @@ function depthLayer(seed: string, width: number, theme: SvgTheme): string {
     const radius = 0.5 + random() * 0.8;
     shapes += `<circle cx="${coordinate(x)}" cy="${coordinate(y)}" r="${coordinate(radius)}" fill="${theme.muted}" opacity="${coordinate(0.14 + random() * 0.16)}"/>`;
   }
-  let x = 12;
-  while (x < width - 16) {
+  // The far skyline and the glow stay inside the sky panel, 20 from either edge.
+  let x = 22;
+  while (x < width - 28) {
     const w = 16 + random() * 26;
     const h = 20 + random() * 66;
     const y = GROUND_Y - h;
-    shapes += `<rect x="${coordinate(x)}" y="${coordinate(y)}" width="${coordinate(Math.min(w, width - x - 8))}" height="${coordinate(h)}" fill="${theme.border}" opacity="0.46"/>`;
+    shapes += `<rect x="${coordinate(x)}" y="${coordinate(y)}" width="${coordinate(Math.min(w, width - x - 22))}" height="${coordinate(h)}" fill="${theme.border}" opacity="0.46"/>`;
     x += w + 2 + random() * 7;
   }
   return shapes;
+}
+/** City light stands on the ground line. A whole ellipse would also light the labels under it. */
+function glow(width: number, rx: number, ry: number): string {
+  return `M${coordinate(width / 2 - rx)} ${GROUND_Y}A${coordinate(rx)} ${ry} 0 0 1 ${coordinate(width / 2 + rx)} ${GROUND_Y}Z`;
 }
 function buildingMarkup(building: BuildingLayout, theme: SvgTheme): string {
   const { x, top, width, height } = building;
@@ -413,9 +416,9 @@ function renderCity(model: CityModel, context: RenderContext, a: { title: string
   out += text(24, 100, `${model.synthetic ? "SYNTHETIC SNAPSHOT" : "PUBLIC SNAPSHOT"} · SOURCE ${model.source.toUpperCase()}${model.partial ? " · PARTIAL" : ""}`, theme.muted, 10);
   out += `<rect x="20" y="84" width="${width - 40}" height="${HEIGHT - 140}" fill="${theme.chrome}" opacity="0.035"/>`;
   out += `<rect x="20" y="${GROUND_Y - 120}" width="${width - 40}" height="122" fill="${theme.warning}" opacity="0.045"/>`;
-  out += `<ellipse cx="${coordinate(width / 2)}" cy="${GROUND_Y - 14}" rx="${coordinate((width - 84) / 2)}" ry="104" fill="${theme.warning}" opacity="0.035"/>`;
-  out += `<ellipse cx="${coordinate(width / 2)}" cy="${GROUND_Y - 14}" rx="${coordinate(width * 0.29)}" ry="78" fill="${theme.warning}" opacity="0.04"/>`;
-  out += `<ellipse cx="${coordinate(width / 2)}" cy="${GROUND_Y - 14}" rx="${coordinate(width * 0.16)}" ry="54" fill="${theme.warning}" opacity="0.045"/>`;
+  out += `<path d="${glow(width, (width - 84) / 2, 104)}" fill="${theme.warning}" opacity="0.035"/>`;
+  out += `<path d="${glow(width, width * 0.29, 78)}" fill="${theme.warning}" opacity="0.04"/>`;
+  out += `<path d="${glow(width, width * 0.16, 54)}" fill="${theme.warning}" opacity="0.045"/>`;
   out += wrap("depth-far", depthLayer(context.seed, width, theme), true);
   out += `<line x1="16" y1="${GROUND_Y}" x2="${width - 16}" y2="${GROUND_Y}" stroke="${theme.border}"/>`;
   out += `<path d="M20 ${GROUND_Y + 4}H${width - 20}" stroke="${theme.border}" stroke-opacity="0.35" stroke-dasharray="10 8"/>`;
@@ -448,18 +451,25 @@ function renderCity(model: CityModel, context: RenderContext, a: { title: string
   }
   out += wrap("depth-near", near);
   const slot = (width - 48) / buildings.length;
+  const names = buildings.map(building => building.district ? fitNameLines(building.district.name, slot - 6, { size: 10, mono: true }) : []);
+  const ciLine = GROUND_Y + (names.some(lines => lines.length > 1) ? 52 : 40);
   for (const building of buildings) {
     if (!building.district) continue;
-    const maxChars = Math.max(5, Math.floor((slot - 10) / 6.2));
-    out += text(building.centerX, GROUND_Y + 24, shortName(building.district.name, maxChars), theme.muted, 10, "middle");
-    out += text(building.centerX, GROUND_Y + 40, ciWord(building.district.ci), ciInk(building.district.ci, theme), 9, "middle");
+    // Buildings stand off centre in their plots; a wide name leans back into its own plot.
+    const plot = 24 + building.index * slot;
+    names[building.index]!.forEach((line, row) => {
+      const half = estimateTextWidth(line, { size: 10, mono: true }) / 2;
+      const x = Math.min(Math.max(building.centerX, plot + 3 + half), plot + slot - 3 - half);
+      out += text(x, GROUND_Y + 24 + row * 12, line, theme.muted, 10, "middle");
+    });
+    out += text(building.centerX, ciLine, ciWord(building.district.ci), ciInk(building.district.ci, theme), 9, "middle");
   }
   const notice = model.contributionsUnavailable
     ? "CONTRIBUTION WINDOWS UNAVAILABLE"
     : model.projectsUnavailable
       ? "PROJECT DISTRICTS UNAVAILABLE · PUBLIC TERRACE"
       : model.districts.length === 0 ? "NO CONFIGURED PROJECT DISTRICTS · PUBLIC TERRACE" : "";
-  if (notice) out += text(24, GROUND_Y + 62, notice, theme.muted, 10);
+  if (notice) out += text(24, ciLine + 22, notice, theme.muted, 10);
   out += `<line x1="20" y1="${HEIGHT - 34}" x2="${width - 20}" y2="${HEIGHT - 34}" stroke="${theme.border}" stroke-opacity="0.7"/>`;
   out += text(24, HEIGHT - 14, `SCENE · seeded from the ${model.generatedAtDate} snapshot`, theme.muted, 11);
   return `${out}</svg>`;
@@ -478,8 +488,8 @@ function renderUnavailable(state: SceneUnavailable, context: RenderContext, labe
     out += `<rect x="${coordinate(x)}" y="${coordinate(GROUND_Y - 28 - index % 3 * 18)}" width="${boxWidth}" height="${28 + index % 3 * 18}" fill="none" stroke="${theme.border}" stroke-dasharray="2 2"/>`;
   }
   out += `<line x1="32" y1="${GROUND_Y}" x2="${width - 32}" y2="${GROUND_Y}" stroke="${theme.muted}" stroke-dasharray="2 4"/>`;
-  out += text(24, 166, "UNAVAILABLE", theme.muted, 12);
-  out += text(24, 190, state.reason, theme.muted, 11);
+  out += text(36, 154, "UNAVAILABLE", theme.muted, 12);
+  out += sceneTextBlock(state.reason, 36, 174, width - 72, { size: 11, lineHeight: 15, ink: theme.muted, maxRows: 4 }).svg;
   out += `<line x1="20" y1="${HEIGHT - 34}" x2="${width - 20}" y2="${HEIGHT - 34}" stroke="${theme.border}" stroke-opacity="0.7"/>`;
   out += text(24, HEIGHT - 14, "SCENE · no live snapshot is shown", theme.muted, 11);
   return `${out}</svg>`;

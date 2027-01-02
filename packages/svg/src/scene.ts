@@ -8,9 +8,13 @@ import { signatureScene } from "./scenes/signature.js";
 import { constellationScene } from "./scenes/constellation.js";
 import { craftRingScene } from "./scenes/craft-ring.js";
 import { deliveryLoopScene } from "./scenes/delivery-loop.js";
+import { narrativeScene } from "./scenes/narrative.js";
+import { quietCraftScene } from "./scenes/quiet-craft.js";
 import { contributionCityScene } from "./scenes/contribution-city.js";
 import { reactorScene } from "./scenes/reactor.js";
 import { systemWeatherScene } from "./scenes/system-weather.js";
+import { SCENE_MONO, sceneSentence, sceneTextBlock } from "./scene-text.js";
+import { themes } from "./theme.js";
 import type { PortfolioSnapshot } from "@commit-atlas/github";
 import { COVERAGE_WARNINGS, coverageScorePercentCandidates, LensProjectionError, parseLensProjection, lensProjectionFreshness, type PublicLensProjection as LensProjectionArtifact, type LensProjectionFreshness } from "@commit-atlas/core/lens";
 import type { ThemeName } from "./index.js";
@@ -145,7 +149,7 @@ export function createLensProjectionContext(input: unknown, snapshot: PortfolioS
   return result;
 }
 function projectionAgeText(freshness: LensProjectionFreshness): string {
-  return `${freshness.status === "stale" ? "STALE PROJECTION · " : freshness.status === "expired" ? "EXPIRED PROJECTION · " : "Projection age: "}${freshness.ageDays} days.`;
+  return `${freshness.status === "stale" ? "STALE PROJECTION · " : freshness.status === "expired" ? "EXPIRED PROJECTION · " : "Projection age: "}${freshness.ageDays} ${freshness.ageDays === 1 ? "day" : "days"}.`;
 }
 export function sceneLensDescription(lens: Pick<PublicLensProjection, "coverage" | "privacyNote"> & { readonly freshness?: LensProjectionFreshness }): string {
   const data = record(lens, ["coverage", "privacyNote", "dataClass", "scope", "freshness", "schemaVersion", "generatedAt", "range", "rangeLabel", "repositoryRedaction", "summary", "dna", "archetype", "repositories", "themes", "delivery", "narratives", "provenance"], "lens common context");
@@ -165,7 +169,7 @@ export function sceneLensDescription(lens: Pick<PublicLensProjection, "coverage"
   if (age && (!Number.isInteger(age.ageDays) || age.ageDays < 0 || !["fresh", "stale", "expired"].includes(age.status))) throw new Error("invalid lens freshness");
   return `Coverage: ${c.complete} complete, ${c.partial} partial, ${c.unavailable} unavailable, ${c.total} total.` +
     (coverage.scorePercent !== undefined ? ` Coverage ${coverage.scorePercent}%.` : "") + ` Privacy: ${validated.privacyNote}` +
-    (c.warnings.length ? ` Warnings: ${c.warnings.join("; ")}.` : "") + (age ? ` ${projectionAgeText(age)}` : "");
+    (c.warnings.length ? ` Warnings: ${c.warnings.map(sceneSentence).join(" ")}` : "") + (age ? ` ${projectionAgeText(age)}` : "");
 }
 export function sceneUnavailable(reason: string): SceneUnavailable {
   return Object.freeze({ state: "unavailable", reason: text(reason, 240, "unavailable reason") });
@@ -207,6 +211,10 @@ function loadBuiltins(): void {
   registry.set(craftRing.id, craftRing);
   const deliveryLoop = definitionSnapshot(deliveryLoopScene) as SceneDefinition<unknown>;
   registry.set(deliveryLoop.id, deliveryLoop);
+  const narrative = definitionSnapshot(narrativeScene) as SceneDefinition<unknown>;
+  registry.set(narrative.id, narrative);
+  const quietCraft = definitionSnapshot(quietCraftScene) as SceneDefinition<unknown>;
+  registry.set(quietCraft.id, quietCraft);
   const city = definitionSnapshot(contributionCityScene) as SceneDefinition<unknown>;
   registry.set(city.id, city);
   const reactor = definitionSnapshot(reactorScene) as SceneDefinition<unknown>;
@@ -263,6 +271,17 @@ export function renderScene(id: string, inputs: SceneInputs, context: RenderCont
   if (!definition) throw new Error(`unknown scene: ${id}`);
   return renderSceneDefinition(definition, inputs, context).svg;
 }
+/** The plain picture for a scene that has no empty state of its own: same plate, theme and width as the scene. */
+function unavailablePicture(id: string, reason: string, context: RenderContext, labels: { title: string; description: string }): string {
+  const theme = themes[context.theme];
+  const width = context.layout === "compact" ? 480 : 720;
+  const why = sceneTextBlock(reason, 24, 92, width - 48, { size: 12, lineHeight: 18, ink: theme.muted });
+  const height = why.bottom + 28;
+  return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${sceneEscapeXml(labels.title)}" viewBox="0 0 ${width} ${height}"><title>${sceneEscapeXml(labels.title)}</title><desc>${sceneEscapeXml(labels.description)}</desc>` +
+    `<path d="M0 0H${width - 22}L${width} 22V${height}H0Z" fill="${theme.background}"/><path d="M1 1H${width - 23}L${width - 1} 23V${height - 1}H1Z" fill="none" stroke="${theme.border}"/>` +
+    `<text x="24" y="34" fill="${theme.chrome}" font-family="${SCENE_MONO}" font-size="11">${sceneEscapeXml(id.replaceAll("-", " ").toUpperCase())}</text>` +
+    `<text x="24" y="66" fill="${theme.text}" font-family="${SCENE_MONO}" font-size="16">UNAVAILABLE</text>${why.svg}</svg>`;
+}
 export function renderSceneDefinition<Model>(source: SceneDefinition<Model>, inputs: SceneInputs, inputContext: RenderContext): SceneRenderResult {
   const definition = definitionSnapshot(source) as unknown as SceneDefinition<unknown>;
   const validatedContext = validateContext(inputContext, definition);
@@ -303,7 +322,7 @@ export function renderSceneDefinition<Model>(source: SceneDefinition<Model>, inp
     if (unavailable) {
       const reason = text((model as SceneUnavailable).reason, 240, "unavailable reason");
       accessibility = Object.freeze({ title: `${definition.id}: unavailable`, description: `Scene unavailable. ${reason}` });
-      output = definition.renderUnavailable ? definition.renderUnavailable(model as SceneUnavailable, context, accessibility) : `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${sceneEscapeXml(accessibility.title)}" viewBox="0 0 640 120"><title>${sceneEscapeXml(accessibility.title)}</title><desc>${sceneEscapeXml(accessibility.description)}</desc><rect width="640" height="120" fill="#11110f"/><text x="24" y="42" fill="#edf0e2">UNAVAILABLE</text><text x="24" y="76" fill="#edf0e2">${sceneEscapeXml(reason)}</text></svg>`;
+      output = definition.renderUnavailable ? definition.renderUnavailable(model as SceneUnavailable, context, accessibility) : unavailablePicture(definition.id, reason, context, accessibility);
     } else {
       accessibility = definition.accessibility(model);
       record(accessibility, ["title", "description"], "scene accessibility");
