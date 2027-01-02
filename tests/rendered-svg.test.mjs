@@ -457,7 +457,7 @@ test("marks truncated profiles and refuses partial language distributions", asyn
   }, () => request("/api/v1/cards/languages.svg?user=octocat&demo=false&theme=aurora&motion=none"));
   assert.equal(languagesResponse.status, 502);
   assert.equal(languagesResponse.headers.get("cache-control"), "no-store");
-  assert.equal((await languagesResponse.json()).error.code, "invalid_response");
+  assert.equal((await languagesResponse.json()).error.code, "github_unavailable");
 });
 
 test("renders empty languages and partial projects without inventing actions or health", async () => {

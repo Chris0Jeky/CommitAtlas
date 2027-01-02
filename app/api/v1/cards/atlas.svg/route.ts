@@ -23,7 +23,8 @@ export async function GET(request: Request): Promise<Response> {
       lifecycles: query.states,
       workflows: query.workflows,
     });
-    const body = renderAtlasCard(toAtlasCard(snapshot), {
+    const card = toAtlasCard(snapshot);
+    const body = renderAtlasCard(card, {
       theme: query.theme,
       motion: query.motion,
       motionTarget: query.motionTarget,
@@ -35,7 +36,7 @@ export async function GET(request: Request): Promise<Response> {
       edgeSeconds: 300,
       publicData,
       inlineStyles: motionRenderMetadata(query.motion).inlineStyles,
-    }, "atlas", snapshot.freshness.mode);
+    }, "atlas", card.dataState ?? snapshot.freshness.mode);
   } catch (error) {
     return apiErrorResponse(error);
   }
