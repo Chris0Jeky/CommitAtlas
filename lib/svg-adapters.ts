@@ -176,9 +176,20 @@ export function toContributionMetricsCards(
   };
 }
 
+/** One profile request reads five pages of a hundred repositories; a longer list is never whole. */
+const MOST_LISTED_REPOSITORIES = 500;
+
 /** Profile language signals are a repository-count distribution, not proficiency. */
 export function toLanguagesCard(snapshot: ProfileSnapshot): LanguagesCardData {
   if (snapshot.repositoriesTruncated) {
+    if (snapshot.publicRepositories < MOST_LISTED_REPOSITORIES) {
+      // The list fits, so GitHub gave less than it holds. That passes, and a saved card may stand in meanwhile.
+      throw new GitHubApiError(
+        "github_unavailable",
+        "GitHub did not finish the repository list; language distribution is unavailable",
+        502,
+      );
+    }
     throw new GitHubApiError(
       "invalid_response",
       "GitHub returned a truncated repository list; language distribution is unavailable",

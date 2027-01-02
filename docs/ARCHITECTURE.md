@@ -119,6 +119,10 @@ repository, lifecycle, and workflow choices cannot collide or leak across respon
 requests, token-backed requests, invalid input, not-found answers, and malformed upstream data are
 never written or served from this layer.
 
+An anonymous profile read covers at most 500 repositories. When a shorter list comes back unfinished, the
+Languages card answers `github_unavailable`, so a saved card can stand in; past 500 the list is never whole
+and the answer stays `invalid_response`.
+
 Entries expire seven days after storage or the latest matching validation. When anonymous GitHub
 later produces `github_rate_limited`, `github_timeout`, `github_auth_required`, `github_forbidden`,
 or `github_unavailable`, a valid entry is returned with `X-CommitAtlas-Data-State: stale`, its
