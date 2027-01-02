@@ -194,7 +194,7 @@ function readReleases(snapshot: PortfolioSnapshot, from: number, to: number): { 
     const published = utcStamp(project.release?.publishedAt);
     const rawTag = project.release?.tag;
     if (published === null || published > board.time || typeof rawTag !== 'string' ||
-      rawTag.length > 160 || !xmlChars(rawTag).trim()) { blocked = true; continue; }
+      rawTag.length > 255 || !xmlChars(rawTag).trim()) { blocked = true; continue; }
     if (published < from || published >= to + DAY) continue;
     const name = typeof project.name === 'string' ? truncateText(xmlChars(project.name.slice(0, 200)).replace(/\s+/gu, ' '), 100) : '';
     marks.push({ project: name, tag: truncateText(xmlChars(rawTag), 100), angle: (published - from) / windowMs * 360 - 90 });

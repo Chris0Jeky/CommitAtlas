@@ -199,6 +199,8 @@ export function renderStaticArtifacts(snapshot: PortfolioSnapshot, config: Stati
   if (selected.has("projects")) {
     artifacts["projects.svg"] = renderProjectBoard({
       ...toCardEvidence(projects?.freshness ?? snapshot.freshness),
+      // Without a board nothing was read, which is not the same as having no projects.
+      ...(projects ? {} : { dataState: "unavailable" as const }),
       projects: (projects?.projects ?? []).map(toProjectSignal),
     }, { ...common, width: dashboardWidth });
   }

@@ -457,6 +457,12 @@ test("a truncated repository list marks the static atlas partial and omits the p
   assert.doesNotMatch(rendered["atlas.svg"], />999</);
 });
 
+test("a snapshot without a project board says the signals are unavailable, not that there are no projects", () => {
+  const rendered = renderStaticArtifacts({ ...snapshot(), projects: null }, parseStaticConfig({ ...rawConfig(), cards: ["projects"] }));
+  assert.match(rendered["projects.svg"], />Project signals unavailable</);
+  assert.doesNotMatch(rendered["projects.svg"], /No projects configured/);
+});
+
 test("a truncated repository list skips the languages card instead of aborting generation", async () => {
   const base = snapshot();
   const truncated = { ...base, profile: { ...base.profile, repositoriesTruncated: true } };

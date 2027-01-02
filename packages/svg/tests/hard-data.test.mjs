@@ -81,8 +81,9 @@ const rhythm = { rhythm: { score: 100, level: "relentless", basis: "x" }, curren
   trend: { buckets: [1, 2, 3], recent28Days: 148_446, changePercent: -1, direction: "down" } };
 
 test("the Rhythm readings keep to their column and are said whole", () => {
-  for (const width of [480, 720, 860]) {
-    for (const data of [rhythm, { ...rhythm, currentStreakThrough: "2026-12-27" }, { ...rhythm, density: Number.NaN, activeDays: Number.NaN, currentStreak: Number.NaN }]) {
+  for (const width of [420, 480, 600, 720, 860]) {
+    for (const data of [rhythm, { ...rhythm, currentStreakThrough: "2026-12-27" }, { ...rhythm, density: Number.NaN, activeDays: Number.NaN, currentStreak: Number.NaN },
+      { ...rhythm, density: 33.3, activeDays: Number.NaN }, { ...rhythm, density: Number.NaN }]) {
       const card = svg.renderRhythmCard(data, { width });
       assertNoOverlap(card, `rhythm ${width}`);
       for (const line of texts(card)) assert.doesNotMatch(line.value, /…/u, `rhythm ${width} cuts "${line.value}"`);
@@ -127,16 +128,24 @@ test("the Atlas mix labels end before their bars, and one average is not two", (
 test("a board without projects says so", () => {
   for (const width of [480, 860]) {
     found(svg.renderProjectBoard({ projects: [] }, { width }), /^No projects configured$/);
-    found(svg.renderProjectBoard({ projects: [], dataState: "unavailable" }, { width }), /^Project signals unavailable$/);
+    for (const dataState of ["partial", "stale", "unavailable"]) found(svg.renderProjectBoard({ projects: [], dataState }, { width }), /^Project signals unavailable$/);
+  }
+});
+
+test("the Atlas mix title stays on the card at in-between widths", () => {
+  const days = [{ date: "2026-12-28", count: 1, level: 1 }];
+  for (const width of [420, 480, 619, 620, 640, 680, 720, 860]) for (const line of texts(svg.renderAtlasCard(atlas(days), { width })).filter(({ value }) => /NOT WINDOW-SCOPED/u.test(value))) {
+    assert.ok(line.right <= width - 16, `atlas ${width}: the title ends at ${line.right}`);
   }
 });
 
 test("the Breakdown scope and the snapshot state share their row", () => {
-  for (const width of [420, 480, 560, 720]) for (const dataState of ["partial", "stale", "unavailable", undefined]) {
-    const card = svg.renderContributionBreakdownCard({ breakdown, basis: "public-profile-percentages", window, dataState }, { width });
-    const scope = texts(card).filter(({ value }) => /not window-scoped/iu.test(value))[0];
-    const state = texts(card).find(({ value }) => /SNAPSHOT|UNAVAILABLE/u.test(value));
-    if (state) assert.ok(state.left - scope.right >= 12, `${width}/${dataState}: ${state.left - scope.right} apart`);
+  for (const width of [420, 480, 560, 720]) for (const [source, dataState] of [["public-github", "partial"], ["public-github", "stale"], ["public-github", "unavailable"], ["synthetic-demo", undefined]])
+    for (const [basis, days] of [["public-profile-percentages", 365], ["exact-counts", 365], ["exact-counts", Number.NaN]]) {
+    const card = svg.renderContributionBreakdownCard({ breakdown, basis, window: { ...window, days }, source, dataState }, { width });
+    const scope = texts(card).filter(({ value }) => basis === "exact-counts" ? / → /u.test(value) : /not window-scoped/iu.test(value))[0];
+    const state = texts(card).find(({ value }) => /^(?:SYNTHETIC DEMO|DATA UNAVAILABLE|[A-Z]+ SNAPSHOT)$/u.test(value));
+    assert.ok(state.left - scope.right >= 12, `${width}/${dataState}: ${state.left - scope.right} apart`);
   }
 });
 
@@ -146,6 +155,9 @@ test("more languages than the card has rows for are counted", () => {
   found(card, /^8 of 12 shown · 17% not shown$/);
   found(svg.renderLanguagesCard({ languages: languages.slice(0, 8) }), /^17% not shown$/);
   assert.doesNotMatch(svg.renderLanguagesCard({ languages: languages.slice(0, 7) }), /of \d+ shown|% not shown/);
+  const short = svg.renderLanguagesCard({ languages }, { height: 190 });
+  assertNoOverlap(short, "languages 190");
+  for (const line of texts(short)) assert.ok(line.bottom <= 174, `languages 190: "${line.value}" leaves the panel`);
   const bar = rects(card).filter(rect => rect.top === 68 && rect.height === 12);
   assert.ok(Math.abs(Math.max(...bar.map(rect => rect.left + rect.width)) - (720 - 34)) < 1, "the bar reaches the edge");
 });
@@ -154,7 +166,9 @@ test("the Delivery readings stay in their cells at every width", () => {
   const base = deliveryFixture();
   const big = { ...base, windows: base.windows.map(item => ({ ...item, opened: 123_456, merged: 98_765, mergedPerWeek: 98_765.4 })),
     lifetime: { authored: 1_234_567, merged: 1_123_456, closed: 1_200_000, open: 34_567, drafts: 12_345 }, derived: { ...base.derived, wipMergeWeeks: 12_345.67 } };
-  for (const width of [420, 430, 480, 560, 619, 620, 680, 759, 760, 860, 1000]) for (const [name, data] of [["ordinary", base], ["large", big]]) {
+  const unread = { ...base, lifetime: { authored: null, merged: null, closed: null, open: null, drafts: null } };
+  found(svg.renderDeliveryCard({ ...base, lifetime: { ...base.lifetime, drafts: 4 } }, { width: 720 }), / · 4 DRAFTS$/);
+  for (const width of [420, 430, 480, 560, 619, 620, 680, 759, 760, 860, 1000]) for (const [name, data] of [["ordinary", base], ["large", big], ["unread", unread]]) {
     const card = svg.renderDeliveryCard(data, { width });
     assertNoOverlap(card, `delivery ${name} ${width}`);
     const cells = rects(card).filter(rect => rect.rx === "10");
@@ -180,6 +194,12 @@ test("Pulse names, states and warnings fit the narrow card whole", () => {
     for (const line of texts(card)) assert.ok(line.right <= width - 30, `pulse ${width}: "${line.value}" ends at ${line.right}`);
     assert.equal(texts(card).filter(({ value }) => /^Up · .*checked 2026-12-28 10:45 UTC$/u.test(value)).length, 4, `pulse ${width}: every row keeps its state and its time`);
     found(card, /SAMPLED CHECKS ARE NOT UPTIME/);
+    for (const state of ["up", "down", "unknown", "stale"]) {
+      const unread = svg.renderPulseCard({ ...capsule, projects: ["billing-api", "docs-site"].map(id => ({ id, displayName: null, state, sampledGood: 0, sampledTotal: 0, checkedAt: "2026-12-28T10:45:00Z" })) }, { nowMs, width });
+      const rows = texts(unread).filter(({ value }) => /checked/u.test(value) && / · /u.test(value));
+      assert.equal(new Set(rows.map(({ value }) => value)).size, 2, `pulse ${width}/${state}: two unmapped projects read the same`);
+      for (const row of rows) assert.ok(row.right <= width - 30, `pulse ${width}/${state}: "${row.value}" ends at ${row.right}`);
+    }
     const expired = texts(svg.renderPulseCard({ ...capsule, expiresAt: "2026-12-28T11:30:00Z" }, { nowMs, width })).map(({ value }) => value).join(" ");
     assert.match(expired, /Expired 2026-12-28 11:30 UTC[.;] probe states are not live evidence\./iu);
   }
@@ -231,6 +251,13 @@ test("chronograph numbers sit between the rings, apart, and in the order of the 
     for (const number of numbers) for (const ring of rings) {
       assert.ok(Math.abs(Math.hypot(number.x - ring.x, number.middle - ring.y) - ring.r) >= number.size / 2 + 2, `${layout}: number ${number.value} sits on a ring`);
     }
+    // Number n belongs to the nth mark round the ring: same order, and never further off than the spread needs.
+    const centre = rings[2], turn = (x, y) => (Math.atan2(y - centre.y, x - centre.x) * 180 / Math.PI + 450) % 360;
+    const marks = nodes(output, "circle").filter(({ node }) => node.attrs.r === "4").map(({ node, dx, dy }) => turn(Number(node.attrs.cx) + dx, Number(node.attrs.cy) + dy));
+    const off = numbers.map((number, index) => ((turn(number.x, number.middle) - marks[index] + 540) % 360) - 180);
+    for (const [index, angle] of off.entries()) assert.ok(Math.abs(angle) <= 9.5 * (releases.length - 1) / 2 + 1, `${layout}: number ${index + 1} is ${angle} degrees from its mark`);
+    const places = numbers.map(({ x, middle }) => turn(x, middle));
+    assert.ok(places.filter((place, index) => place > places[(index + 1) % places.length]).length <= 1, `${layout}: the numbers are out of order`);
     numbers.forEach((one, index) => numbers.slice(index + 1).forEach(other => assert.ok(Math.hypot(one.x - other.x, one.middle - other.middle) >= 10, `${layout}: ${one.value} and ${other.value} meet`)));
   }
 });
@@ -243,7 +270,9 @@ test("a streak that fills the window is at least that long on the chronograph to
 });
 
 test("a release with a very long tag is still a release on the lifecycle map", () => {
-  const { svg: output, unavailable } = scene("lifecycle-map", inputs([project("long", 0, `v${"1".repeat(200)}`, "2026-12-01T00:00:00.000Z")]));
+  const value = inputs([project("long", 0, `v${"1".repeat(230)}`, "2026-12-01T00:00:00.000Z")]);
+  for (const id of ["chronograph", "activity-terrain", "evidence-coverage"]) assert.doesNotMatch(scene(id, value).svg, /RELEASE SIGNAL BLOCKED(?! 0)|releases? unavailable/iu, id);
+  const { svg: output, unavailable } = scene("lifecycle-map", value);
   assert.equal(unavailable, false);
   found(output, /^RELEASE v1+… · 2026-12-01$/);
 });
@@ -285,7 +314,7 @@ test("the delivery loop's station names stand clear of the track, and one day is
     assertNoOverlap(output, `delivery loop ${layout}`);
     const all = parseSceneXml(output).nodes, lastTrack = all.findLastIndex(node => node.name === "ellipse");
     const plates = all.slice(lastTrack).filter(node => node.name === "rect" && node.attrs.fill === svg.themes.aurora.background);
-    for (const station of ["PROPOSAL", "REVIEW", "REVISION", "MERGE", "RELEASE", "OBSERVED"]) {
+    for (const station of ["PROPOSAL", "REVIEW", "RELEASE"]) {
       const word = found(output, new RegExp(`^${station}$`));
       assert.ok(plates.some(({ attrs }) => Number(attrs.x) <= word.left && Number(attrs.x) + Number(attrs.width) >= word.right && Number(attrs.y) <= word.top && Number(attrs.y) + Number(attrs.height) >= word.bottom - 1), `${layout}: the track runs through ${station}`);
     }

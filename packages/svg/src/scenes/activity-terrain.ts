@@ -122,7 +122,7 @@ function buildTerrain(snapshot: PortfolioSnapshot): TerrainModel | SceneUnavaila
       } else for (const project of projects) {
         if (project?.releaseState === 'none' && project.release === null) continue;
         if (project?.releaseState !== 'published' || !record(project.release) ||
-          typeof project.release.tag !== 'string' || project.release.tag.length < 1 || project.release.tag.length > 200) {
+          typeof project.release.tag !== 'string' || project.release.tag.length < 1 || project.release.tag.length > 255) {
           blocked += 1;
           continue;
         }

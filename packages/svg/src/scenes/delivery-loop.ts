@@ -321,7 +321,7 @@ function renderDeliveryLoop(model: DeliveryLoopModel, context: RenderContext): s
     const status = station.observed ? "OBSERVED" : "UNOBSERVED";
     const plate = Math.max(textWidth(station.label, d.label), textWidth(status, d.status)) + 6;
     const plateTop = Math.min(stageY - d.label, statusY - d.status), plateBottom = Math.max(stageY, statusY) + 3;
-    out += `<rect x="${num(x - plate / 2)}" y="${num(plateTop)}" width="${num(plate)}" height="${num(plateBottom - plateTop)}" fill="${theme.background}"/>`;
+    if (above) out += `<rect x="${num(x - plate / 2)}" y="${num(plateTop)}" width="${num(plate)}" height="${num(plateBottom - plateTop)}" fill="${theme.background}"/>`;
     out += centeredRowsText([station.label], x, stageY, d.label, d.labelLine, station.observed ? theme.text : theme.muted);
     out += centeredRowsText([status], x, statusY, d.status, d.statusLine, ink);
   });

@@ -1014,11 +1014,12 @@ export function renderContributionBreakdownCard(
   out += sourceMarker(data.source, data.dataState, width - 34, 70, t);
   // The snapshot state sits at the other end of this row.
   const markerRoom = effectiveDataState(data.source, data.dataState) ? 132 : 0;
+  const fitsScope = (label: string) => estimateTextWidth(label, { size: 10, mono: true, tracking: 0.06 }) <= width - 68 - markerRoom;
   const scopeLabel = publicProfileMix
     ? ["GitHub profile activity mix · not window-scoped", "Profile activity mix · not window-scoped", "Not window-scoped"]
-      .find(label => estimateTextWidth(label, { size: 10, mono: true, tracking: 0.06 }) <= width - 68 - markerRoom)!
+      .find(fitsScope)!
     : windowFromKnown || windowToKnown
-      ? `${windowFrom} → ${windowTo} · ${windowDaysText}`
+      ? [`${windowFrom} → ${windowTo} · ${windowDaysText}`, `${windowFrom} → ${windowTo}`].find(fitsScope)!
       : windowDaysKnown
         ? `unavailable · ${windowDaysText}`
         : "unavailable";
@@ -1139,7 +1140,8 @@ export function renderRhythmCard(data: RhythmCardData, options?: RenderOptions):
   };
   out += text(infoX, infoTop, scoreKnown ? level.toUpperCase() : "UNAVAILABLE", 11, t.accent, 750);
   const densityLabel = !densityKnown && !activeDaysKnown ? "Density and active days unavailable" : `${densityKnown ? `${densityPercent}% density` : "density unavailable"} · ${activeDaysClause}`;
-  out += infoLine(1, densityLabel, [11, 10, 9.5], t.text, 600);
+  const densityWeight = estimateTextWidth(densityLabel, { size: 9.5, weight: 600 }) <= infoWidth ? 600 : 550;
+  out += infoLine(1, densityLabel, [11, 10, 9.5], t.text, densityWeight);
   out += infoLine(2, streakKnown ? `Current streak ${shortStreak}` : "Current streak unavailable", [10, 9.5], t.muted, 550);
   const boundaryLabel = throughPriorDay ? `Streak observed through ${currentThrough}` : open ? "Can continue beyond this window" : "Streak is bounded to this window";
   out += infoLine(3, boundaryLabel, [10, 9.5], t.muted, 550);
@@ -1228,8 +1230,10 @@ export function renderLanguagesCard(data: LanguagesCardData, options?: RenderOpt
     ...(saysRest ? [{ label: "Not shown", raw: 100 - listed, color: t.track }] : []),
   ];
   if (saysRest) out += `<rect x="${cursor.toFixed(2)}" y="${barY}" width="${(barX + barW - cursor).toFixed(2)}" height="${barH}" fill="${t.track}"/>`;
+  // The shortest card closes the rows up rather than letting the last one out of the panel.
+  const pitch = Math.min(25, (o.height - 16 - 10 - 111) / Math.max(1, Math.ceil(rows.length / 2) - 1));
   rows.forEach(({ label, raw, color }, index) => {
-    const x = 34 + (index % 2) * (barW / 2); const y = rowY(index);
+    const x = 34 + (index % 2) * (barW / 2); const y = 111 + Math.floor(index / 2) * pitch;
     const share = raw === null ? "unavailable" : `${raw.toFixed(1).replace(/\.0$/, "")}%`;
     const labelWidth = barW / 2 - 10 - 16 - 8 - estimateTextWidth(share, { size: 10, mono: true, tracking: 0.04 });
     // Square swatch, not a disc: it matches the density cell so the two surfaces read as one
@@ -1247,7 +1251,7 @@ export function renderProjectBoard(data: ProjectBoardData, options?: RenderOptio
   const height = o.height; const cardWidth = (width - 48 - (columns - 1) * 12) / columns;
   const metadata = sourceMetadata(data.source, data.dataState, o.title, o.description);
   const pending = projects.flatMap((project, index) => project.ci === "pending" ? [index] : []);
-  const nothing = projects.length > 0 ? "" : data.dataState === "unavailable" ? "Project signals unavailable" : "No projects configured";
+  const nothing = projects.length > 0 ? "" : data.dataState === "partial" || data.dataState === "stale" || data.dataState === "unavailable" ? "Project signals unavailable" : "No projects configured";
   const ambient = standaloneCardMotion("projects", width, height, t,
     [projects.map((project) => [project.name, project.lifecycle, project.ci, project.version ?? null, project.stars ?? null])],
     options, cardAmbientActive(data), pending);
@@ -1693,7 +1697,7 @@ export function renderDeliveryCard(data: DeliveryCardData, options?: RenderOptio
       const y = 424 + Math.floor(index / 2) * 38;
       out += deliveryWindowCell(x, y, days, deliveryWindowFor(data.windows, days), t);
     });
-    out += deliveryLifetimeLine(504, data.lifetime, false, width - 68, t);
+    out += deliveryLifetimeLine(504, data.lifetime, width - 68, t);
     out += mono(34, 522, benchmarkLine, 9.5, t.muted, 500, "start", 0.06);
     const footer = `${provider} · ${queryCount === null ? "QUERY COUNT UNKNOWN" : `${formatNumber(queryCount, false)} QUERIES`} · REFRESHED ${refreshed}`;
     out += mono(34, 540, footer, 9.5, t.muted, 500, "start", 0.04);
@@ -1713,7 +1717,7 @@ export function renderDeliveryCard(data: DeliveryCardData, options?: RenderOptio
     DELIVERY_WINDOW_ORDER.forEach((days, index) => {
       out += deliveryWindowCell(34 + index * columnWidthWide, 304, days, deliveryWindowFor(data.windows, days), t);
     });
-    out += deliveryLifetimeLine(348, data.lifetime, true, width - 68, t);
+    out += deliveryLifetimeLine(348, data.lifetime, width - 68, t);
     out += mono(34, 360, benchmarkLine, 9.5, t.muted, 500, "start", 0.06);
     const footer = `${provider} · ${queryCount === null ? "QUERY COUNT UNKNOWN" : `${formatNumber(queryCount, false)} QUERIES`} · REFRESHED ${refreshed}`;
     out += mono(34, height - 26, footer, 9.5, t.muted, 500, "start", 0.04);
@@ -1722,20 +1726,20 @@ export function renderDeliveryCard(data: DeliveryCardData, options?: RenderOptio
   return out + `</g>` + svgEnd();
 }
 
-/** Exact counts when they fit the row, otherwise the shortened ones: a row never loses its last words. */
-function deliveryLifetimeLine(y: number, lifetime: DeliveryCardData["lifetime"], withDrafts: boolean, room: number, theme: SvgTheme): string {
-  const line = (compactCounts: boolean) => {
+/** Exact counts when they fit the row, otherwise fewer of them, then shortened ones: never half a word. */
+function deliveryLifetimeLine(y: number, lifetime: DeliveryCardData["lifetime"], room: number, theme: SvgTheme): string {
+  const line = (compactCounts: boolean, withDrafts: boolean) => {
     const label = (value: unknown) => {
       const count = deliveryCount(value);
-      return count === null ? "UNKNOWN" : formatNumber(count, compactCounts);
+      return count === null ? compactCounts ? "?" : "UNKNOWN" : formatNumber(count, compactCounts);
     };
     const drafts = withDrafts ? deliveryCount(lifetime.drafts) : null;
     return `LIFETIME ${label(lifetime.authored)} AUTHORED · ${label(lifetime.merged)} MERGED · ${label(lifetime.closed)} CLOSED · ${label(lifetime.open)} OPEN` +
       (drafts !== null && drafts > 0 ? ` · ${label(drafts)} DRAFTS` : "");
   };
-  const exact = line(false);
+  const none = [lifetime.authored, lifetime.merged, lifetime.closed, lifetime.open].every(value => deliveryCount(value) === null);
   const fits = (value: string) => estimateTextWidth(value, { size: 9.5, mono: true, tracking: 0.06 }) <= room;
-  const shown = fits(exact) ? exact : line(true);
+  const shown = [line(false, true), line(false, false)].find(fits) ?? (none ? "LIFETIME COUNTS UNKNOWN" : line(true, false));
   return mono(34, y, shown, 9.5, theme.muted, 500, "start", fits(shown) ? 0.06 : 0);
 }
 
@@ -1967,9 +1971,13 @@ export function renderPulseCard(data: PulseCardData, options: PulseRenderOptions
     // The state and the time of the check are the reading; the identifier between them gives way.
     const detailStyle = { size: 9.5, mono: true, tracking: 0.08 };
     const before = `${pulseStateLabel(row.state)} · `;
-    const after = ` · ${pulseCheckedLabel(row.checkedAt)}${total <= 0 ? " · no samples observed" : ""}`;
-    const idRoom = width - 34 - 48 - estimateTextWidth(before + after, detailStyle);
-    const detail = before + (idRoom >= 24 ? isolated(fitText(row.id, idRoom, detailStyle)) + after : after.slice(3));
+    const checked = ` · ${pulseCheckedLabel(row.checkedAt)}`;
+    const idRoom = (after: string) => width - 34 - 48 - estimateTextWidth(before + after, detailStyle);
+    // Never without the identifier: two unmapped projects have nothing else to tell them apart. The
+    // count above already reads `0/0 sampled`, so a narrow row leaves the sentence about it out.
+    const noSamples = total <= 0 && idRoom(`${checked} · no samples observed`) >= Math.min(90, estimateTextWidth(String(row.id), detailStyle));
+    const after = noSamples ? `${checked} · no samples observed` : checked;
+    const detail = before + isolated(fitText(row.id, idRoom(after), detailStyle)) + after;
     out += mono(48, y + 15, detail, 9.5, t.muted, 550, "start", 0.08);
   });
   const notUptime = "SAMPLED CHECKS ARE NOT UPTIME", separate = "CI SHOWN SEPARATELY";
@@ -2136,7 +2144,10 @@ export function renderAtlasCard(data: AtlasCardData, options?: RenderOptions): s
     ["Issues", data.breakdown.issues],
   ] as const;
   const breakdownMax = Math.max(1, ...breakdown.map(([, value]) => finite(value)));
-  out += numeral(breakdownX, breakdownY, 2, data.breakdownBasis === "public-profile-percentages" ? "PROFILE MIX · NOT WINDOW-SCOPED" : "CONTRIBUTION MIX", t, 9);
+  const mixTitle = data.breakdownBasis === "public-profile-percentages" ? "PROFILE MIX · NOT WINDOW-SCOPED" : "CONTRIBUTION MIX";
+  out += estimateTextWidth(`02 // ${mixTitle}`, { size: 9, mono: true, tracking: 0.13 }) <= breakdownWidth
+    ? numeral(breakdownX, breakdownY, 2, mixTitle, t, 9)
+    : mono(breakdownX, breakdownY, `02 // ${mixTitle}`, 8.5, t.chrome, 500, "start", 0);
   breakdown.forEach(([label, value], index) => {
     const y = breakdownY + 18 + index * 24;
     const trackWidth = Math.max(1, breakdownWidth - ATLAS_MIX_LABEL - 28);
