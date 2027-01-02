@@ -270,7 +270,7 @@ test("a streak that fills the window is at least that long on the chronograph to
 });
 
 test("a release with a very long tag is still a release on the lifecycle map", () => {
-  const value = inputs([project("long", 0, `v${"1".repeat(230)}`, "2026-12-01T00:00:00.000Z")]);
+  const value = inputs([project("long", 0, `v${"1".repeat(199)}`, "2026-12-01T00:00:00.000Z")]);
   for (const id of ["chronograph", "activity-terrain", "evidence-coverage"]) assert.doesNotMatch(scene(id, value).svg, /RELEASE SIGNAL BLOCKED(?! 0)|releases? unavailable/iu, id);
   const { svg: output, unavailable } = scene("lifecycle-map", value);
   assert.equal(unavailable, false);

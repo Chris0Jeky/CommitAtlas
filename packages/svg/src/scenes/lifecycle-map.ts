@@ -82,8 +82,8 @@ function releaseSignal(project: ProjectSnapshot, observedAt: number, state: Life
   if (state === "stale") return { ...blocked, release: "stale" };
   if (project.releaseState === "none") return { ...blocked, release: "none" };
   const published = instant(project.release?.publishedAt);
-  // GitHub allows a tag of 255 bytes. A long one is shortened; it is still a release.
-  const fullTag = boundedText(project.release?.tag, 255);
+  // The GitHub client takes tags of up to 200 characters. A long one is shortened; it is still a release.
+  const fullTag = boundedText(project.release?.tag, 200);
   const tag = fullTag === null ? null : truncateText(fullTag, 100);
   if (published === null || published > observedAt || !tag) return blocked;
   return { release: "published", tag, releasedAt: new Date(published).toISOString().slice(0, 10) };

@@ -36,7 +36,7 @@ function boundedText(value: unknown, maximum: number, nonempty = true): value is
   return typeof value === 'string' && (!nonempty || value.trim() !== '') && [...value].length <= maximum;
 }
 function publishedRelease(value: unknown): boolean {
-  if (!isRecord(value) || !boundedText(value.tag, 255) || !boundedText(value.name, 255, false) ||
+  if (!isRecord(value) || !boundedText(value.tag, 200) || !boundedText(value.name, 200, false) ||
     !safeHttpsUrl(value.url) || !boundedText(value.publishedAt, 35)) return false;
   // GitHub release timestamps use UTC. Refuse rolled-over dates/times as well as missing fields.
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u.test(value.publishedAt)) return false;
