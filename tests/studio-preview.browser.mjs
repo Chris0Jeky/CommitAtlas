@@ -73,7 +73,17 @@ try {
         if (url.searchParams.get("demo") === "false") { fixture.liveCards += 1; if (fixture.held) await fixture.held; }
         const card = url.pathname.split("/").at(-1).replace(".svg", "");
         const body = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 200"><text x="10" y="20">Synthetic image</text></svg>';
-        return new Response(body, { headers: { "content-type": "image/svg+xml", "x-commitatlas-card-metadata": JSON.stringify({
+        // Model a service worker that feeds the Studio a small reusable scratch buffer.
+        const bytes = new TextEncoder().encode(body);
+        const scratch = new Uint8Array(7);
+        let offset = 0;
+        const fragments = new ReadableStream({ pull(controller) {
+          if (offset === bytes.length) { controller.close(); return; }
+          const take = Math.min(scratch.length, bytes.length - offset);
+          scratch.set(bytes.subarray(offset, offset + take)); offset += take;
+          controller.enqueue(scratch.subarray(0, take));
+        } }, { highWaterMark: 0 });
+        return new Response(fragments, { headers: { "content-type": "image/svg+xml", "x-commitatlas-card-metadata": JSON.stringify({
           version: 1, card, bytes: new TextEncoder().encode(body).length, animatedElements: 0, loopingGroups: 0, state: "ready",
         }) } });
       }
@@ -87,6 +97,8 @@ try {
   await page.locator(".card-atlas img").waitFor();
   const firstLink = await page.locator(".card-atlas footer a").getAttribute("href");
   const firstImage = await page.locator(".card-atlas img").getAttribute("src");
+  await page.waitForFunction(() => document.querySelector(".card-atlas img")?.naturalWidth > 0);
+  check("fragmented synthetic card decodes from the bytes that were validated", () => assert.match(firstImage, /^blob:/u));
 
   const contributionRequests = await page.evaluate(() => window.__studioFixture.contributions);
   check("collection and preview share the 365-day window", () => {
