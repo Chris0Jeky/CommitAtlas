@@ -317,8 +317,13 @@ function renderDeliveryLoop(model: DeliveryLoopModel, context: RenderContext): s
     const above = Math.sin(station.angle) < 0;
     const stageY = above ? y - d.node - 6 : y + d.node + d.label + 2;
     const statusY = above ? stageY - d.labelLine : stageY + d.labelLine;
+    // The side stations stand where the track climbs, so their words get a plate to stand on.
+    const status = station.observed ? "OBSERVED" : "UNOBSERVED";
+    const plate = Math.max(textWidth(station.label, d.label), textWidth(status, d.status)) + 6;
+    const plateTop = Math.min(stageY - d.label, statusY - d.status), plateBottom = Math.max(stageY, statusY) + 3;
+    out += `<rect x="${num(x - plate / 2)}" y="${num(plateTop)}" width="${num(plate)}" height="${num(plateBottom - plateTop)}" fill="${theme.background}"/>`;
     out += centeredRowsText([station.label], x, stageY, d.label, d.labelLine, station.observed ? theme.text : theme.muted);
-    out += centeredRowsText([station.observed ? "OBSERVED" : "UNOBSERVED"], x, statusY, d.status, d.statusLine, ink);
+    out += centeredRowsText([status], x, statusY, d.status, d.statusLine, ink);
   });
 
   // Centre readout repeats the three observed readings; every socket label remains outside the track.

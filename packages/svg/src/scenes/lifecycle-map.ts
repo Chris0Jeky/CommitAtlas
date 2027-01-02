@@ -1,5 +1,5 @@
 import type { PortfolioSnapshot, ProjectSnapshot } from "@commit-atlas/github";
-import { escapeXml, themes } from "../index.js";
+import { escapeXml, themes, truncateText } from "../index.js";
 import { compileSceneMotion, sceneClassName, sceneElementId, sceneUnavailable } from "../scene.js";
 import { sceneSafeText } from "../scene-svg.js";
 import { estimateTextWidth, fitReleaseTag, fitText, isolated } from "../text-fit.js";
@@ -82,7 +82,9 @@ function releaseSignal(project: ProjectSnapshot, observedAt: number, state: Life
   if (state === "stale") return { ...blocked, release: "stale" };
   if (project.releaseState === "none") return { ...blocked, release: "none" };
   const published = instant(project.release?.publishedAt);
-  const tag = boundedText(project.release?.tag, 100);
+  // GitHub allows a tag of 255 bytes. A long one is shortened; it is still a release.
+  const fullTag = boundedText(project.release?.tag, 255);
+  const tag = fullTag === null ? null : truncateText(fullTag, 100);
   if (published === null || published > observedAt || !tag) return blocked;
   return { release: "published", tag, releasedAt: new Date(published).toISOString().slice(0, 10) };
 }

@@ -10,6 +10,7 @@ import { coordinate } from "../primitives/common.js";
 import { seededRandom, stableHash } from "../seed.js";
 import { fitNameLines, fitText } from "../text-fit.js";
 import { sceneSafeText } from "../scene-svg.js";
+import { sceneTextBlock } from "../scene-text.js";
 
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const STALE_MS = 72 * 3_600_000;
@@ -467,7 +468,7 @@ function renderUnavailable(state: SceneUnavailable, context: RenderContext, labe
   const theme = themes[context.theme];
   const width = context.layout === "compact" ? 480 : 720;
   const cx = width / 2;
-  const cy = 232;
+  const cy = 296;
   let out = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(labels.title)}" viewBox="0 0 ${width} ${HEIGHT}"><title>${escapeXml(labels.title)}</title><desc>${escapeXml(labels.description)}</desc>`;
   out += frame(context, { title: "Reactor", ref: "CORE / EMPTY", family: "scene", width, height: HEIGHT });
   out += text(24, 112, "EMPTY CORE", theme.text, 15);
@@ -481,9 +482,8 @@ function renderUnavailable(state: SceneUnavailable, context: RenderContext, labe
     const x2 = cx + Math.cos(radians) * 72, y2 = cy + Math.sin(radians) * 72;
     out += `<path d="M${coordinate(x1)} ${coordinate(y1)}L${coordinate(x2)} ${coordinate(y2)}" fill="none" stroke="${theme.border}" stroke-dasharray="2 3"/>`;
   }
-  out += text(24, 166, "UNAVAILABLE", theme.muted, 12);
-  const reason = fitText(state.reason, width - 48, { size: 11, mono: true });
-  out += text(24, 190, reason, theme.muted, 11);
+  out += text(36, 154, "UNAVAILABLE", theme.muted, 12);
+  out += sceneTextBlock(state.reason, 36, 174, width - 72, { size: 11, lineHeight: 15, ink: theme.muted, maxRows: 3 }).svg;
   out += `<line x1="20" y1="${HEIGHT - 34}" x2="${width - 20}" y2="${HEIGHT - 34}" stroke="${theme.border}" stroke-opacity="0.7"/>`;
   out += text(24, HEIGHT - 14, "SCENE · no live snapshot is shown", theme.muted, 11);
   return `${out}</svg>`;

@@ -22,7 +22,6 @@ const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
 const MARKER_GAP = 12;
 const LEGEND_SIZE = 9;
 const LEGEND_LINE = 13;
-const LEGEND_CHAR = 0.62;
 
 interface ReleaseMark { readonly project: string; readonly tag: string; readonly angle: number }
 interface ChronographModel {
@@ -206,7 +205,7 @@ function readReleases(snapshot: PortfolioSnapshot, from: number, to: number): { 
 }
 
 function accessibility(model: ChronographModel): { title: string; description: string } {
-  const streak = model.current === 0 ? 'NO CURRENT STREAK' : `CURRENT STREAK ${model.current}`;
+  const streak = model.current === 0 ? 'NO CURRENT STREAK' : `CURRENT STREAK ${model.current}${model.open ? '+' : ''}`;
   const tags = model.releases.map(mark => mark.project ? `${mark.project} ${mark.tag}` : mark.tag).join(', ');
   const blocked = model.releasesBlocked ? ' RELEASE SIGNAL BLOCKED.' : '';
   const open = model.open ? ' Open boundary.' : '';
@@ -244,9 +243,6 @@ function dialBezel(theme: (typeof themes)[keyof typeof themes], cx: number, cy: 
   return `<g aria-hidden="true">${shapes}</g>`;
 }
 
-interface MarkerPoint { readonly x: number; readonly y: number }
-interface LegendBox { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
-
 function legendLabel(index: number, mark: ReleaseMark, room: number): { text: string; advance: number } {
   const style = { size: LEGEND_SIZE, mono: true };
   const number = `${index + 1}. `;
@@ -255,46 +251,28 @@ function legendLabel(index: number, mark: ReleaseMark, room: number): { text: st
   return { text, advance: estimateTextWidth(text, style) };
 }
 
-function markerFits(x: number, y: number, originX: number, originY: number, width: number, height: number, legend: LegendBox): boolean {
-  const left = originX + x;
-  const right = left + LEGEND_SIZE * LEGEND_CHAR;
-  const top = originY + y - LEGEND_SIZE;
-  const bottom = originY + y + LEGEND_SIZE * 0.35;
-  if (left < 4 || right > width - 4 || top < 128 || bottom > height - 112) return false;
-  return right <= legend.left || left >= legend.right || bottom <= legend.top || top >= legend.bottom;
-}
-
-// Shared instants land on one polar+(8,-6) anchor. Step along the tangent until each digit has its own point outside the legend column and footer band.
-function spreadMarkers(marks: readonly ReleaseMark[], cx: number, cy: number, ring: number, originX: number, originY: number, width: number, height: number, legend: LegendBox): MarkerPoint[] {
-  const bases = marks.map(mark => {
-    const [x, y] = polar(cx, cy, ring, mark.angle);
-    return { x: x + 8, y: y - 6, angle: mark.angle };
-  });
-  const placed: MarkerPoint[] = [];
-  for (const base of bases) {
-    const radians = base.angle * Math.PI / 180;
-    const tx = -Math.sin(radians);
-    const ty = Math.cos(radians);
-    let chosen: MarkerPoint = { x: base.x, y: base.y };
-    for (let attempt = 0; attempt < 16; attempt += 1) {
-      const magnitude = Math.ceil(attempt / 2) * MARKER_GAP;
-      const direction = attempt % 2 === 1 ? 1 : -1;
-      const point = attempt === 0 ? { x: base.x, y: base.y } : {
-        x: base.x + tx * direction * magnitude, y: base.y + ty * direction * magnitude,
-      };
-      const clear = placed.every(other => {
-        const dx = point.x - other.x;
-        const dy = point.y - other.y;
-        return dx * dx + dy * dy >= MARKER_GAP * MARKER_GAP;
-      });
-      if (clear && markerFits(point.x, point.y, originX, originY, width, height, legend)) {
-        chosen = point;
-        break;
-      }
+/**
+ * One angle per number, in release order, never closer than a digit's width along the circle. Close
+ * numbers share the shift around their own middle, so a group stays over the instants it names.
+ */
+function spreadAngles(angles: readonly number[], circle: number): number[] {
+  const gap = MARKER_GAP / circle * 180 / Math.PI;
+  // Start after the widest empty stretch, so the first and the last day of the window can meet at the top.
+  const spaces = angles.map((angle, index) => index === 0 ? angle + 360 - angles.at(-1)! : angle - angles[index - 1]!);
+  const first = Math.max(0, spaces.indexOf(Math.max(...spaces)));
+  const turned = [...angles.slice(first), ...angles.slice(0, first).map(angle => angle + 360)];
+  const groups: { count: number; centre: number }[] = [];
+  for (const angle of turned) {
+    let group = { count: 1, centre: angle };
+    for (let before = groups.at(-1); before && before.centre + (before.count - 1) * gap / 2 + gap > group.centre - (group.count - 1) * gap / 2; before = groups.at(-1)) {
+      groups.pop();
+      const count = before.count + group.count;
+      group = { count, centre: (before.centre * before.count + group.centre * group.count) / count };
     }
-    placed.push(chosen);
+    groups.push(group);
   }
-  return placed;
+  const placed = groups.flatMap(({ count, centre }) => Array.from({ length: count }, (_, index) => centre + (index - (count - 1) / 2) * gap));
+  return [...placed.slice(placed.length - first), ...placed.slice(0, placed.length - first)];
 }
 
 function renderChronograph(model: ChronographModel, context: RenderContext, text: { title: string; description: string }): string {
@@ -349,16 +327,15 @@ function renderChronograph(model: ChronographModel, context: RenderContext, text
   const outerRing = RING_FRACTIONS[2] * radius;
   const legendTop = 152;
   const legendRight = originX + cx - outerRing - 4;
-  const legend: LegendBox = {
-    left: originX, right: legendRight, top: legendTop - LEGEND_SIZE,
-    bottom: legendTop + Math.max(0, model.releases.length - 1) * LEGEND_LINE + LEGEND_SIZE * 0.35,
-  };
   for (const mark of model.releases) {
     const [x, y] = polar(cx, cy, outerRing, mark.angle);
     output += `<circle cx="${num(x)}" cy="${num(y)}" r="4" fill="none" stroke="${theme.chrome}"/>`;
   }
-  spreadMarkers(model.releases, cx, cy, outerRing, originX, originY, width, height, legend).forEach((anchor, index) => {
-    output += plateText(Number(num(anchor.x)), Number(num(anchor.y)), String(index + 1), theme.text, LEGEND_SIZE);
+  // The band between the two outer rings holds nothing else, so no number sits on a line.
+  const numberRing = (RING_FRACTIONS[1] + RING_FRACTIONS[2]) / 2 * radius;
+  spreadAngles(model.releases.map(mark => mark.angle), numberRing).forEach((angle, index) => {
+    const [x, y] = polar(cx, cy, numberRing, angle);
+    output += plateText(Number(num(x)), Number(num(y + LEGEND_SIZE * 0.36)), String(index + 1), theme.text, LEGEND_SIZE, 'middle');
   });
   const needleLength = radius * 0.36;
   output += `<g id="${sceneElementId(context, 'needle')}" transform="rotate(${num(model.needle)} ${num(cx)} ${num(cy)})"><line x1="${num(cx)}" y1="${num(cy)}" x2="${num(cx + needleLength)}" y2="${num(cy)}" stroke="${model.current === 0 ? theme.muted : theme.text}" stroke-width="2"/></g>`;
@@ -368,7 +345,7 @@ function renderChronograph(model: ChronographModel, context: RenderContext, text
     const label = legendLabel(index, mark, legendRight - originX - 2);
     output += plateText(originX, legendTop + index * LEGEND_LINE, label.text, theme.text, LEGEND_SIZE, 'start', label.advance);
   });
-  const streak = model.current === 0 ? 'NO CURRENT STREAK' : `CURRENT STREAK ${model.current}`;
+  const streak = model.current === 0 ? 'NO CURRENT STREAK' : `CURRENT STREAK ${model.current}${model.open ? '+' : ''}`;
   output += `<text x="24" y="${height - 84}" fill="${theme.text}" font-family="${MONO}" font-size="12">${escapeXml(streak)}</text>`;
   output += `<text x="24" y="${height - 68}" fill="${theme.text}" font-family="${MONO}" font-size="12">${escapeXml(`LONGEST STREAK ${model.longest}`)}</text>`;
   output += `<text x="24" y="${height - 52}" fill="${theme.text}" font-family="${MONO}" font-size="12">${escapeXml(`ACTIVE WEEKS ${model.activeWeeks}`)}</text>`;

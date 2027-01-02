@@ -217,14 +217,18 @@ function renderTerrain(model: TerrainModel, context: RenderContext, a: { title: 
   const decoration = terrainElevation(model, theme, plotWidth, plotHeight);
   output += `<g transform="translate(24 ${plotY})"><g aria-hidden="true">${decoration}</g>${terrain(context, { width: plotWidth, height: plotHeight, series: model.weeks, label: 'Activity terrain' })}</g>`;
   // Release markers carry evidence, never motion or terrain elevation. Same-week releases keep separate rows.
-  const slots = new Map<number, number>();
+  // A number keeps clear of its neighbours too: on a two-year window one week is six pixels wide.
+  const taken: { left: number; right: number; slot: number }[] = [];
   model.peaks.forEach((peak, index) => {
     const x = 24 + (model.weeks.length === 1 ? plotWidth / 2 : 8 + peak.index / (model.weeks.length - 1) * (plotWidth - 16));
-    const slot = slots.get(peak.index) ?? 0;
-    slots.set(peak.index, slot + 1);
+    const before = x > width - 56;
+    const left = before ? x - 20 : x - 7, right = before ? x + 7 : x + 16;
+    let slot = 0;
+    while (taken.some(other => other.slot === slot && left < other.right && right > other.left)) slot += 1;
+    taken.push({ left, right, slot });
     const y = plotY + plotHeight - 42 - slot * 18;
     output += `<path d="M${x} ${y - 5}l5 5 -5 5 -5 -5Z" fill="${theme.background}" stroke="${theme.chrome}"><title>${escapeXml(`${peak.project} ${peak.label}`.trim())}</title></path>`;
-    output += text(x > width - 56 ? x - 18 : x + 8, y + 4, String(index + 1), theme.text, 10);
+    output += text(before ? x - 18 : x + 8, y + 4, String(index + 1), theme.text, 10);
   });
   const readings = [
     ['TOTAL', countOf(model.total, 'CONTRIBUTION')], ['PEAK WEEK', countOf(model.peak, 'CONTRIBUTION')],

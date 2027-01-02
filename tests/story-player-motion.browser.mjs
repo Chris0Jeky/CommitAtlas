@@ -4,12 +4,13 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { build } from "esbuild";
+import { launchWithWebGL } from "./webgl-browser.mjs";
 
 const { values } = parseArgs({ options: { "playwright-cli": { type: "string" }, "browser-executable": { type: "string" } } });
 if (!values["playwright-cli"]) throw new Error("Pass --playwright-cli PATH_TO_PLAYWRIGHT_CLI_JS");
 const { chromium } = await import(pathToFileURL(path.join(path.dirname(values["playwright-cli"]), "index.js")).href).then(m => m.default ?? m);
 const bundle = await build({ entryPoints: ["app/story/engine.ts"], bundle: true, write: false, format: "iife", globalName: "story", platform: "browser", tsconfig: "tsconfig.json" });
-const browser = await chromium.launch({ executablePath: values["browser-executable"], headless: true, args: ["--enable-unsafe-swiftshader"] });
+const browser = await launchWithWebGL(() => chromium.launch({ executablePath: values["browser-executable"], headless: true, args: ["--enable-unsafe-swiftshader"] }));
 try {
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1024, height: 600 } });
   await page.route("**/*", route => route.abort());
